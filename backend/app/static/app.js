@@ -33,13 +33,13 @@ map.on("load", () => {
     id: "parcel-fill",
     type: "fill",
     source: "parcel",
-    paint: { "fill-color": "#c24b28", "fill-opacity": 0.35 },
+    paint: { "fill-color": "#f0b4a8", "fill-opacity": 0.55 },
   });
   map.addLayer({
     id: "parcel-line",
     type: "line",
     source: "parcel",
-    paint: { "line-color": "#8c3016", "line-width": 2.5 },
+    paint: { "line-color": "#9a3412", "line-width": 2.5 },
   });
   loadList();
   loadTenders();
@@ -61,7 +61,7 @@ document.getElementById("filters").addEventListener("submit", (event) => {
 
 async function runAnalyze(body) {
   setBusy(true, "Pobieram działkę z ULDK i usług publicznych. To zwykle kilkanaście sekund.");
-  cardEl.hidden = true;
+  hideCard();
   try {
     const response = await fetch("/api/analyze", {
       method: "POST",
@@ -87,6 +87,8 @@ async function runAnalyze(body) {
 
 function showCandidates(candidates) {
   cardEl.hidden = false;
+  document.getElementById("empty").hidden = true;
+  cardEl.scrollTop = 0;
   cardEl.innerHTML = `<h2>Wybierz działkę</h2><div class="candidates"></div>`;
   const box = cardEl.querySelector(".candidates");
   candidates.forEach((item) => {
@@ -103,12 +105,15 @@ function showCandidates(candidates) {
 
 function showReport(report) {
   cardEl.hidden = false;
+  document.getElementById("empty").hidden = true;
+  cardEl.scrollTop = 0;
+  if (report.teryt) queryEl.value = report.teryt;
   cardEl.innerHTML = renderCard(report);
-  if (report.geojson) {
+  if (report.geojson && map.getSource("parcel")) {
     map.getSource("parcel").setData(report.geojson);
     const bounds = bbox(report.geojson);
     if (bounds) {
-      map.fitBounds(bounds, { padding: { top: 40, bottom: 40, left: 40, right: 480 }, maxZoom: 17, duration: 700 });
+      map.fitBounds(bounds, { padding: { top: 48, bottom: 72, left: 64, right: 460 }, maxZoom: 17, duration: 700 });
     }
   }
 }
@@ -123,10 +128,11 @@ function renderCard(report) {
   const valuation = report.valuation || {};
   const ewid = area.ewid_m2 != null ? `${areaFmt.format(area.ewid_m2)} m²` : "brak danych";
   const geom = area.geom_m2 != null ? `${areaFmt.format(area.geom_m2)} m²` : "brak danych";
+  const place = [report.commune, report.county, report.voivodeship].filter(Boolean).join(", ");
   return `
-    <p class="eyebrow">Prześwietlenie</p>
+    <p class="kicker">TERYT ${escapeHtml(report.teryt || "")}</p>
     <h2>${escapeHtml(report.parcel_number || "działka")} · ${escapeHtml(report.precinct || "")}</h2>
-    <p class="place">${escapeHtml(report.commune || "")}, ${escapeHtml(report.county || "")}, ${escapeHtml(report.voivodeship || "")}<br>TERYT ${escapeHtml(report.teryt || "")}</p>
+    <p class="place">${escapeHtml(place)}</p>
     <div class="metrics">
       <div class="metric"><b>${ewid}</b><span>powierzchnia ewidencyjna</span></div>
       <div class="metric"><b>${geom}</b><span>powierzchnia z geometrii</span></div>
@@ -135,7 +141,7 @@ function renderCard(report) {
     </div>
     <div class="chips">
       ${chipBool(road.direct_public_road_access, "styk z drogą", "brak styku z drogą", true)}
-      ${chipCount(neighbors.count, "budynki w 100 m")}
+      ${chipCount(neighbors.count)}
       ${chipSoil(soil)}
       ${chipMpzp(report.mpzp)}
       ${chipPlan(report.plan_ogolny)}
@@ -143,14 +149,15 @@ function renderCard(report) {
       ${chipBool(report.natura && report.natura.value, "Natura 2000", "poza Natura 2000", false)}
       ${chipBool(report.kowr && report.kowr.value, "w zasobie KOWR", "poza zasobem KOWR", false)}
     </div>
-    <p><a href="${escapeAttr(report.geoportal_url)}" target="_blank" rel="noreferrer">Otwórz w Geoportalu</a></p>
-    ${section("Kształt", `<p>${escapeHtml(shape.width_label || "")}</p><p class="note">Zwarty kwadrat ma wskaźnik około 0,785. Wąski pas spada poniżej 0,25. Szerokość to krótszy bok najmniejszego obróconego prostokąta, nie pomiar frontu w terenie.</p>`)}
+    ${valuationHero(valuation)}
+    <p class="geolink"><a class="link" href="${escapeAttr(report.geoportal_url)}" target="_blank" rel="noreferrer">Otwórz w Geoportalu</a></p>
+    ${section("Kształt", `<p>${escapeHtml(sentence(shape.width_label || ""))}</p><p class="note">Zwarty kwadrat ma wskaźnik około 0,785. Wąski pas spada poniżej 0,25. Szerokość to krótszy bok najmniejszego obróconego prostokąta, nie pomiar frontu w terenie.</p>`)}
     ${section("Gleba (EGiB przez KIEG)", soilBlock(soil, area))}
     ${section("Planowanie", planBlock(report))}
     ${section("Droga i sąsiedztwo", roadBlock(road, neighbors))}
     ${section("Media", `<p>${escapeHtml(utilities.power_note || "")}</p><p>Linia w OSM: <strong>${utilities.dist_to_power_m != null ? utilities.dist_to_power_m + " m" : "brak danych"}</strong></p><p>Wodociąg: <strong>brak danych</strong></p><p class="note">${escapeHtml(utilities.note || "")}</p>`)}
     ${section("Powódź i przyroda", `<p>${escapeHtml((report.flood && report.flood.note) || "brak danych")}</p><p>${escapeHtml((report.natura && report.natura.note) || "brak danych")}</p><p>${escapeHtml((report.kowr && report.kowr.note) || "")}</p>`)}
-    ${section("Cena — szacunek z RCN", valuationBlock(valuation))}
+    ${valuationDetails(valuation)}
     ${section("Skąd są te dane", sourcesBlock(report.sources || []))}
   `;
 }
@@ -195,15 +202,24 @@ function roadBlock(road, neighbors) {
     <p class="note">${escapeHtml(neighbors.note || "")}</p>`;
 }
 
-function valuationBlock(valuation) {
-  if (!valuation || (!valuation.deals || valuation.deals.length === 0) && !valuation.ready) {
-    return `<div class="estimate"><p>${escapeHtml((valuation && valuation.empty_note) || "brak danych o cenach transakcyjnych.")}</p></div>`;
+function valuationHero(valuation) {
+  if (valuation && valuation.ready) {
+    return `<div class="estimate">
+      <small>Orientacja z RCN · ${valuation.n ?? 0} ${plural(valuation.n ?? 0, "transakcja", "transakcje", "transakcji")}</small>
+      <strong>${money.format(valuation.value_median)} zł</strong>
+      <div class="range">mediana ${rateFmt.format(valuation.median_per_m2)} zł/m² · widełki ${money.format(valuation.value_low)}–${money.format(valuation.value_high)} zł</div>
+    </div>`;
   }
-  const range = valuation.ready
-    ? `<strong>${money.format(valuation.value_low)} – ${money.format(valuation.value_high)} zł</strong>
-       <p>środek widełek ${money.format(valuation.value_median)} zł · ${rateFmt.format(valuation.p25_per_m2)}–${rateFmt.format(valuation.p75_per_m2)} zł/m², mediana ${rateFmt.format(valuation.median_per_m2)} zł/m²</p>`
-    : `<strong>brak widełek</strong><p>${escapeHtml(valuation.empty_note || "")}</p>`;
-  const rows = (valuation.deals || []).slice(0, 12).map((deal) => `<tr>
+  const deals = (valuation && valuation.deals) || [];
+  const heading = deals.length ? "<strong>brak widełek</strong>" : "";
+  const note = (valuation && valuation.empty_note) || "brak danych o cenach transakcyjnych.";
+  return `<div class="estimate is-empty"><small>Orientacja z RCN</small>${heading}<p>${escapeHtml(note)}</p></div>`;
+}
+
+function valuationDetails(valuation) {
+  const deals = (valuation && valuation.deals) || [];
+  if (!valuation || (deals.length === 0 && !valuation.ready)) return "";
+  const rows = deals.slice(0, 12).map((deal) => `<tr>
       <td>${escapeHtml(deal.date || "")}</td>
       <td>${deal.price != null ? money.format(deal.price) : ""}</td>
       <td>${deal.area_m2 != null ? areaFmt.format(deal.area_m2) : ""}</td>
@@ -211,16 +227,32 @@ function valuationBlock(valuation) {
       <td>${deal.distance_m != null ? deal.distance_m : ""}</td>
       <td>${deal.in_median ? "tak" : escapeHtml(deal.reject_reason || "nie")}</td>
     </tr>`).join("");
-  return `<div class="estimate">
-      <p class="eyebrow">Szacunek, nie wycena rzeczoznawcy</p>
-      ${range}
+  const band = valuation.ready
+    ? `<p>Stawki porównawcze ${rateFmt.format(valuation.p25_per_m2)}–${rateFmt.format(valuation.p75_per_m2)} zł/m², mediana ${rateFmt.format(valuation.median_per_m2)} zł/m². Środek widełek ${money.format(valuation.value_median)} zł.</p>`
+    : "";
+  return section("Cena — szacunek z RCN", `
+      ${band}
       <p class="note">${escapeHtml(valuation.disclaimer || "")} Podstawa: ${escapeHtml(valuation.basis || "")}. ${escapeHtml(valuation.area_source || "")}. Promień ${valuation.radius_m || "?"} m, okno ${valuation.months || "?"} mies. Transakcje porównawcze: ${valuation.n ?? 0}.</p>
       ${valuation.spread_note ? `<p>${escapeHtml(valuation.spread_note)}</p>` : ""}
-    </div>
-    <table>
-      <thead><tr><th>Data</th><th>Cena zł</th><th>m²</th><th>zł/m²</th><th>m</th><th>W medianie</th></tr></thead>
-      <tbody>${rows || "<tr><td colspan='6'>brak transakcji w promieniu</td></tr>"}</tbody>
-    </table>`;
+      <div class="table-wrap"><table>
+        <thead><tr><th>Data</th><th>Cena zł</th><th>m²</th><th>zł/m²</th><th>m</th><th>W medianie</th></tr></thead>
+        <tbody>${rows || "<tr><td colspan='6'>brak transakcji w promieniu</td></tr>"}</tbody>
+      </table></div>
+    `);
+}
+
+function sentence(text) {
+  const value = String(text || "");
+  if (!value) return "";
+  return value.charAt(0).toLocaleUpperCase("pl") + value.slice(1);
+}
+
+function plural(count, one, few, many) {
+  const n10 = count % 10;
+  const n100 = count % 100;
+  if (count === 1) return one;
+  if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return few;
+  return many;
 }
 
 function sourcesBlock(sources) {
@@ -237,9 +269,9 @@ function chipBool(value, yes, no, goodWhenTrue) {
   return `<span class="chip ${good ? "good" : "bad"}">${value ? yes : no}</span>`;
 }
 
-function chipCount(count, label) {
-  if (count == null) return `<span class="chip unknown">${label}: brak danych</span>`;
-  return `<span class="chip ${count >= 2 ? "good" : "warn"}">${count} ${label}</span>`;
+function chipCount(count) {
+  if (count == null) return `<span class="chip unknown">budynki w 100 m: brak danych</span>`;
+  return `<span class="chip">${count} ${plural(count, "budynek", "budynki", "budynków")} w 100 m</span>`;
 }
 
 function chipSoil(soil) {
@@ -249,7 +281,7 @@ function chipSoil(soil) {
 
 function chipMpzp(mpzp) {
   if (!mpzp || mpzp.has_mpzp == null) return `<span class="chip unknown">MPZP: brak danych</span>`;
-  return `<span class="chip ${mpzp.has_mpzp ? "warn" : "good"}">${mpzp.has_mpzp ? "jest MPZP" : "brak wektorowego MPZP"}</span>`;
+  return `<span class="chip warn">${mpzp.has_mpzp ? "jest MPZP" : "brak wektorowego MPZP"}</span>`;
 }
 
 function chipPlan(plan) {
@@ -260,10 +292,20 @@ function chipPlan(plan) {
 function setBusy(busy, message, isError) {
   searchBtn.disabled = busy;
   statusEl.textContent = message || "";
+  statusEl.hidden = !message;
   statusEl.classList.toggle("error", Boolean(isError));
+  statusEl.classList.toggle("quiet", Boolean(message) && !busy && !isError);
+}
+
+function hideCard() {
+  cardEl.hidden = true;
+  document.getElementById("empty").hidden = false;
 }
 
 async function loadList(activeTeryt) {
+  if (activeTeryt === undefined) {
+    activeTeryt = document.querySelector("#parcel-list button.row.active")?.dataset.teryt;
+  }
   const params = new URLSearchParams();
   const form = new FormData(document.getElementById("filters"));
   for (const [key, value] of form.entries()) {
@@ -272,11 +314,14 @@ async function loadList(activeTeryt) {
   }
   const response = await fetch("/api/parcels?" + params.toString());
   const payload = await response.json();
+  const countEl = document.getElementById("saved-count");
   listEl.innerHTML = "";
   if (!response.ok) {
+    countEl.textContent = "0";
     listEl.innerHTML = `<li class="note">${escapeHtml(payload.detail || "Nie udało się odczytać listy.")}</li>`;
     return;
   }
+  countEl.textContent = String(payload.items.length);
   if (!payload.items.length) {
     listEl.innerHTML = `<li class="note">Brak zapisanych działek dla tego filtra.</li>`;
     return;
@@ -286,9 +331,12 @@ async function loadList(activeTeryt) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "row" + (item.teryt === activeTeryt ? " active" : "");
-    const price = item.rcn_median_per_m2 != null ? `${rateFmt.format(item.rcn_median_per_m2)} zł/m²` : "bez mediany RCN";
+    button.dataset.teryt = item.teryt;
+    const price = item.rcn_median_per_m2 != null
+      ? `<span class="price">${rateFmt.format(item.rcn_median_per_m2)} zł/m²</span>`
+      : `<span class="price muted">bez mediany RCN</span>`;
     const area = item.area_m2 != null ? `${areaFmt.format(item.area_m2)} m²` : "brak powierzchni";
-    button.innerHTML = `<strong>${escapeHtml(item.precinct || item.teryt)} ${escapeHtml(item.parcel_number || "")}</strong><span class="meta">${escapeHtml(item.commune || "")} · ${area} · ${price}</span>`;
+    button.innerHTML = `<strong>${escapeHtml(item.precinct || item.teryt)} ${escapeHtml(item.parcel_number || "")}</strong><span class="meta">${escapeHtml(item.commune || "")} · ${area}</span>${price}`;
     button.addEventListener("click", () => openSaved(item.teryt));
     li.appendChild(button);
     listEl.appendChild(li);
@@ -306,7 +354,7 @@ async function openSaved(teryt) {
   showReport(payload);
   setBusy(false, payload.teryt);
   document.querySelectorAll(".parcel-list button.row").forEach((button) => {
-    button.classList.toggle("active", button.textContent.includes(teryt));
+    button.classList.toggle("active", button.dataset.teryt === teryt);
   });
 }
 
