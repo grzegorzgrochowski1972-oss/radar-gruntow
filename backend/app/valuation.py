@@ -213,6 +213,15 @@ def _reject_reason(deal: dict, cutoff: date) -> str | None:
     return None
 
 
+def meets_discount_threshold(discount_pct: float | None, threshold_pct: float) -> bool:
+    """Ten sam próg co na karcie: procent zaokrąglony do 0,01 i porównany z progiem abonenta."""
+    if discount_pct is None:
+        return False
+    shown = Decimal(str(discount_pct)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    threshold = Decimal(str(threshold_pct)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return shown >= threshold
+
+
 def asking_context(report: dict) -> dict:
     """Powierzchnia i mediana, których wolno użyć do porównania z ceną ofertową."""
     valuation = report.get("valuation") or {}

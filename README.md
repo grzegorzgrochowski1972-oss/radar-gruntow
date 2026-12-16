@@ -95,7 +95,8 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 - **Natura 2000**, jeśli GDOŚ odetnie zapytanie (przy budowie tej wersji WFS odpowiadał HTTP 403).
 - **Przetargi BIP i KOWR.** Nie ma jednego otwartego API. Miejsce na parser jest w `backend/app/tenders.py` (lista `PROVIDERS`). Pusta lista nie jest uzupełniana zmyślonymi ogłoszeniami.
 - **Ogłoszenia z portali komercyjnych.** Świadomie ich nie pobieramy. Cenę ofertową wpisuje się ręcznie.
-- **Wysyłka maili i płatności.** Zapis na test trzyma adres w bazie. Nic nie wychodzi na skrzynkę.
+- **Wysyłka maili i płatności.** Zapis na test trzyma adres w bazie. Nic nie wychodzi na skrzynkę. Nie ma Stripe, Przelewy24 ani karty.
+- **Telegram bez tokena.** Bez zmiennej `TELEGRAM_BOT_TOKEN` powiadomienia nie wychodzą. Reszta aplikacji działa, a w panelu widać, że Telegram nie jest jeszcze podłączony.
 
 ## Jak czytać widełki
 
@@ -107,6 +108,22 @@ Cena za metr powstaje z ceny brutto transakcji podzielonej przez powierzchnię n
 
 Po prześwietleniu działki można wpisać cenę z oferty, w złotych. Aplikacja dzieli ją przez powierzchnię użytą do widełek RCN i porównuje ze stawką mediany za m². Okazja to cena co najmniej 30% poniżej tej mediany. Porównanie pojawia się tylko wtedy, gdy widełki są gotowe, czyli gdy są co najmniej trzy porównywalne transakcje. Na karcie widać cenę ofertową, cenę za m², medianę RCN, rabat i to, czy próg 30% jest spełniony. To nadal orientacja z RCN, nie operat szacunkowy. Ceny nie pobieramy z Otodom, OLX ani innych portali.
 
-## Zapis na test
+## Zapis na test i okres próbny
 
-W panelu bocznym jest formularz adresu e-mail. Próg rabatu startuje od 30%. Można dopisać obszar, a jeśli lista ma filtry, zapiszą się razem z adresem. Adres ląduje w bazie. Nie wysyłamy maili, nie ma potwierdzenia na skrzynkę, płatności ani konta. Lista adresów nie jest publiczna.
+W panelu bocznym jest formularz adresu e-mail. Zapis uruchamia 7-dniowy okres próbny: w bazie zostają początek i koniec. W panelu widać, czy okres trwa i ile dni zostało, albo że się zakończył. Ten sam adres nie przedłuża okresu. Próg rabatu startuje od 30%. Można dopisać obszar, a jeśli lista ma filtry, zapiszą się razem z adresem.
+
+Adres jest identyfikatorem zapisu. Przeglądarka dostaje losowy klucz i trzyma go u siebie. W bazie jest tylko skrót tego klucza. Hasła nie ma. Nie wysyłamy maili, nie ma płatności ani listy adresów.
+
+Po 7 dniach powiadomienia o okazjach nie wychodzą.
+
+## Telegram
+
+Powiadomienie idzie tylko wtedy, gdy naraz spełnione są cztery warunki: cena ofertowa jest okazją według progu tego abonenta (domyślnie co najmniej 30% poniżej mediany RCN i co najmniej 3 porównywalne transakcje), okres próbny jeszcze trwa, czat Telegram jest powiązany, a w środowisku jest `TELEGRAM_BOT_TOKEN`.
+
+Powiązanie: po zapisie aplikacja pokazuje jednorazowy kod i, gdy zna nazwę bota, link `t.me`. Trzeba otworzyć bota i nacisnąć Start. Kod żyje 30 minut i trafia do bazy tylko jako skrót. Wiadomość zawiera identyfikator działki, cenę ofertową, rabat względem mediany RCN i informację, że to orientacja z RCN, a nie operat. Ta sama cena tej samej działki nie idzie do tego samego abonenta drugi raz.
+
+Wysyłka dzieje się w momencie zapisu ceny ofertowej. Nie ma osobnego harmonogramu.
+
+Odbiór `/start` to odpytywanie `getUpdates` w tym samym procesie co strona. Na jednym serwisie Render nie trzeba drugiego workera ani publicznego adresu webhooka. Pętla działa, dopóki proces żyje. Darmowy Render usypia usługę po bezczynności i wtedy pętla też staje. Telegram trzyma nieodebrane aktualizacje, więc Start naciśnięty w czasie snu zostanie odczytany po przebudzeniu (kolejne wejście na stronę albo zapis ceny). Drugi egzemplarz tej samej usługi nie powinien równolegle wołać `getUpdates`.
+
+Token bota bierzemy wyłącznie ze zmiennej `TELEGRAM_BOT_TOKEN`. Nie commitujemy go. Bez tokena da się zbudować, uruchomić i przetestować aplikację. Testy używają atrapy API Telegrama. Opcjonalna `TELEGRAM_BOT_USERNAME` podaje nazwę do linku, gdy nie chcemy wołać `getMe`. `TELEGRAM_POLLING=0` wyłącza odpytywanie.

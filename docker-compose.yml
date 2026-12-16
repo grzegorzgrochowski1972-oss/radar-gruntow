@@ -26,6 +26,9 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-land}:${POSTGRES_PASSWORD:-land}@db:5432/${POSTGRES_DB:-land_flip}
       SCHEMA_PATH: /app/sql/01_schema.sql
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_POLLING: ${TELEGRAM_POLLING:-1}
     ports:
       - "8000:8000"
 

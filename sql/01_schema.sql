@@ -43,7 +43,9 @@ CREATE TABLE IF NOT EXISTS asking_prices (
 CREATE INDEX IF NOT EXISTS idx_asking_prices_teryt
     ON asking_prices (teryt, created_at DESC);
 
--- Zapis na test. Adresy nie są wystawiane publiczną listą i nic stąd nie wychodzi mailem.
+-- Zapis na test. Adres jest identyfikatorem okresu próbnego.
+-- Lista adresów nie jest publiczna i nic stąd nie wychodzi mailem.
+-- Klucz zapisu trzymamy jako skrót. Hasła nie ma.
 CREATE TABLE IF NOT EXISTS subscribers (
     id BIGSERIAL PRIMARY KEY,
     email TEXT NOT NULL,
@@ -54,8 +56,48 @@ CREATE TABLE IF NOT EXISTS subscribers (
     filters JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    trial_started_at TIMESTAMPTZ,
+    trial_ends_at TIMESTAMPTZ,
+    telegram_chat_id BIGINT,
+    telegram_linked_at TIMESTAMPTZ,
+    access_token_hash TEXT,
     CONSTRAINT subscribers_email_unique UNIQUE (email)
 );
 
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS trial_started_at TIMESTAMPTZ;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMPTZ;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_chat_id BIGINT;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_linked_at TIMESTAMPTZ;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS access_token_hash TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_subscribers_created
     ON subscribers (created_at DESC);
+
+-- Jednorazowy kod ze Start w bocie. W bazie jest tylko skrót kodu.
+CREATE TABLE IF NOT EXISTS telegram_link_codes (
+    code_hash TEXT PRIMARY KEY,
+    subscriber_id BIGINT NOT NULL REFERENCES subscribers (id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_telegram_link_codes_subscriber
+    ON telegram_link_codes (subscriber_id, created_at DESC);
+
+-- Jedna wysłana okazja na abonenta, działkę i cenę ofertową.
+CREATE TABLE IF NOT EXISTS opportunity_notifications (
+    id BIGSERIAL PRIMARY KEY,
+    subscriber_id BIGINT NOT NULL REFERENCES subscribers (id) ON DELETE CASCADE,
+    teryt TEXT NOT NULL,
+    asking_price_pln NUMERIC NOT NULL,
+    discount_pct NUMERIC,
+    threshold_pct NUMERIC,
+    telegram_message_id BIGINT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    sent_at TIMESTAMPTZ,
+    CONSTRAINT opportunity_notifications_once UNIQUE (subscriber_id, teryt, asking_price_pln)
+);
+
+CREATE INDEX IF NOT EXISTS idx_opportunity_notifications_subscriber
+    ON opportunity_notifications (subscriber_id, created_at DESC);

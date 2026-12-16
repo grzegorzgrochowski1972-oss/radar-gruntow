@@ -1,8 +1,12 @@
+from datetime import timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.db import connect, init_db, upsert_parcel
+from app.identity import hash_secret
 from app.main import app
+from app.telegram import TelegramError, handle_update
 
 WKT = "POLYGON((500000 400000,500010 400000,500010 400010,500000 400010,500000 400000))"
 
@@ -38,12 +42,10 @@ def client():
         init_db()
     except Exception as exc:
         pytest.skip(f"brak bazy: {exc}")
+    _wipe_test_rows()
     test_client = TestClient(app)
     yield test_client
-    with connect() as conn:
-        conn.execute("DELETE FROM parcels WHERE teryt LIKE 'TEST_%'")
-        conn.execute("DELETE FROM subscribers WHERE email LIKE 'test-offer%@example.com'")
-        conn.commit()
+    _wipe_test_rows()
 
 
 def test_asking_price_shows_thirty_percent_discount_and_saves_subscriber(client):
@@ -167,6 +169,13 @@ def test_asking_price_shows_thirty_percent_discount_and_saves_subscriber(client)
     assert "test-offer@example.com" not in blob
 
 
+def _wipe_test_rows():
+    with connect() as conn:
+        conn.execute("DELETE FROM parcels WHERE teryt LIKE 'TEST_%'")
+        conn.execute("DELETE FROM subscribers WHERE email LIKE 'test-%@example.com'")
+        conn.commit()
+
+
 def _summary(teryt, **overrides):
     base = {
         "teryt": teryt,
@@ -184,3 +193,313 @@ def _summary(teryt, **overrides):
     }
     base.update(overrides)
     return base
+
+
+class _Bot:
+    def __init__(self):
+        self.replies = []
+
+    def send_message(self, chat_id, text):
+        self.replies.append((chat_id, text))
+        return {"message_id": len(self.replies)}
+
+
+def _ready_parcel(teryt="TEST_TRIAL"):
+    upsert_parcel(
+        _summary(teryt, rcn_median_per_m2=100),
+        {
+            "teryt": teryt,
+            "valuation": {
+                "ready": True,
+                "n": 3,
+                "median_per_m2": 100,
+                "area_m2_used": 1000,
+                "disclaimer": "orientacja, nie operat",
+            },
+            "area": {"ewid_m2": 1000},
+        },
+        WKT,
+    )
+
+
+def _signup(client, email, threshold=30):
+    response = client.post(
+        "/api/subscribers",
+        json={"email": email, "discount_threshold_pct": threshold, "area": "powiat grójecki"},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _auth(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_signup_starts_seven_day_trial_and_does_not_extend_it(client):
+    first = _signup(client, "Test-Trial@Example.com")
+    assert first["updated"] is False
+    assert "email" not in first
+    assert first["access_token"]
+    assert first["trial"]["active"] is True
+    assert first["trial"]["days_remaining"] == 7
+    assert first["trial"]["state"] == "active"
+    assert "Okres próbny jest aktywny" in first["trial"]["message"]
+    assert "zostało 7 dni" in first["trial"]["message"]
+    assert "7-dniowy" in first["message"]
+    assert first["telegram"]["configured"] is False
+    assert "nie jest jeszcze podłączony" in first["telegram"]["message"]
+
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT trial_started_at, trial_ends_at, access_token_hash, telegram_chat_id
+            FROM subscribers
+            WHERE email = %s
+            """,
+            ("test-trial@example.com",),
+        ).fetchone()
+        columns = conn.execute(
+            """
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_name = 'subscribers'
+            """
+        ).fetchall()
+    names = {item["column_name"] for item in columns}
+    assert "password" not in names
+    assert "access_token" not in names
+    assert row["access_token_hash"] == hash_secret(first["access_token"])
+    assert row["access_token_hash"] != first["access_token"]
+    assert row["telegram_chat_id"] is None
+    assert row["trial_ends_at"] - row["trial_started_at"] == timedelta(days=7)
+
+    status = client.get("/api/subscription", headers=_auth(first["access_token"]))
+    assert status.status_code == 200
+    assert status.json()["trial"]["days_remaining"] == 7
+    assert "email" not in status.json()
+
+    missing = client.get("/api/subscription")
+    assert missing.status_code == 401
+
+    second = _signup(client, "test-trial@example.com", threshold=25)
+    assert second["updated"] is True
+    assert second["trial"]["ends_at"] == first["trial"]["ends_at"]
+    assert second["trial"]["started_at"] == first["trial"]["started_at"]
+    assert second["access_token"] != first["access_token"]
+    assert client.get("/api/subscription", headers=_auth(first["access_token"])).status_code == 401
+    current = client.get("/api/subscription", headers=_auth(second["access_token"]))
+    assert current.status_code == 200
+    assert current.json()["discount_threshold_pct"] == 25
+
+    public = client.get("/api/telegram")
+    assert public.status_code == 200
+    assert public.json()["configured"] is False
+    assert "nie jest jeszcze podłączony" in public.json()["message"]
+    listed = client.get("/api/subscribers")
+    assert listed.status_code == 405
+
+
+def test_telegram_link_and_one_opportunity_message(client, monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:test-token")
+    monkeypatch.setenv("TELEGRAM_POLLING", "0")
+    monkeypatch.setattr("app.main.bot_username", lambda: "RadarTestBot")
+    sent = []
+
+    def fake_deliver(chat_id, text):
+        sent.append((chat_id, text))
+        assert "123456:test-token" not in text
+        return 41
+
+    monkeypatch.setattr("app.notify.deliver", fake_deliver)
+    _ready_parcel()
+    saved = _signup(client, "test-tg@example.com", threshold=30)
+    token = saved["access_token"]
+
+    blocked = client.post("/api/telegram/link")
+    assert blocked.status_code == 401
+
+    link = client.post("/api/telegram/link", headers=_auth(token))
+    assert link.status_code == 200
+    body = link.json()
+    assert body["configured"] is True
+    assert body["code"]
+    assert body["deep_link"] == f"https://t.me/RadarTestBot?start={body['code']}"
+    assert "Start" in body["instruction"]
+    assert "123456:test-token" not in link.text
+
+    bot = _Bot()
+    handle_update(
+        {"update_id": 1, "message": {"text": f"/start {body['code']}", "chat": {"id": 777}}},
+        bot,
+    )
+    assert bot.replies
+    assert "powiązany" in bot.replies[-1][1]
+    linked = client.get("/api/subscription", headers=_auth(token))
+    assert linked.json()["telegram"]["linked"] is True
+    assert "email" not in linked.json()
+
+    again = _Bot()
+    handle_update(
+        {"update_id": 2, "message": {"text": f"/start {body['code']}", "chat": {"id": 778}}},
+        again,
+    )
+    assert "już użyty" in again.replies[-1][1]
+    still = client.get("/api/subscription", headers=_auth(token))
+    assert still.json()["telegram"]["linked"] is True
+    with connect() as conn:
+        chat = conn.execute(
+            "SELECT telegram_chat_id FROM subscribers WHERE email = %s",
+            ("test-tg@example.com",),
+        ).fetchone()
+    assert chat["telegram_chat_id"] == 777
+
+    offer = client.post("/api/asking-price", json={"teryt": "TEST_TRIAL", "asking_price_pln": 70000})
+    assert offer.status_code == 200
+    assert offer.json()["meets_threshold"] is True
+    assert len(sent) == 1
+    chat_id, text = sent[0]
+    assert chat_id == 777
+    assert "TEST_TRIAL" in text
+    assert "70 000" in text
+    assert "30%" in text
+    assert "Rejestru Cen Nieruchomości" in text
+    assert "nie operat szacunkowy" in text
+
+    repeat = client.post("/api/asking-price", json={"teryt": "TEST_TRIAL", "asking_price_pln": 70000})
+    assert repeat.status_code == 200
+    assert len(sent) == 1
+
+    other = client.post("/api/asking-price", json={"teryt": "TEST_TRIAL", "asking_price_pln": 50000})
+    assert other.status_code == 200
+    assert len(sent) == 2
+    assert "50%" in sent[1][1]
+
+    with connect() as conn:
+        count = conn.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM opportunity_notifications n
+            JOIN subscribers s ON s.id = n.subscriber_id
+            WHERE s.email = %s AND n.sent_at IS NOT NULL
+            """,
+            ("test-tg@example.com",),
+        ).fetchone()
+    assert count["n"] == 2
+
+
+def test_opportunity_is_not_sent_without_trial_link_threshold_or_token(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.notify.deliver", lambda chat_id, text: sent.append((chat_id, text)) or 7)
+    _ready_parcel("TEST_GATE")
+    upsert_parcel(
+        _summary("TEST_THIN_GATE", rcn_median_per_m2=None, parcel_number="2"),
+        {
+            "teryt": "TEST_THIN_GATE",
+            "valuation": {"ready": False, "n": 2, "median_per_m2": 100, "area_m2_used": 1000},
+            "area": {"ewid_m2": 1000},
+        },
+        WKT,
+    )
+
+    strict = _signup(client, "test-strict@example.com", threshold=40)
+    loose = _signup(client, "test-loose@example.com", threshold=30)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:test-token")
+    monkeypatch.setattr("app.main.bot_username", lambda: None)
+
+    def link_chat(token, chat_id):
+        response = client.post("/api/telegram/link", headers=_auth(token))
+        assert response.status_code == 200
+        code = response.json()["code"]
+        assert response.json()["deep_link"] is None
+        assert "Start" in response.json()["instruction"]
+        handle_update(
+            {"update_id": chat_id, "message": {"text": f"/start@{chat_id} {code}", "chat": {"id": chat_id}}},
+            _Bot(),
+        )
+
+    link_chat(strict["access_token"], 501)
+    link_chat(loose["access_token"], 502)
+
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    quiet = client.post("/api/asking-price", json={"teryt": "TEST_GATE", "asking_price_pln": 70000})
+    assert quiet.status_code == 200
+    assert sent == []
+
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:test-token")
+    below = client.post("/api/asking-price", json={"teryt": "TEST_GATE", "asking_price_pln": 70000})
+    assert below.status_code == 200
+    assert below.json()["discount_pct"] == 30
+    assert [item[0] for item in sent] == [502]
+    assert "TEST_GATE" in sent[0][1]
+
+    thin = client.post("/api/asking-price", json={"teryt": "TEST_THIN_GATE", "asking_price_pln": 1000})
+    assert thin.status_code == 200
+    assert thin.json()["comparable"] is False
+    assert len(sent) == 1
+
+    with connect() as conn:
+        conn.execute(
+            "UPDATE subscribers SET trial_ends_at = NOW() - INTERVAL '1 minute' WHERE email = %s",
+            ("test-loose@example.com",),
+        )
+        conn.commit()
+    ended = client.get("/api/subscription", headers=_auth(loose["access_token"]))
+    assert ended.status_code == 200
+    assert ended.json()["trial"]["active"] is False
+    assert ended.json()["trial"]["days_remaining"] == 0
+    assert "zakończył" in ended.json()["trial"]["message"]
+    assert "nie są wysyłane" in ended.json()["trial"]["message"]
+
+    after = client.post("/api/asking-price", json={"teryt": "TEST_GATE", "asking_price_pln": 40000})
+    assert after.status_code == 200
+    assert after.json()["discount_pct"] == 60
+    assert [item[0] for item in sent] == [502, 501]
+    assert "60%" in sent[1][1]
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT s.email, n.asking_price_pln
+            FROM opportunity_notifications n
+            JOIN subscribers s ON s.id = n.subscriber_id
+            WHERE s.email IN ('test-loose@example.com', 'test-strict@example.com')
+            ORDER BY s.email, n.asking_price_pln
+            """
+        ).fetchall()
+    saved = {(row["email"], float(row["asking_price_pln"])) for row in rows}
+    assert saved == {
+        ("test-loose@example.com", 70000),
+        ("test-strict@example.com", 40000),
+    }
+
+
+def test_failed_telegram_send_can_be_retried_once(client, monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:test-token")
+    monkeypatch.setattr("app.main.bot_username", lambda: "RadarTestBot")
+    calls = {"n": 0}
+
+    def flaky(chat_id, text):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise TelegramError("Nie udało się połączyć z Telegramem.")
+        return 9
+
+    monkeypatch.setattr("app.notify.deliver", flaky)
+    _ready_parcel("TEST_RETRY")
+    saved = _signup(client, "test-retry@example.com")
+    link = client.post("/api/telegram/link", headers=_auth(saved["access_token"]))
+    handle_update(
+        {
+            "update_id": 9,
+            "message": {"text": "/start " + link.json()["code"], "chat": {"id": 909}},
+        },
+        _Bot(),
+    )
+    first = client.post("/api/asking-price", json={"teryt": "TEST_RETRY", "asking_price_pln": 70000})
+    assert first.status_code == 200
+    assert calls["n"] == 1
+    second = client.post("/api/asking-price", json={"teryt": "TEST_RETRY", "asking_price_pln": 70000})
+    assert second.status_code == 200
+    assert calls["n"] == 2
+    third = client.post("/api/asking-price", json={"teryt": "TEST_RETRY", "asking_price_pln": 70000})
+    assert third.status_code == 200
+    assert calls["n"] == 2
