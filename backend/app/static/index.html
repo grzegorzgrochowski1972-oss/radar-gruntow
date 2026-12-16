@@ -56,16 +56,18 @@
         <ul id="parcel-list" class="parcel-list"></ul>
         <p class="hint">Filtr ceny używa mediany z RCN dopiero wtedy, gdy są co najmniej 3 porównywalne transakcje. Działka bez rozstrzygnięcia MPZP nie wpada w filtr „bez MPZP”.</p>
         <section class="subscribe" id="subscribe">
-          <h2>Zapis na test</h2>
-          <p class="note">Zostaw adres, jeśli chcesz śledzić okazje w tej wersji testowej. Zapisujemy go w bazie razem z progiem rabatu. Nie wysyłamy maili, nie ma potwierdzenia na skrzynkę, płatności ani konta.</p>
+          <h2>Okres próbny i Telegram</h2>
+          <p class="note">Zapis adresu uruchamia 7-dniowy okres próbny. Adres zostaje w bazie i służy do rozpoznania zapisu. Nie wysyłamy maili i nie ma płatności ani hasła. Po 7 dniach powiadomienia o okazjach przestają wychodzić.</p>
           <form id="subscribe-form">
             <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
             <label class="field">Obszar (opcjonalnie)<input name="area" maxlength="200" placeholder="np. powiat grójecki" /></label>
             <label class="field">Próg rabatu %<input name="discount_threshold_pct" inputmode="decimal" value="30" /></label>
-            <button type="submit" class="filterbtn accent">Zapisz adres</button>
+            <button type="submit" class="filterbtn accent">Zapisz i uruchom okres próbny</button>
           </form>
           <p id="subscribe-status" class="note" hidden></p>
-          <p class="note">Jeśli lista ma ustawione filtry, zapiszę je razem z adresem. Domyślny próg to 30% poniżej mediany RCN.</p>
+          <div id="trial-panel" class="trial-panel" hidden></div>
+          <div id="telegram-panel" class="telegram-panel"></div>
+          <p class="note">Jeśli lista ma ustawione filtry, zapiszę je razem z adresem. Domyślny próg to 30% poniżej mediany RCN. Ten sam adres nie przedłuża okresu próbnego.</p>
         </section>
         <section class="tenders" id="tenders"></section>
       </aside>

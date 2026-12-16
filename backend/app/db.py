@@ -202,34 +202,234 @@ def latest_asking_input(teryt: str) -> dict | None:
     }
 
 
-def upsert_subscriber(email: str, threshold_pct: float, area_label: str | None, filters: dict | None) -> dict:
+def upsert_subscriber(
+    email: str,
+    threshold_pct: float,
+    area_label: str | None,
+    filters: dict | None,
+    access_token_hash: str,
+    trial_started_at,
+    trial_ends_at,
+) -> dict:
+    """Zapis adresu. Pierwszy zapis ustawia okres próbny. Kolejny go nie przedłuża."""
     ensure_db()
     with connect() as conn:
         row = conn.execute(
             """
-            INSERT INTO subscribers (email, discount_threshold_pct, area_label, filters)
-            VALUES (%(email)s, %(threshold)s, %(area)s, %(filters)s)
+            INSERT INTO subscribers (
+                email, discount_threshold_pct, area_label, filters,
+                trial_started_at, trial_ends_at, access_token_hash
+            )
+            VALUES (
+                %(email)s, %(threshold)s, %(area)s, %(filters)s,
+                %(trial_started)s, %(trial_ends)s, %(token_hash)s
+            )
             ON CONFLICT (email) DO UPDATE SET
                 discount_threshold_pct = EXCLUDED.discount_threshold_pct,
                 area_label = EXCLUDED.area_label,
                 filters = EXCLUDED.filters,
+                access_token_hash = EXCLUDED.access_token_hash,
+                trial_started_at = COALESCE(subscribers.trial_started_at, EXCLUDED.trial_started_at),
+                trial_ends_at = COALESCE(subscribers.trial_ends_at, EXCLUDED.trial_ends_at),
                 updated_at = NOW()
-            RETURNING id, discount_threshold_pct, area_label, filters, created_at, updated_at
+            RETURNING
+                id, discount_threshold_pct, area_label, filters,
+                trial_started_at, trial_ends_at, telegram_chat_id,
+                created_at, updated_at
             """,
             {
                 "email": email,
                 "threshold": threshold_pct,
                 "area": area_label,
                 "filters": None if filters is None else Json(filters),
+                "trial_started": trial_started_at,
+                "trial_ends": trial_ends_at,
+                "token_hash": access_token_hash,
             },
         ).fetchone()
         conn.commit()
-    created_at = row["created_at"]
-    updated_at = row["updated_at"]
+    return _subscriber_dict(row, inserted=row["created_at"] == row["updated_at"])
+
+
+def get_subscriber_by_token_hash(token_hash: str) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                id, discount_threshold_pct, area_label, filters,
+                trial_started_at, trial_ends_at, telegram_chat_id,
+                created_at, updated_at
+            FROM subscribers
+            WHERE access_token_hash = %s
+            """,
+            (token_hash,),
+        ).fetchone()
+    if not row:
+        return None
+    return _subscriber_dict(row, inserted=False)
+
+
+def create_link_code(subscriber_id: int, code_hash: str, expires_at) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE telegram_link_codes
+            SET expires_at = NOW()
+            WHERE subscriber_id = %s
+              AND used_at IS NULL
+              AND expires_at > NOW()
+            """,
+            (subscriber_id,),
+        )
+        conn.execute(
+            """
+            INSERT INTO telegram_link_codes (code_hash, subscriber_id, expires_at)
+            VALUES (%s, %s, %s)
+            """,
+            (code_hash, subscriber_id, expires_at),
+        )
+        conn.commit()
+
+
+def consume_link_code(code_hash: str, chat_id: int, now) -> dict:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT code_hash, subscriber_id, expires_at, used_at
+            FROM telegram_link_codes
+            WHERE code_hash = %s
+            FOR UPDATE
+            """,
+            (code_hash,),
+        ).fetchone()
+        if row is None:
+            conn.rollback()
+            return {"ok": False, "reason": "missing"}
+        if row["used_at"] is not None:
+            conn.rollback()
+            return {"ok": False, "reason": "used"}
+        expires_at = row["expires_at"]
+        if expires_at is not None and expires_at <= now:
+            conn.rollback()
+            return {"ok": False, "reason": "expired"}
+        conn.execute(
+            """
+            UPDATE subscribers
+            SET telegram_chat_id = NULL, telegram_linked_at = NULL
+            WHERE telegram_chat_id = %s AND id <> %s
+            """,
+            (chat_id, row["subscriber_id"]),
+        )
+        conn.execute(
+            """
+            UPDATE subscribers
+            SET telegram_chat_id = %s, telegram_linked_at = %s, updated_at = NOW()
+            WHERE id = %s
+            """,
+            (chat_id, now, row["subscriber_id"]),
+        )
+        conn.execute(
+            """
+            UPDATE telegram_link_codes
+            SET used_at = %s
+            WHERE code_hash = %s
+            """,
+            (now, code_hash),
+        )
+        conn.commit()
+    return {"ok": True, "subscriber_id": row["subscriber_id"]}
+
+
+def list_notification_candidates() -> list[dict]:
+    """Abonenci z powiązanym Telegramem i jeszcze trwającym okresem próbnym."""
+    ensure_db()
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, discount_threshold_pct, telegram_chat_id
+            FROM subscribers
+            WHERE telegram_chat_id IS NOT NULL
+              AND trial_ends_at IS NOT NULL
+              AND trial_ends_at > NOW()
+            ORDER BY id
+            """
+        ).fetchall()
+    return [
+        {
+            "id": row["id"],
+            "discount_threshold_pct": _num(row["discount_threshold_pct"]),
+            "telegram_chat_id": int(row["telegram_chat_id"]),
+        }
+        for row in rows
+    ]
+
+
+def claim_opportunity(
+    subscriber_id: int,
+    teryt: str,
+    asking_price_pln,
+    discount_pct,
+    threshold_pct,
+) -> int | None:
+    """Rezerwuje wysyłkę. None znaczy, że ta okazja już była zapisana."""
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO opportunity_notifications (
+                subscriber_id, teryt, asking_price_pln, discount_pct, threshold_pct
+            )
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (subscriber_id, teryt, asking_price_pln) DO NOTHING
+            RETURNING id
+            """,
+            (subscriber_id, teryt, asking_price_pln, discount_pct, threshold_pct),
+        ).fetchone()
+        conn.commit()
+    if not row:
+        return None
+    return int(row["id"])
+
+
+def mark_opportunity_sent(claim_id: int, telegram_message_id: int | None) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE opportunity_notifications
+            SET sent_at = NOW(), telegram_message_id = %s
+            WHERE id = %s
+            """,
+            (telegram_message_id, claim_id),
+        )
+        conn.commit()
+
+
+def release_opportunity(claim_id: int) -> None:
+    """Cofa rezerwację, gdy Telegram nie przyjął wiadomości, żeby kolejny zapis mógł spróbować."""
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            DELETE FROM opportunity_notifications
+            WHERE id = %s AND sent_at IS NULL
+            """,
+            (claim_id,),
+        )
+        conn.commit()
+
+
+def _subscriber_dict(row: dict, *, inserted: bool) -> dict:
     return {
         "id": row["id"],
         "discount_threshold_pct": _num(row["discount_threshold_pct"]),
         "area": row["area_label"],
         "filters": row["filters"],
-        "inserted": created_at == updated_at,
+        "trial_started_at": row["trial_started_at"],
+        "trial_ends_at": row["trial_ends_at"],
+        "telegram_chat_id": None if row["telegram_chat_id"] is None else int(row["telegram_chat_id"]),
+        "inserted": inserted,
     }

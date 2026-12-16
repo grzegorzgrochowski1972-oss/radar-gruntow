@@ -14,11 +14,36 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
             SELECT table_name
             FROM information_schema.tables
             WHERE table_schema = 'public'
-              AND table_name IN ('asking_prices', 'subscribers', 'parcels')
+              AND table_name IN (
+                'asking_prices', 'subscribers', 'parcels',
+                'telegram_link_codes', 'opportunity_notifications'
+              )
+            """
+        ).fetchall()
+        columns = conn.execute(
+            """
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_name = 'subscribers'
+              AND column_name IN (
+                'trial_started_at', 'trial_ends_at', 'telegram_chat_id', 'access_token_hash'
+              )
             """
         ).fetchall()
     names = {row["table_name"] for row in rows}
-    assert names == {"asking_prices", "subscribers", "parcels"}
+    assert names == {
+        "asking_prices",
+        "subscribers",
+        "parcels",
+        "telegram_link_codes",
+        "opportunity_notifications",
+    }
+    assert {row["column_name"] for row in columns} == {
+        "trial_started_at",
+        "trial_ends_at",
+        "telegram_chat_id",
+        "access_token_hash",
+    }
 
 
 def test_filters_keep_unknown_soil_and_drop_protected():

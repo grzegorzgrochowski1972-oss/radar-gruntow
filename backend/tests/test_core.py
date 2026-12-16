@@ -1,7 +1,9 @@
 """Testy logiki, która nie może zgadywać danych."""
 
-from datetime import date
+import json
+from datetime import date, datetime, timedelta, timezone
 
+import httpx
 from shapely.geometry import LineString, Polygon, box
 
 from app.geometry import assess_vectors, shape_metrics
@@ -15,7 +17,16 @@ from app.parsers import (
     parse_uldk,
     rcn_area_to_m2,
 )
-from app.valuation import asking_context, build_valuation, compare_asking_price, group_transactions, quantile
+from app.telegram import TelegramClient, TelegramError, opportunity_message, start_payload
+from app.trial import days_left_phrase, trial_status
+from app.valuation import (
+    asking_context,
+    build_valuation,
+    compare_asking_price,
+    group_transactions,
+    meets_discount_threshold,
+    quantile,
+)
 
 
 def test_square_compactness_and_width():
@@ -310,6 +321,81 @@ def test_osm_xml_keeps_roads_buildings_and_power_only():
     assert ("highway", "name") in kinds
     assert ("building",) in kinds
     assert ("power",) in kinds
+
+
+def test_trial_status_counts_days_and_then_ends():
+    start = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
+    end = start + timedelta(days=7)
+    fresh = trial_status(start, end, now=start)
+    assert fresh["active"] is True
+    assert fresh["days_remaining"] == 7
+    assert "Okres próbny jest aktywny" in fresh["message"]
+    assert days_left_phrase(7) in fresh["message"]
+    assert trial_status(start, end, now=start + timedelta(hours=1))["days_remaining"] == 7
+    assert trial_status(start, end, now=start + timedelta(days=1))["days_remaining"] == 6
+    last = trial_status(start, end, now=end - timedelta(seconds=1))
+    assert last["active"] is True
+    assert last["days_remaining"] == 1
+    assert "został 1 dzień" in last["message"]
+    ended = trial_status(start, end, now=end)
+    assert ended["active"] is False
+    assert ended["days_remaining"] == 0
+    assert "zakończył" in ended["message"]
+    assert "nie są wysyłane" in ended["message"]
+    assert days_left_phrase(2) == "zostały 2 dni"
+    assert days_left_phrase(5) == "zostało 5 dni"
+    assert meets_discount_threshold(30, 30) is True
+    assert meets_discount_threshold(29.99, 30) is False
+    assert meets_discount_threshold(None, 30) is False
+
+
+def test_opportunity_message_and_start_code_do_not_need_a_token():
+    text = opportunity_message(
+        teryt="140605_5.0041.26",
+        asking_price_pln=80000,
+        discount_pct=35.5,
+        asking_per_m2=80,
+        median_per_m2=124.03,
+    )
+    assert "140605_5.0041.26" in text
+    assert "80 000" in text
+    assert "35,5%" in text
+    assert "Rejestru Cen Nieruchomości" in text
+    assert "nie operat szacunkowy" in text
+    assert start_payload("/start AB12CD34") == "AB12CD34"
+    assert start_payload("/start@RadarBot AB12CD34") == "AB12CD34"
+    assert start_payload("/start") == ""
+    assert start_payload("cześć") is None
+
+
+def test_telegram_client_uses_a_mocked_api_and_hides_the_token():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        if request.url.path.endswith("/sendMessage"):
+            body = json.loads(request.content.decode())
+            seen["body"] = body
+            return httpx.Response(200, json={"ok": True, "result": {"message_id": 9}})
+        return httpx.Response(500, text="awaria")
+
+    client = TelegramClient("super-secret-token", transport=httpx.MockTransport(handler))
+    try:
+        client.get_me()
+        raise AssertionError("getMe powinien się nie udać")
+    except TelegramError as exc:
+        assert "super-secret-token" not in str(exc)
+    sent = client.send_message(
+        5,
+        opportunity_message(teryt="140605_5.0041.26", asking_price_pln=80000, discount_pct=30),
+    )
+    assert sent["message_id"] == 9
+    assert seen["path"].endswith("/sendMessage")
+    assert "super-secret-token" not in seen["body"]["text"]
+    assert seen["body"]["chat_id"] == 5
+    assert "140605_5.0041.26" in seen["body"]["text"]
+    assert "80 000" in seen["body"]["text"]
+    client.close()
 
 
 def _deal(tid, day, price, area, kind, share, distance_m, parcel):

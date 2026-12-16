@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -16,7 +16,9 @@ from pydantic import BaseModel, Field
 from app.analyze import AnalysisError, lookup, summary_from_report
 from app.config import STATIC_DIR
 from app.db import (
+    create_link_code,
     get_parcel,
+    get_subscriber_by_token_hash,
     init_db,
     latest_asking_input,
     list_parcels,
@@ -24,7 +26,19 @@ from app.db import (
     upsert_parcel,
     upsert_subscriber,
 )
+from app.identity import hash_secret, new_access_token
+from app.notify import notify_saved_asking_price
+from app.telegram import (
+    bot_username,
+    deep_link,
+    link_expiry,
+    link_instruction,
+    new_link_code,
+    start_polling,
+    telegram_configured,
+)
 from app.tenders import tender_status
+from app.trial import trial_status, trial_window
 from app.valuation import OPPORTUNITY_DISCOUNT_PCT, asking_context, compare_asking_price
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -60,6 +74,10 @@ def startup() -> None:
         init_db()
     except Exception as exc:
         log.warning("Baza nie jest jeszcze gotowa: %s", exc)
+    try:
+        start_polling()
+    except Exception as exc:
+        log.warning("Odpytywanie Telegrama nie wystartowało: %s", exc)
 
 
 @app.get("/api/health")
@@ -137,9 +155,14 @@ def post_asking_price(body: AskingPriceIn):
     if comparison["asking_price_pln"] <= 0:
         raise HTTPException(status_code=400, detail="Podaj cenę ofertową większą od zera.")
     try:
-        return save_asking_price(teryt, comparison)
+        saved = save_asking_price(teryt, comparison)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    try:
+        notify_saved_asking_price(teryt, saved)
+    except Exception:
+        log.warning("Powiadomienie o okazji nie zostało wysłane dla działki %s.", teryt)
+    return saved
 
 
 @app.get("/api/asking-price")
@@ -169,15 +192,31 @@ def post_subscriber(body: SubscriberIn):
     email = _clean_email(body.email)
     area = (body.area or "").strip() or None
     filters = _clean_filters(body.filters)
+    raw_token, token_hash = new_access_token()
+    started_at, ends_at = trial_window()
     try:
-        saved = upsert_subscriber(email, body.discount_threshold_pct, area, filters)
+        saved = upsert_subscriber(
+            email,
+            body.discount_threshold_pct,
+            area,
+            filters,
+            token_hash,
+            started_at,
+            ends_at,
+        )
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    trial = trial_status(saved["trial_started_at"], saved["trial_ends_at"])
     threshold = _format_threshold(saved["discount_threshold_pct"])
     if saved["inserted"]:
-        message = f"Adres został zapisany. Próg rabatu to {threshold}%."
+        message = (
+            f"Adres został zapisany. Uruchomiono 7-dniowy okres próbny. {trial['message']} "
+            f"Próg rabatu to {threshold}%."
+        )
     else:
-        message = f"Ten adres był już zapisany. Zaktualizowano próg rabatu do {threshold}%."
+        message = (
+            f"Ten adres był już zapisany. Zaktualizowano próg rabatu do {threshold}%. {trial['message']}"
+        )
     return {
         "ok": True,
         "saved": True,
@@ -185,6 +224,51 @@ def post_subscriber(body: SubscriberIn):
         "discount_threshold_pct": saved["discount_threshold_pct"],
         "area": saved["area"],
         "message": message,
+        "access_token": raw_token,
+        "trial": trial,
+        "telegram": _telegram_view(saved),
+    }
+
+
+@app.get("/api/subscription")
+def subscription(authorization: str | None = Header(default=None)):
+    saved = _subscriber_from_authorization(authorization)
+    return _subscription_payload(saved)
+
+
+@app.get("/api/telegram")
+def telegram_public_status():
+    if telegram_configured():
+        return {"configured": True}
+    return {
+        "configured": False,
+        "message": "Telegram nie jest jeszcze podłączony.",
+    }
+
+
+@app.post("/api/telegram/link")
+def telegram_link(authorization: str | None = Header(default=None)):
+    saved = _subscriber_from_authorization(authorization)
+    if not telegram_configured():
+        return {
+            "configured": False,
+            "linked": saved["telegram_chat_id"] is not None,
+            "message": "Telegram nie jest jeszcze podłączony.",
+        }
+    code = new_link_code()
+    try:
+        create_link_code(saved["id"], hash_secret(code), link_expiry())
+        username = bot_username()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Nie udało się przygotować kodu: {exc}") from exc
+    link = deep_link(username, code)
+    return {
+        "configured": True,
+        "linked": saved["telegram_chat_id"] is not None,
+        "code": code,
+        "deep_link": link,
+        "expires_in_minutes": 30,
+        "instruction": link_instruction(link is not None),
     }
 
 
@@ -263,6 +347,48 @@ def _optional_float(value: Any) -> float | None:
     if not math.isfinite(number):
         return None
     return number
+
+
+def _subscriber_from_authorization(authorization: str | None) -> dict:
+    token = _bearer(authorization)
+    try:
+        saved = get_subscriber_by_token_hash(hash_secret(token))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if saved is None:
+        raise HTTPException(status_code=401, detail="Nie rozpoznaję tego zapisu. Zapisz adres jeszcze raz.")
+    return saved
+
+
+def _bearer(authorization: str | None) -> str:
+    if not authorization or not authorization.strip():
+        raise HTTPException(status_code=401, detail="Najpierw zapisz adres e-mail. To uruchamia okres próbny.")
+    scheme, _, value = authorization.strip().partition(" ")
+    if scheme.lower() != "bearer" or not value.strip():
+        raise HTTPException(status_code=401, detail="Nie rozpoznaję tego zapisu. Zapisz adres jeszcze raz.")
+    return value.strip()
+
+
+def _subscription_payload(saved: dict) -> dict:
+    return {
+        "discount_threshold_pct": saved["discount_threshold_pct"],
+        "area": saved["area"],
+        "trial": trial_status(saved["trial_started_at"], saved["trial_ends_at"]),
+        "telegram": _telegram_view(saved),
+    }
+
+
+def _telegram_view(saved: dict) -> dict:
+    configured = telegram_configured()
+    linked = saved.get("telegram_chat_id") is not None
+    view = {"configured": configured, "linked": linked}
+    if not configured:
+        view["message"] = "Telegram nie jest jeszcze podłączony."
+    elif linked:
+        view["message"] = "Telegram jest powiązany z tym zapisem."
+    else:
+        view["message"] = "Telegram jest dostępny. Wygeneruj kod i naciśnij Start w bocie."
+    return view
 
 
 def _format_threshold(value: float | None) -> str:

@@ -62,6 +62,8 @@ document.getElementById("filters").addEventListener("submit", (event) => {
 });
 
 document.getElementById("subscribe-form").addEventListener("submit", submitSubscriber);
+const subscriberTokenKey = "radar-gruntow-token";
+refreshSubscription();
 
 async function runAnalyze(body) {
   setBusy(true, "Pobieram działkę z ULDK i usług publicznych. To zwykle kilkanaście sekund.");
@@ -361,9 +363,115 @@ async function submitSubscriber(event) {
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(errorDetail(payload));
+    if (payload.access_token) localStorage.setItem(subscriberTokenKey, payload.access_token);
     showSubscribe(payload.message || "Adres został zapisany.", false);
+    if (payload.trial) renderTrial(payload.trial);
+    if (payload.telegram) renderTelegram(payload.telegram);
   } catch (error) {
     showSubscribe(error.message || "Nie udało się zapisać adresu.", true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function authHeaders() {
+  const headers = { "Content-Type": "application/json" };
+  const token = localStorage.getItem(subscriberTokenKey);
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+async function refreshSubscription() {
+  const telegramPanel = document.getElementById("telegram-panel");
+  let configured = false;
+  try {
+    const status = await fetch("/api/telegram");
+    if (status.ok) {
+      const body = await status.json();
+      configured = Boolean(body.configured);
+      if (!configured) {
+        telegramPanel.innerHTML = `<p class="trial-flag wait">Telegram nie jest jeszcze podłączony.</p>`;
+      }
+    }
+  } catch {
+    telegramPanel.innerHTML = `<p class="trial-flag wait">Telegram nie jest jeszcze podłączony.</p>`;
+  }
+  const token = localStorage.getItem(subscriberTokenKey);
+  if (!token) {
+    document.getElementById("trial-panel").hidden = true;
+    if (configured) {
+      telegramPanel.innerHTML = `<p class="note">Zapisz adres, a potem pokażę jednorazowy kod. Otworzysz nim bota i naciśniesz Start.</p>`;
+    }
+    return;
+  }
+  try {
+    const response = await fetch("/api/subscription", { headers: authHeaders() });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      localStorage.removeItem(subscriberTokenKey);
+      document.getElementById("trial-panel").hidden = true;
+      if (!configured) {
+        telegramPanel.innerHTML = `<p class="trial-flag wait">Telegram nie jest jeszcze podłączony.</p>`;
+      }
+      return;
+    }
+    if (!response.ok) return;
+    renderTrial(payload.trial);
+    renderTelegram(payload.telegram);
+  } catch {
+    /* Zostaw ostatni komunikat. Zapis ceny i karta działki działają dalej. */
+  }
+}
+
+function renderTrial(trial) {
+  const panel = document.getElementById("trial-panel");
+  if (!trial || !trial.message) {
+    panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+  const kind = trial.active ? "yes" : "no";
+  panel.innerHTML = `<p class="trial-flag ${kind}">${escapeHtml(trial.message)}</p>`;
+}
+
+function renderTelegram(telegram) {
+  const panel = document.getElementById("telegram-panel");
+  if (!telegram || !telegram.configured) {
+    panel.innerHTML = `<p class="trial-flag wait">Telegram nie jest jeszcze podłączony.</p>`;
+    return;
+  }
+  if (telegram.linked) {
+    panel.innerHTML = `<p class="trial-flag yes">${escapeHtml(telegram.message || "Telegram jest powiązany z tym zapisem.")} Wiadomość o okazji pójdzie tylko w trakcie aktywnego okresu próbnego i tylko raz dla tej samej ceny.</p>`;
+    return;
+  }
+  panel.innerHTML = `
+    <p class="note">Powiąż Telegram: otwórz bota i naciśnij Start. Jednorazowy kod połączy ten czat z zapisem.</p>
+    <button type="button" id="telegram-link" class="filterbtn accent">Pokaż kod powiązania</button>
+    <div id="telegram-link-result"></div>`;
+  document.getElementById("telegram-link").addEventListener("click", requestTelegramLink);
+}
+
+async function requestTelegramLink() {
+  const button = document.getElementById("telegram-link");
+  const result = document.getElementById("telegram-link-result");
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/telegram/link", { method: "POST", headers: authHeaders() });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(errorDetail(payload));
+    if (!payload.configured) {
+      result.innerHTML = `<p class="trial-flag wait">Telegram nie jest jeszcze podłączony.</p>`;
+      return;
+    }
+    const link = payload.deep_link
+      ? `<p><a href="${escapeAttr(payload.deep_link)}" target="_blank" rel="noopener">Otwórz bota i naciśnij Start</a></p>`
+      : "";
+    result.innerHTML = `
+      ${link}
+      <p class="trial-flag wait">Kod jednorazowy: <strong>${escapeHtml(payload.code)}</strong></p>
+      <p class="note">${escapeHtml(payload.instruction || "")}</p>`;
+  } catch (error) {
+    result.innerHTML = `<p class="trial-flag no">${escapeHtml(error.message || "Nie udało się przygotować kodu.")}</p>`;
   } finally {
     button.disabled = false;
   }
