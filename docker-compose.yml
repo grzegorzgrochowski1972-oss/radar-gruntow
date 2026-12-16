@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-land_flip}
+      POSTGRES_USER: ${POSTGRES_USER:-land}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-land}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-land} -d ${POSTGRES_DB:-land_flip}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-land}:${POSTGRES_PASSWORD:-land}@db:5432/${POSTGRES_DB:-land_flip}
+      SCHEMA_PATH: /app/sql/01_schema.sql
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:

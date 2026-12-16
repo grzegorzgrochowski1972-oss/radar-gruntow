@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Radar gruntów — prześwietlenie działki</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <link href="/static/app.css" rel="stylesheet" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="seal" aria-hidden="true"></span>
+      <div>
+        <p class="eyebrow">Warszawa i powiaty wokół</p>
+        <h1>Radar gruntów</h1>
+      </div>
+    </div>
+    <form id="search-form" class="search">
+      <label class="sr" for="query">Identyfikator działki</label>
+      <input id="query" name="query" autocomplete="off" placeholder="TERYT, np. 140605_5.0041.26, albo obręb i numer" />
+      <button type="submit" id="search-btn">Prześwietl</button>
+    </form>
+  </header>
+  <p id="status" class="status" role="status"></p>
+  <div class="workspace">
+    <aside class="side">
+      <section>
+        <h2>Zapisane prześwietlenia</h2>
+        <form id="filters" class="filters">
+          <div class="pair">
+            <label>Powierzchnia od m²<input name="min_area" inputmode="decimal" /></label>
+            <label>do m²<input name="max_area" inputmode="decimal" /></label>
+          </div>
+          <label>Mediana RCN do zł/m²<input name="max_price_m2" inputmode="decimal" /></label>
+          <label class="check"><input type="checkbox" name="only_no_mpzp" /> tylko bez wektorowego MPZP</label>
+          <label class="check"><input type="checkbox" name="exclude_soil_1_3" /> odetnij klasy I–III</label>
+          <label class="check"><input type="checkbox" name="require_road" /> tylko ze stykiem z drogą</label>
+          <label>Min. budynków w 100 m<input name="min_neighbors" inputmode="numeric" /></label>
+          <button type="submit" class="ghost">Filtruj listę</button>
+        </form>
+        <p class="hint">Filtr ceny używa mediany z RCN dopiero wtedy, gdy są co najmniej 3 porównywalne transakcje. Działka bez rozstrzygnięcia MPZP nie wpada w filtr „bez MPZP”.</p>
+        <ul id="parcel-list" class="parcel-list"></ul>
+      </section>
+      <section class="tenders" id="tenders"></section>
+    </aside>
+    <div class="stage">
+      <div id="map"></div>
+      <p class="map-hint">Kliknij mapę, żeby pobrać działkę z ULDK.</p>
+      <article id="card" class="card" hidden></article>
+    </div>
+  </div>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

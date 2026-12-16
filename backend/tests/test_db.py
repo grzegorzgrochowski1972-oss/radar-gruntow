@@ -1,0 +1,62 @@
+import pytest
+
+from app.db import connect, init_db, list_parcels, upsert_parcel
+
+
+def test_filters_keep_unknown_soil_and_drop_protected():
+    try:
+        init_db()
+    except Exception as exc:
+        pytest.skip(f"brak bazy: {exc}")
+
+    base = {
+        "voivodeship": "mazowieckie",
+        "county": "testowy",
+        "commune": "Test",
+        "precinct": "Test",
+        "parcel_number": "1",
+        "direct_public_road_access": True,
+        "neighbors_100m": 3,
+        "rcn_median_per_m2": 20,
+        "has_mpzp": False,
+    }
+    wkt = "POLYGON((500000 400000,500010 400000,500010 400010,500000 400010,500000 400000))"
+    upsert_parcel({**base, "teryt": "TEST_KEEP", "area_m2": 5000, "has_protected_soil": False}, {"ok": True}, wkt)
+    upsert_parcel(
+        {**base, "teryt": "TEST_SOIL", "area_m2": 5000, "has_protected_soil": True, "parcel_number": "2"},
+        {"ok": True},
+        wkt,
+    )
+    upsert_parcel(
+        {
+            **base,
+            "teryt": "TEST_PRICE",
+            "area_m2": 90000,
+            "has_protected_soil": False,
+            "rcn_median_per_m2": 80,
+            "direct_public_road_access": False,
+            "parcel_number": "3",
+        },
+        {"ok": True},
+        wkt,
+    )
+    try:
+        kept = list_parcels(
+            {
+                "min_area": 1000,
+                "max_area": 20000,
+                "max_price_m2": 30,
+                "only_no_mpzp": True,
+                "exclude_soil_1_3": True,
+                "require_road": True,
+                "min_neighbors": 2,
+            }
+        )
+        ids = {item["teryt"] for item in kept}
+        assert "TEST_KEEP" in ids
+        assert "TEST_SOIL" not in ids
+        assert "TEST_PRICE" not in ids
+    finally:
+        with connect() as conn:
+            conn.execute("DELETE FROM parcels WHERE teryt LIKE 'TEST_%'")
+            conn.commit()

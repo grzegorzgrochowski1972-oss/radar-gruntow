@@ -1,0 +1,353 @@
+const statusEl = document.getElementById("status");
+const cardEl = document.getElementById("card");
+const listEl = document.getElementById("parcel-list");
+const queryEl = document.getElementById("query");
+const searchBtn = document.getElementById("search-btn");
+
+const money = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 });
+const rateFmt = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const areaFmt = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 });
+
+const map = new maplibregl.Map({
+  container: "map",
+  style: {
+    version: 8,
+    sources: {
+      osm: {
+        type: "raster",
+        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+        tileSize: 256,
+        attribution: "© OpenStreetMap",
+      },
+    },
+    layers: [{ id: "osm", type: "raster", source: "osm" }],
+  },
+  center: [20.98, 52.12],
+  zoom: 8,
+});
+map.addControl(new maplibregl.NavigationControl(), "top-left");
+
+map.on("load", () => {
+  map.addSource("parcel", { type: "geojson", data: emptyCollection() });
+  map.addLayer({
+    id: "parcel-fill",
+    type: "fill",
+    source: "parcel",
+    paint: { "fill-color": "#c24b28", "fill-opacity": 0.35 },
+  });
+  map.addLayer({
+    id: "parcel-line",
+    type: "line",
+    source: "parcel",
+    paint: { "line-color": "#8c3016", "line-width": 2.5 },
+  });
+  loadList();
+  loadTenders();
+});
+
+map.on("click", (event) => {
+  runAnalyze({ lon: event.lngLat.lng, lat: event.lngLat.lat });
+});
+
+document.getElementById("search-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  runAnalyze({ query: queryEl.value.trim() });
+});
+
+document.getElementById("filters").addEventListener("submit", (event) => {
+  event.preventDefault();
+  loadList();
+});
+
+async function runAnalyze(body) {
+  setBusy(true, "Pobieram działkę z ULDK i usług publicznych. To zwykle kilkanaście sekund.");
+  cardEl.hidden = true;
+  try {
+    const response = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.detail || "Nie udało się prześwietlić działki.");
+    }
+    if (payload.candidates) {
+      showCandidates(payload.candidates);
+      setBusy(false, "Jest więcej niż jedna działka o tym numerze. Wybierz właściwą.");
+      return;
+    }
+    showReport(payload);
+    setBusy(false, `Zapisano ${payload.teryt}.`);
+    loadList(payload.teryt);
+  } catch (error) {
+    setBusy(false, error.message, true);
+  }
+}
+
+function showCandidates(candidates) {
+  cardEl.hidden = false;
+  cardEl.innerHTML = `<h2>Wybierz działkę</h2><div class="candidates"></div>`;
+  const box = cardEl.querySelector(".candidates");
+  candidates.forEach((item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.innerHTML = `<strong>${escapeHtml(item.teryt)}</strong><br>${escapeHtml(item.precinct || "")}, ${escapeHtml(item.commune || "")}, nr ${escapeHtml(item.parcel_number || "")}`;
+    button.addEventListener("click", () => {
+      queryEl.value = item.teryt;
+      runAnalyze({ query: item.teryt });
+    });
+    box.appendChild(button);
+  });
+}
+
+function showReport(report) {
+  cardEl.hidden = false;
+  cardEl.innerHTML = renderCard(report);
+  if (report.geojson) {
+    map.getSource("parcel").setData(report.geojson);
+    const bounds = bbox(report.geojson);
+    if (bounds) {
+      map.fitBounds(bounds, { padding: { top: 40, bottom: 40, left: 40, right: 480 }, maxZoom: 17, duration: 700 });
+    }
+  }
+}
+
+function renderCard(report) {
+  const area = report.area || {};
+  const shape = report.shape || {};
+  const soil = report.soil || {};
+  const road = report.road || {};
+  const neighbors = report.neighbors || {};
+  const utilities = report.utilities || {};
+  const valuation = report.valuation || {};
+  const ewid = area.ewid_m2 != null ? `${areaFmt.format(area.ewid_m2)} m²` : "brak danych";
+  const geom = area.geom_m2 != null ? `${areaFmt.format(area.geom_m2)} m²` : "brak danych";
+  return `
+    <p class="eyebrow">Prześwietlenie</p>
+    <h2>${escapeHtml(report.parcel_number || "działka")} · ${escapeHtml(report.precinct || "")}</h2>
+    <p class="place">${escapeHtml(report.commune || "")}, ${escapeHtml(report.county || "")}, ${escapeHtml(report.voivodeship || "")}<br>TERYT ${escapeHtml(report.teryt || "")}</p>
+    <div class="metrics">
+      <div class="metric"><b>${ewid}</b><span>powierzchnia ewidencyjna</span></div>
+      <div class="metric"><b>${geom}</b><span>powierzchnia z geometrii</span></div>
+      <div class="metric"><b>${shape.min_width_m != null ? shape.min_width_m + " m" : "brak danych"}</b><span>węższy bok prostokąta</span></div>
+      <div class="metric"><b>${shape.compactness != null ? String(shape.compactness).replace(".", ",") : "brak danych"}</b><span>${escapeHtml(shape.compactness_label || "zwartość kształtu")}</span></div>
+    </div>
+    <div class="chips">
+      ${chipBool(road.direct_public_road_access, "styk z drogą", "brak styku z drogą", true)}
+      ${chipCount(neighbors.count, "budynki w 100 m")}
+      ${chipSoil(soil)}
+      ${chipMpzp(report.mpzp)}
+      ${chipPlan(report.plan_ogolny)}
+      ${chipBool(report.flood && report.flood.value, "strefa powodzi", "poza próbką powodzi", false)}
+      ${chipBool(report.natura && report.natura.value, "Natura 2000", "poza Natura 2000", false)}
+      ${chipBool(report.kowr && report.kowr.value, "w zasobie KOWR", "poza zasobem KOWR", false)}
+    </div>
+    <p><a href="${escapeAttr(report.geoportal_url)}" target="_blank" rel="noreferrer">Otwórz w Geoportalu</a></p>
+    ${section("Kształt", `<p>${escapeHtml(shape.width_label || "")}</p><p class="note">Zwarty kwadrat ma wskaźnik około 0,785. Wąski pas spada poniżej 0,25. Szerokość to krótszy bok najmniejszego obróconego prostokąta, nie pomiar frontu w terenie.</p>`)}
+    ${section("Gleba (EGiB przez KIEG)", soilBlock(soil, area))}
+    ${section("Planowanie", planBlock(report))}
+    ${section("Droga i sąsiedztwo", roadBlock(road, neighbors))}
+    ${section("Media", `<p>${escapeHtml(utilities.power_note || "")}</p><p>Linia w OSM: <strong>${utilities.dist_to_power_m != null ? utilities.dist_to_power_m + " m" : "brak danych"}</strong></p><p>Wodociąg: <strong>brak danych</strong></p><p class="note">${escapeHtml(utilities.note || "")}</p>`)}
+    ${section("Powódź i przyroda", `<p>${escapeHtml((report.flood && report.flood.note) || "brak danych")}</p><p>${escapeHtml((report.natura && report.natura.note) || "brak danych")}</p><p>${escapeHtml((report.kowr && report.kowr.note) || "")}</p>`)}
+    ${section("Cena — szacunek z RCN", valuationBlock(valuation))}
+    ${section("Skąd są te dane", sourcesBlock(report.sources || []))}
+  `;
+}
+
+function soilBlock(soil, area) {
+  if (!soil.raw && soil.has_protected_soil_1_3 == null) {
+    return "<p>brak danych o klasie bonitacyjnej.</p>";
+  }
+  const protectedText = soil.has_protected_soil_1_3 == null
+    ? "brak danych"
+    : soil.has_protected_soil_1_3 ? "tak — jest klasa I, II albo III" : "nie widać klas I–III w oznaczeniu konturu";
+  return `<p>Kontur: <strong>${escapeHtml(soil.raw || "brak danych")}</strong></p>
+    <p>Klasy: ${escapeHtml((soil.classes || []).join(", ") || "brak danych")}</p>
+    <p>Grunty chronione I–III: <strong>${protectedText}</strong></p>
+    <p class="note">Grupa rejestrowa: ${escapeHtml(area.registry_group || "brak danych")}. Powierzchnia ewidencyjna bywa zaokrąglona do ara i może różnić się od geometrii.</p>`;
+}
+
+function planBlock(report) {
+  const mpzp = report.mpzp || {};
+  const plan = report.plan_ogolny || {};
+  const mpzpValue = mpzp.has_mpzp == null ? "brak danych" : mpzp.has_mpzp ? `jest obiekt${mpzp.symbol ? " (" + mpzp.symbol + ")" : ""}` : "nie znaleziono wektorowego MPZP";
+  const ouz = plan.in_ouz == null ? "brak danych" : plan.in_ouz ? "tak" : "nie";
+  return `<p>MPZP: <strong>${escapeHtml(mpzpValue)}</strong></p><p class="note">${escapeHtml(mpzp.note || "")}</p>
+    <p>Obszar uzupełnienia zabudowy: <strong>${escapeHtml(ouz)}</strong>${plan.symbol ? " · " + escapeHtml(plan.symbol) : ""}</p>
+    <p class="note">${escapeHtml(plan.note || "")}</p>`;
+}
+
+function roadBlock(road, neighbors) {
+  const dist = road.dist_to_public_road_m != null ? road.dist_to_public_road_m + " m" : "brak danych";
+  const name = road.nearest_public_road
+    ? `${road.nearest_public_road.name || "bez nazwy"} (${road.nearest_public_road.highway || "droga"})`
+    : "brak osi w pobranym otoczeniu";
+  const other = road.nearest_other_way
+    ? `Inna oś OSM (${road.nearest_other_way.highway || "nieznana"}): ${road.nearest_other_way.distance_m} m.`
+    : "";
+  const count = neighbors.count == null ? "brak danych" : String(neighbors.count);
+  return `<p>Odległość do osi drogi publicznej wg OSM: <strong>${dist}</strong></p>
+    <p>Najbliższa: ${escapeHtml(name)}</p>
+    <p>${escapeHtml(other)}</p>
+    <p class="note">${escapeHtml(road.note || "")}</p>
+    <p>Budynki w 100 m: <strong>${count}</strong></p>
+    <p class="note">${escapeHtml(neighbors.note || "")}</p>`;
+}
+
+function valuationBlock(valuation) {
+  if (!valuation || (!valuation.deals || valuation.deals.length === 0) && !valuation.ready) {
+    return `<div class="estimate"><p>${escapeHtml((valuation && valuation.empty_note) || "brak danych o cenach transakcyjnych.")}</p></div>`;
+  }
+  const range = valuation.ready
+    ? `<strong>${money.format(valuation.value_low)} – ${money.format(valuation.value_high)} zł</strong>
+       <p>środek widełek ${money.format(valuation.value_median)} zł · ${rateFmt.format(valuation.p25_per_m2)}–${rateFmt.format(valuation.p75_per_m2)} zł/m², mediana ${rateFmt.format(valuation.median_per_m2)} zł/m²</p>`
+    : `<strong>brak widełek</strong><p>${escapeHtml(valuation.empty_note || "")}</p>`;
+  const rows = (valuation.deals || []).slice(0, 12).map((deal) => `<tr>
+      <td>${escapeHtml(deal.date || "")}</td>
+      <td>${deal.price != null ? money.format(deal.price) : ""}</td>
+      <td>${deal.area_m2 != null ? areaFmt.format(deal.area_m2) : ""}</td>
+      <td>${deal.price_per_m2 != null ? rateFmt.format(deal.price_per_m2) : ""}</td>
+      <td>${deal.distance_m != null ? deal.distance_m : ""}</td>
+      <td>${deal.in_median ? "tak" : escapeHtml(deal.reject_reason || "nie")}</td>
+    </tr>`).join("");
+  return `<div class="estimate">
+      <p class="eyebrow">Szacunek, nie wycena rzeczoznawcy</p>
+      ${range}
+      <p class="note">${escapeHtml(valuation.disclaimer || "")} Podstawa: ${escapeHtml(valuation.basis || "")}. ${escapeHtml(valuation.area_source || "")}. Promień ${valuation.radius_m || "?"} m, okno ${valuation.months || "?"} mies. Transakcje porównawcze: ${valuation.n ?? 0}.</p>
+      ${valuation.spread_note ? `<p>${escapeHtml(valuation.spread_note)}</p>` : ""}
+    </div>
+    <table>
+      <thead><tr><th>Data</th><th>Cena zł</th><th>m²</th><th>zł/m²</th><th>m</th><th>W medianie</th></tr></thead>
+      <tbody>${rows || "<tr><td colspan='6'>brak transakcji w promieniu</td></tr>"}</tbody>
+    </table>`;
+}
+
+function sourcesBlock(sources) {
+  return sources.map((source) => `<p><strong>${escapeHtml(source.name)}</strong> — ${escapeHtml(source.status)}<br><span class="note">${escapeHtml(source.detail || "")}</span></p>`).join("");
+}
+
+function section(title, html) {
+  return `<section class="section"><h3>${title}</h3>${html}</section>`;
+}
+
+function chipBool(value, yes, no, goodWhenTrue) {
+  if (value == null) return `<span class="chip unknown">${yes}: brak danych</span>`;
+  const good = goodWhenTrue ? Boolean(value) : !value;
+  return `<span class="chip ${good ? "good" : "bad"}">${value ? yes : no}</span>`;
+}
+
+function chipCount(count, label) {
+  if (count == null) return `<span class="chip unknown">${label}: brak danych</span>`;
+  return `<span class="chip ${count >= 2 ? "good" : "warn"}">${count} ${label}</span>`;
+}
+
+function chipSoil(soil) {
+  if (!soil || soil.has_protected_soil_1_3 == null) return `<span class="chip unknown">gleba: brak danych</span>`;
+  return `<span class="chip ${soil.has_protected_soil_1_3 ? "bad" : "good"}">${soil.has_protected_soil_1_3 ? "klasa I–III" : "bez klas I–III"}</span>`;
+}
+
+function chipMpzp(mpzp) {
+  if (!mpzp || mpzp.has_mpzp == null) return `<span class="chip unknown">MPZP: brak danych</span>`;
+  return `<span class="chip ${mpzp.has_mpzp ? "warn" : "good"}">${mpzp.has_mpzp ? "jest MPZP" : "brak wektorowego MPZP"}</span>`;
+}
+
+function chipPlan(plan) {
+  if (!plan || plan.in_ouz == null) return `<span class="chip unknown">OUZ: brak danych</span>`;
+  return `<span class="chip ${plan.in_ouz ? "good" : "warn"}">${plan.in_ouz ? "w OUZ" : "poza OUZ"}</span>`;
+}
+
+function setBusy(busy, message, isError) {
+  searchBtn.disabled = busy;
+  statusEl.textContent = message || "";
+  statusEl.classList.toggle("error", Boolean(isError));
+}
+
+async function loadList(activeTeryt) {
+  const params = new URLSearchParams();
+  const form = new FormData(document.getElementById("filters"));
+  for (const [key, value] of form.entries()) {
+    if (value === "on") params.set(key, "true");
+    else if (String(value).trim() !== "") params.set(key, String(value).trim());
+  }
+  const response = await fetch("/api/parcels?" + params.toString());
+  const payload = await response.json();
+  listEl.innerHTML = "";
+  if (!response.ok) {
+    listEl.innerHTML = `<li class="note">${escapeHtml(payload.detail || "Nie udało się odczytać listy.")}</li>`;
+    return;
+  }
+  if (!payload.items.length) {
+    listEl.innerHTML = `<li class="note">Brak zapisanych działek dla tego filtra.</li>`;
+    return;
+  }
+  payload.items.forEach((item) => {
+    const li = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "row" + (item.teryt === activeTeryt ? " active" : "");
+    const price = item.rcn_median_per_m2 != null ? `${rateFmt.format(item.rcn_median_per_m2)} zł/m²` : "bez mediany RCN";
+    const area = item.area_m2 != null ? `${areaFmt.format(item.area_m2)} m²` : "brak powierzchni";
+    button.innerHTML = `<strong>${escapeHtml(item.precinct || item.teryt)} ${escapeHtml(item.parcel_number || "")}</strong><span class="meta">${escapeHtml(item.commune || "")} · ${area} · ${price}</span>`;
+    button.addEventListener("click", () => openSaved(item.teryt));
+    li.appendChild(button);
+    listEl.appendChild(li);
+  });
+}
+
+async function openSaved(teryt) {
+  setBusy(true, "Wczytuję zapisane prześwietlenie.");
+  const response = await fetch("/api/parcel?teryt=" + encodeURIComponent(teryt));
+  const payload = await response.json();
+  if (!response.ok) {
+    setBusy(false, payload.detail || "Brak karty.", true);
+    return;
+  }
+  showReport(payload);
+  setBusy(false, payload.teryt);
+  document.querySelectorAll(".parcel-list button.row").forEach((button) => {
+    button.classList.toggle("active", button.textContent.includes(teryt));
+  });
+}
+
+async function loadTenders() {
+  const box = document.getElementById("tenders");
+  const response = await fetch("/api/tenders");
+  const payload = await response.json();
+  const links = (payload.links || []).map((link) => `<a href="${escapeAttr(link.url)}" target="_blank" rel="noreferrer">${escapeHtml(link.title)}</a>`).join("");
+  box.innerHTML = `<h2>Przetargi</h2><p class="note">${escapeHtml(payload.message || "")}</p>${links}<p class="note">${escapeHtml(payload.how_to_extend || "")}</p>`;
+}
+
+function emptyCollection() {
+  return { type: "FeatureCollection", features: [] };
+}
+
+function bbox(feature) {
+  const coords = [];
+  walk(feature.geometry && feature.geometry.coordinates, coords);
+  if (!coords.length) return null;
+  let minLon = 180, minLat = 90, maxLon = -180, maxLat = -90;
+  coords.forEach(([lon, lat]) => {
+    minLon = Math.min(minLon, lon);
+    minLat = Math.min(minLat, lat);
+    maxLon = Math.max(maxLon, lon);
+    maxLat = Math.max(maxLat, lat);
+  });
+  return [[minLon, minLat], [maxLon, maxLat]];
+}
+
+function walk(node, acc) {
+  if (!node) return;
+  if (typeof node[0] === "number") acc.push(node);
+  else node.forEach((child) => walk(child, acc));
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[char]));
+}
+
+function escapeAttr(value) {
+  return escapeHtml(value);
+}

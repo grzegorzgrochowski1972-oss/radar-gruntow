@@ -1,0 +1,77 @@
+import os
+from pathlib import Path
+
+_HERE = Path(__file__).resolve()
+STATIC_DIR = _HERE.parent / "static"
+
+
+def _schema_path() -> Path:
+    override = os.environ.get("SCHEMA_PATH")
+    if override:
+        return Path(override)
+    candidates = [
+        _HERE.parents[2] / "sql" / "01_schema.sql",
+        _HERE.parents[1] / "sql" / "01_schema.sql",
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[0]
+
+
+SCHEMA_PATH = _schema_path()
+
+DATABASE_URL = os.environ.get(
+    "DATABASE_URL",
+    "postgresql://land:land@localhost:5432/land_flip",
+)
+
+USER_AGENT = os.environ.get(
+    "HTTP_USER_AGENT",
+    "RadarGruntow/0.1 (analiza dzialek, publiczne uslugi GUGiK)",
+)
+
+ULDK_URL = os.environ.get("ULDK_URL", "https://uldk.gugik.gov.pl/")
+KIEG_WMS = os.environ.get(
+    "KIEG_WMS",
+    "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaEwidencjiGruntow",
+)
+KIMPZP_WMS = os.environ.get(
+    "KIMPZP_WMS",
+    "https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego",
+)
+PLAN_OGOLNY_WMS = os.environ.get(
+    "PLAN_OGOLNY_WMS",
+    "https://mapy.geoportal.gov.pl/wss/ext/PlanyOgolneGmin",
+)
+KIUT_WMS = os.environ.get(
+    "KIUT_WMS",
+    "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
+)
+KOWR_WMS = os.environ.get("KOWR_WMS", "https://mapy.geoportal.gov.pl/wss/ext/kowr")
+RCN_WFS = os.environ.get("RCN_WFS", "https://mapy.geoportal.gov.pl/wss/service/rcn")
+ISOK_WMS = os.environ.get(
+    "ISOK_WMS",
+    "https://wody.isok.gov.pl/wss/INSPIRE/INSPIRE_NZ_HY_MZPMRP_WMS",
+)
+GDOS_WFS = os.environ.get("GDOS_WFS", "https://sdi.gdos.gov.pl/wfs")
+
+OSM_MAP_URL = os.environ.get("OSM_MAP_URL", "https://api.openstreetmap.org/api/0.6/map")
+# Zapas, gdy API mapy OSM odrzuci zbyt duże okno. Puste odpowiedzi ze serwera
+# bez aktualnej bazy (np. stempel czasu „119224”) są odrzucane w services.
+OVERPASS_ENDPOINTS = [
+    item.strip()
+    for item in os.environ.get(
+        "OVERPASS_ENDPOINTS",
+        "https://overpass-api.de/api/interpreter",
+    ).split(",")
+    if item.strip()
+]
+
+# Oś jezdni w OSM / BDOT nie jest granicą pasa drogowego. 15 m łapie
+# typową drogę gminną, której krawędź dochodzi do działki.
+ROAD_TOUCH_M = float(os.environ.get("ROAD_TOUCH_M", "15"))
+NEIGHBOR_RADIUS_M = float(os.environ.get("NEIGHBOR_RADIUS_M", "100"))
+RCN_RADIUS_M = float(os.environ.get("RCN_RADIUS_M", "3000"))
+RCN_MONTHS = int(os.environ.get("RCN_MONTHS", "36"))
+HTTP_TIMEOUT = float(os.environ.get("HTTP_TIMEOUT", "25"))
