@@ -271,6 +271,56 @@ h2 {
 }
 .parcel-list .note { display: block; }
 
+.subscribe {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.subscribe h2 { margin-bottom: 6px; }
+.subscribe form { display: grid; gap: 8px; margin-top: 8px; }
+.subscribe .filterbtn.accent {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+}
+.subscribe .filterbtn.accent:hover { background: var(--accent-2); }
+#subscribe-status { margin-top: 8px; }
+#subscribe-status.ok { color: var(--good); }
+#subscribe-status.err { color: var(--bad); }
+
+.offer-form { display: grid; gap: 8px; margin-top: 8px; }
+.offerbtn {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-weight: 600;
+}
+.offerbtn:hover { background: var(--accent-2); }
+.offer-result { margin-top: 10px; }
+.offer-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.offer-row span { color: var(--muted); }
+.offer-row b { font-weight: 600; text-align: right; }
+.offer-flag {
+  margin: 10px 0 0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.offer-flag.yes { background: var(--good-bg); color: var(--good); }
+.offer-flag.no { background: var(--warn-bg); color: var(--warn); }
+.offer-flag.wait { background: var(--neutral-bg); color: var(--neutral); font-weight: 500; }
+.offer-result .note { margin-top: 8px; }
+
 .tenders { margin-top: 18px; }
 .tenders h2 { margin-bottom: 8px; }
 .tenders a {

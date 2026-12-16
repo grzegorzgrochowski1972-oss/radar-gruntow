@@ -3,6 +3,24 @@ import pytest
 from app.db import connect, init_db, list_parcels, upsert_parcel
 
 
+def test_startup_schema_adds_asking_prices_and_subscribers():
+    try:
+        init_db()
+    except Exception as exc:
+        pytest.skip(f"brak bazy: {exc}")
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT table_name
+            FROM information_schema.tables
+            WHERE table_schema = 'public'
+              AND table_name IN ('asking_prices', 'subscribers', 'parcels')
+            """
+        ).fetchall()
+    names = {row["table_name"] for row in rows}
+    assert names == {"asking_prices", "subscribers", "parcels"}
+
+
 def test_filters_keep_unknown_soil_and_drop_protected():
     try:
         init_db()

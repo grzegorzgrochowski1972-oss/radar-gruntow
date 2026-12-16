@@ -140,3 +140,96 @@ def list_parcels(filters: dict[str, Any]) -> list[dict]:
             item["lat"] = float(item["lat"])
         result.append(item)
     return result
+
+
+def _num(value: Any) -> float | None:
+    if value is None:
+        return None
+    return float(value)
+
+
+def save_asking_price(teryt: str, comparison: dict) -> dict:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO asking_prices (
+                teryt, asking_price_pln, area_m2, asking_per_m2,
+                rcn_median_per_m2, discount_pct, meets_threshold,
+                threshold_pct, comparable
+            )
+            VALUES (
+                %(teryt)s, %(asking_price_pln)s, %(area_m2)s, %(asking_per_m2)s,
+                %(rcn_median_per_m2)s, %(discount_pct)s, %(meets_threshold)s,
+                %(threshold_pct)s, %(comparable)s
+            )
+            RETURNING id, created_at
+            """,
+            {"teryt": teryt, **comparison},
+        ).fetchone()
+        conn.commit()
+    return {
+        "id": row["id"],
+        "teryt": teryt,
+        "created_at": row["created_at"].isoformat(),
+        **comparison,
+        "saved": True,
+    }
+
+
+def latest_asking_input(teryt: str) -> dict | None:
+    """Ostatnia wpisana cena. Liczby rabatu liczy się od nowa z aktualnej karty."""
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT id, teryt, asking_price_pln, threshold_pct, created_at
+            FROM asking_prices
+            WHERE teryt = %s
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+            """,
+            (teryt,),
+        ).fetchone()
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "teryt": row["teryt"],
+        "asking_price_pln": _num(row["asking_price_pln"]),
+        "threshold_pct": _num(row["threshold_pct"]),
+        "created_at": row["created_at"].isoformat(),
+    }
+
+
+def upsert_subscriber(email: str, threshold_pct: float, area_label: str | None, filters: dict | None) -> dict:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO subscribers (email, discount_threshold_pct, area_label, filters)
+            VALUES (%(email)s, %(threshold)s, %(area)s, %(filters)s)
+            ON CONFLICT (email) DO UPDATE SET
+                discount_threshold_pct = EXCLUDED.discount_threshold_pct,
+                area_label = EXCLUDED.area_label,
+                filters = EXCLUDED.filters,
+                updated_at = NOW()
+            RETURNING id, discount_threshold_pct, area_label, filters, created_at, updated_at
+            """,
+            {
+                "email": email,
+                "threshold": threshold_pct,
+                "area": area_label,
+                "filters": None if filters is None else Json(filters),
+            },
+        ).fetchone()
+        conn.commit()
+    created_at = row["created_at"]
+    updated_at = row["updated_at"]
+    return {
+        "id": row["id"],
+        "discount_threshold_pct": _num(row["discount_threshold_pct"]),
+        "area": row["area_label"],
+        "filters": row["filters"],
+        "inserted": created_at == updated_at,
+    }

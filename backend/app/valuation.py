@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
+
+# Okazja testowa: cena ofertowa za m² jest co najmniej o tyle procent niższa od mediany RCN.
+OPPORTUNITY_DISCOUNT_PCT = 30
 
 DISCLAIMER = (
     "To jest orientacja z aktów notarialnych w Rejestrze Cen Nieruchomości, "
@@ -207,6 +211,91 @@ def _reject_reason(deal: dict, cutoff: date) -> str | None:
     if rate < 1 or rate > 2500:
         return "stawka poza przedziałem 1–2500 zł/m²"
     return None
+
+
+def asking_context(report: dict) -> dict:
+    """Powierzchnia i mediana, których wolno użyć do porównania z ceną ofertową."""
+    valuation = report.get("valuation") or {}
+    area = valuation.get("area_m2_used")
+    if area is None:
+        area = (report.get("area") or {}).get("ewid_m2")
+    if area is None:
+        area = report.get("filter_area_m2")
+    ready = bool(valuation.get("ready"))
+    median = valuation.get("median_per_m2") if ready else None
+    return {
+        "valuation_ready": ready,
+        "area_m2": None if area is None else float(area),
+        "median_per_m2": None if median is None else float(median),
+    }
+
+
+def compare_asking_price(
+    asking_price_pln: float,
+    *,
+    area_m2: float | None,
+    median_per_m2: float | None,
+    valuation_ready: bool,
+    threshold_pct: float = OPPORTUNITY_DISCOUNT_PCT,
+) -> dict:
+    """Rabat ceny ofertowej względem mediany RCN.
+
+    Porównanie powstaje tylko wtedy, gdy widełki są gotowe (co najmniej
+    3 porównywalne transakcje) i da się policzyć stawkę za m².
+    Dodatni rabat oznacza cenę niższą od mediany. Próg i liczby na karcie
+    korzystają z procentu zaokrąglonego do 0,01 punktu, żeby werdykt
+    zgadzał się z tym, co widać.
+    """
+
+    def money(value: Decimal) -> float:
+        return float(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+    asking = Decimal(str(asking_price_pln))
+    threshold = Decimal(str(threshold_pct)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    area = None if area_m2 is None else Decimal(str(area_m2))
+    asking_per_m2 = None
+    if area is not None and area > 0 and asking > 0:
+        asking_per_m2 = money(asking / area)
+
+    result = {
+        "asking_price_pln": money(asking) if asking > 0 else float(asking),
+        "area_m2": None if area is None else float(area.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)),
+        "asking_per_m2": asking_per_m2,
+        "rcn_median_per_m2": None,
+        "discount_pct": None,
+        "threshold_pct": float(threshold),
+        "meets_threshold": None,
+        "comparable": False,
+        "disclaimer": DISCLAIMER,
+        "reason": None,
+    }
+    if asking <= 0 or result["asking_price_pln"] <= 0:
+        result["asking_price_pln"] = float(asking) if asking > 0 else 0.0
+        result["asking_per_m2"] = None
+        result["reason"] = "Podaj cenę ofertową większą od zera."
+        return result
+    if not valuation_ready:
+        result["reason"] = (
+            "Porównanie z medianą RCN jest możliwe dopiero wtedy, gdy są co najmniej "
+            "3 porównywalne transakcje. Bez tego nie liczę rabatu."
+        )
+        return result
+    if median_per_m2 is None or Decimal(str(median_per_m2)) <= 0:
+        result["reason"] = "Brak mediany RCN, więc nie liczę rabatu."
+        return result
+    if asking_per_m2 is None:
+        result["reason"] = "Brak powierzchni działki, więc nie liczę ceny za m² ani rabatu."
+        return result
+
+    median = Decimal(str(median_per_m2))
+    per_m2 = asking / area
+    discount = ((median - per_m2) / median) * Decimal(100)
+    shown = discount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    result["rcn_median_per_m2"] = money(median)
+    result["discount_pct"] = float(shown)
+    result["meets_threshold"] = shown >= threshold
+    result["comparable"] = True
+    return result
 
 
 def _range_from(deals: list[dict], area_m2: float | None) -> dict:
