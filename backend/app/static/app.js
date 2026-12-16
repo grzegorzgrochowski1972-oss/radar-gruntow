@@ -7,6 +7,8 @@ const searchBtn = document.getElementById("search-btn");
 const money = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 });
 const rateFmt = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const areaFmt = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 });
+const pctFmt = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+let offerToken = 0;
 
 const map = new maplibregl.Map({
   container: "map",
@@ -59,6 +61,8 @@ document.getElementById("filters").addEventListener("submit", (event) => {
   loadList();
 });
 
+document.getElementById("subscribe-form").addEventListener("submit", submitSubscriber);
+
 async function runAnalyze(body) {
   setBusy(true, "Pobieram działkę z ULDK i usług publicznych. To zwykle kilkanaście sekund.");
   hideCard();
@@ -109,6 +113,7 @@ function showReport(report) {
   cardEl.scrollTop = 0;
   if (report.teryt) queryEl.value = report.teryt;
   cardEl.innerHTML = renderCard(report);
+  bindOffer(report);
   if (report.geojson && map.getSource("parcel")) {
     map.getSource("parcel").setData(report.geojson);
     const bounds = bbox(report.geojson);
@@ -150,6 +155,7 @@ function renderCard(report) {
       ${chipBool(report.kowr && report.kowr.value, "w zasobie KOWR", "poza zasobem KOWR", false)}
     </div>
     ${valuationHero(valuation)}
+    ${offerBlock(report)}
     <p class="geolink"><a class="link" href="${escapeAttr(report.geoportal_url)}" target="_blank" rel="noreferrer">Otwórz w Geoportalu</a></p>
     ${section("Kształt", `<p>${escapeHtml(sentence(shape.width_label || ""))}</p><p class="note">Zwarty kwadrat ma wskaźnik około 0,785. Wąski pas spada poniżej 0,25. Szerokość to krótszy bok najmniejszego obróconego prostokąta, nie pomiar frontu w terenie.</p>`)}
     ${section("Gleba (EGiB przez KIEG)", soilBlock(soil, area))}
@@ -200,6 +206,188 @@ function roadBlock(road, neighbors) {
     <p class="note">${escapeHtml(road.note || "")}</p>
     <p>Budynki w 100 m: <strong>${count}</strong></p>
     <p class="note">${escapeHtml(neighbors.note || "")}</p>`;
+}
+
+function offerBlock(report) {
+  const valuation = report.valuation || {};
+  const ready = Boolean(valuation.ready && valuation.median_per_m2 != null);
+  const hint = ready
+    ? `Porównanie z medianą RCN ${rateFmt.format(valuation.median_per_m2)} zł/m². Okazja to cena za m² co najmniej 30% poniżej tej mediany.`
+    : "Porównanie włączę dopiero przy co najmniej 3 porównywalnych transakcjach. Bez tego nie liczę rabatu.";
+  return `
+    <section class="section offer" id="offer">
+      <h3>Cena ofertowa</h3>
+      <p class="note">${escapeHtml(hint)} Wpisz cenę z oferty. Aplikacja nie pobiera ogłoszeń z portali.</p>
+      <form id="offer-form" class="offer-form">
+        <label class="field">Cena w zł
+          <input name="asking_price_pln" inputmode="decimal" required placeholder="np. 80000" maxlength="18" />
+        </label>
+        <button type="submit" class="offerbtn">Porównaj z medianą RCN</button>
+      </form>
+      <div id="offer-result" aria-live="polite"></div>
+    </section>`;
+}
+
+function bindOffer(report) {
+  const form = document.getElementById("offer-form");
+  if (!form || !report.teryt) return;
+  form.addEventListener("submit", (event) => submitOffer(event, report.teryt));
+  loadOffer(report.teryt);
+}
+
+async function submitOffer(event, teryt) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const result = document.getElementById("offer-result");
+  const asking = parsePlNumber(new FormData(form).get("asking_price_pln"));
+  if (asking == null || asking <= 0) {
+    result.innerHTML = `<p class="offer-flag wait">Podaj cenę ofertową większą od zera.</p>`;
+    return;
+  }
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/asking-price", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teryt, asking_price_pln: asking }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(errorDetail(payload));
+    result.innerHTML = renderOfferResult(payload);
+  } catch (error) {
+    result.innerHTML = `<p class="offer-flag wait">${escapeHtml(error.message)}</p>`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function loadOffer(teryt) {
+  const token = ++offerToken;
+  try {
+    const response = await fetch("/api/asking-price?teryt=" + encodeURIComponent(teryt));
+    if (token !== offerToken || !response.ok) return;
+    const payload = await response.json();
+    if (token !== offerToken || !payload.item) return;
+    const input = document.querySelector("#offer-form input[name=asking_price_pln]");
+    const result = document.getElementById("offer-result");
+    if (input && payload.item.asking_price_pln != null) {
+      input.value = String(payload.item.asking_price_pln).replace(".", ",");
+    }
+    if (result) result.innerHTML = renderOfferResult(payload.item);
+  } catch {
+    /* Karta zostaje, nawet gdy zapisanej ceny nie da się dociągnąć. */
+  }
+}
+
+function renderOfferResult(item) {
+  const rows = [offerRow("Cena ofertowa", formatMoney(item.asking_price_pln))];
+  if (item.asking_per_m2 != null) {
+    rows.push(offerRow("Cena ofertowa za m²", `${rateFmt.format(item.asking_per_m2)} zł/m²`));
+  }
+  if (item.comparable) {
+    rows.push(offerRow("Mediana RCN", `${rateFmt.format(item.rcn_median_per_m2)} zł/m²`));
+    rows.push(offerRow("Rabat", formatDiscount(item.discount_pct)));
+  }
+  return `<div class="offer-rows">${rows.join("")}</div>${offerFlag(item)}<p class="note">To orientacja z Rejestru Cen Nieruchomości, a nie operat szacunkowy.</p>`;
+}
+
+function offerRow(label, value) {
+  return `<div class="offer-row"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`;
+}
+
+function offerFlag(item) {
+  if (!item.comparable || item.meets_threshold == null) {
+    return `<p class="offer-flag wait">${escapeHtml(item.reason || "Nie porównuję z medianą RCN.")}</p>`;
+  }
+  const threshold = pctFmt.format(item.threshold_pct ?? 30);
+  if (item.meets_threshold) {
+    return `<p class="offer-flag yes">Spełnia próg: cena za m² jest co najmniej ${threshold}% poniżej mediany RCN.</p>`;
+  }
+  return `<p class="offer-flag no">Nie spełnia progu ${threshold}% poniżej mediany RCN.</p>`;
+}
+
+function formatDiscount(value) {
+  if (value == null) return "brak danych";
+  if (value < 0) return `${pctFmt.format(Math.abs(value))}% powyżej mediany`;
+  return `${pctFmt.format(value)}% poniżej mediany`;
+}
+
+function formatMoney(value) {
+  if (value == null) return "brak danych";
+  const rounded = Math.round(Number(value) * 100) / 100;
+  if (Math.abs(rounded - Math.round(rounded)) < 0.001) return `${money.format(rounded)} zł`;
+  return `${rateFmt.format(rounded)} zł`;
+}
+
+function parsePlNumber(value) {
+  const raw = String(value ?? "").trim().replace(/\s/g, "").replace(",", ".");
+  if (!raw) return null;
+  const number = Number(raw);
+  return Number.isFinite(number) ? number : null;
+}
+
+function errorDetail(payload) {
+  if (!payload) return "Nie udało się zapisać.";
+  if (typeof payload.detail === "string") return payload.detail;
+  return "Sprawdź wpisane dane.";
+}
+
+async function submitSubscriber(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const data = new FormData(form);
+  const email = String(data.get("email") || "").trim();
+  const area = String(data.get("area") || "").trim();
+  const rawThreshold = String(data.get("discount_threshold_pct") || "").trim();
+  const threshold = rawThreshold === "" ? 30 : parsePlNumber(rawThreshold);
+  const filters = currentListFilters();
+  if (threshold == null || threshold < 0 || threshold > 100) {
+    showSubscribe("Podaj próg rabatu od 0 do 100.", true);
+    return;
+  }
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/subscribers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        discount_threshold_pct: threshold,
+        area: area || null,
+        filters: Object.keys(filters).length ? filters : null,
+      }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(errorDetail(payload));
+    showSubscribe(payload.message || "Adres został zapisany.", false);
+  } catch (error) {
+    showSubscribe(error.message || "Nie udało się zapisać adresu.", true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function showSubscribe(message, isError) {
+  const status = document.getElementById("subscribe-status");
+  status.hidden = false;
+  status.textContent = message;
+  status.classList.toggle("ok", !isError);
+  status.classList.toggle("err", Boolean(isError));
+}
+
+function currentListFilters() {
+  const filters = {};
+  const form = new FormData(document.getElementById("filters"));
+  for (const [key, value] of form.entries()) {
+    if (value === "on") filters[key] = true;
+    else if (String(value).trim() !== "") {
+      const number = parsePlNumber(value);
+      if (number != null) filters[key] = number;
+    }
+  }
+  return filters;
 }
 
 function valuationHero(valuation) {

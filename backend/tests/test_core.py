@@ -15,7 +15,7 @@ from app.parsers import (
     parse_uldk,
     rcn_area_to_m2,
 )
-from app.valuation import build_valuation, group_transactions, quantile
+from app.valuation import asking_context, build_valuation, compare_asking_price, group_transactions, quantile
 
 
 def test_square_compactness_and_width():
@@ -163,6 +163,86 @@ def test_valuation_excludes_old_built_and_shares_and_needs_three():
     assert quantile([10, 20, 30, 40], 0.5) == 25
     assert report["value_median"] == round(12 * 12300)
     assert any(item["transaction_id"] == "built" and not item["in_median"] for item in report["deals"])
+
+
+def test_asking_price_discount_needs_ready_valuation_and_thirty_percent():
+    parcel = box(0, 0, 10, 10)
+    thin = group_transactions(
+        [
+            _deal("a", "2026-01-01", 10000, 1000, "nieruchomoscGruntowaNiezabudowana", "1/1", 10, parcel),
+            _deal("b", "2026-02-01", 30000, 1000, "nieruchomoscGruntowaNiezabudowana", "1/1", 20, parcel),
+        ],
+        parcel,
+        3000,
+    )
+    not_ready = build_valuation(thin, area_m2=1000, area_source="test", today=date(2026, 12, 16))
+    context = asking_context({"valuation": not_ready, "area": {"ewid_m2": 1000}})
+    assert not_ready["ready"] is False
+    assert context["median_per_m2"] is None
+    blocked = compare_asking_price(
+        1000,
+        area_m2=context["area_m2"],
+        median_per_m2=context["median_per_m2"],
+        valuation_ready=context["valuation_ready"],
+    )
+    assert blocked["comparable"] is False
+    assert blocked["discount_pct"] is None
+    assert blocked["meets_threshold"] is None
+    assert blocked["rcn_median_per_m2"] is None
+    assert "3" in blocked["reason"]
+
+    ready = build_valuation(
+        group_transactions(
+            [
+                _deal("a", "2025-05-01", 120000, 10000, "nieruchomoscGruntowaNiezabudowana", "1/1", 100, parcel),
+                _deal("b", "2024-08-01", 80000, 8000, "nieruchomoscGruntowaNiezabudowana", "1/1", 400, parcel),
+                _deal("c", "2026-01-15", 200000, 10000, "nieruchomoscGruntowaNiezabudowana", "1/1", 800, parcel),
+            ],
+            parcel,
+            3000,
+        ),
+        area_m2=12300,
+        area_source="test",
+        today=date(2026, 12, 16),
+    )
+    assert ready["ready"] is True
+    assert ready["median_per_m2"] == 12
+    # 8,40 zł/m² to dokładnie 30% poniżej mediany 12 zł/m².
+    exact = compare_asking_price(
+        103320,
+        area_m2=ready["area_m2_used"],
+        median_per_m2=ready["median_per_m2"],
+        valuation_ready=ready["ready"],
+    )
+    assert exact["comparable"] is True
+    assert exact["asking_per_m2"] == 8.4
+    assert exact["rcn_median_per_m2"] == 12
+    assert exact["discount_pct"] == 30
+    assert exact["threshold_pct"] == 30
+    assert exact["meets_threshold"] is True
+    assert "operat" in exact["disclaimer"]
+
+    just_under = compare_asking_price(
+        70010,
+        area_m2=1000,
+        median_per_m2=100,
+        valuation_ready=True,
+    )
+    assert just_under["asking_per_m2"] == 70.01
+    assert just_under["discount_pct"] == 29.99
+    assert just_under["meets_threshold"] is False
+
+    deeper = compare_asking_price(50000, area_m2=1000, median_per_m2=100, valuation_ready=True)
+    assert deeper["discount_pct"] == 50
+    assert deeper["meets_threshold"] is True
+
+    above = compare_asking_price(120000, area_m2=1000, median_per_m2=100, valuation_ready=True)
+    assert above["discount_pct"] == -20
+    assert above["meets_threshold"] is False
+
+    no_area = compare_asking_price(50000, area_m2=None, median_per_m2=100, valuation_ready=True)
+    assert no_area["comparable"] is False
+    assert no_area["discount_pct"] is None
 
 
 def test_two_deals_do_not_invent_a_range():
