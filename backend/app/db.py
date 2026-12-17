@@ -156,12 +156,12 @@ def save_asking_price(teryt: str, comparison: dict) -> dict:
             INSERT INTO asking_prices (
                 teryt, asking_price_pln, area_m2, asking_per_m2,
                 rcn_median_per_m2, discount_pct, meets_threshold,
-                threshold_pct, comparable
+                threshold_pct, comparable, extra_costs_pln
             )
             VALUES (
                 %(teryt)s, %(asking_price_pln)s, %(area_m2)s, %(asking_per_m2)s,
                 %(rcn_median_per_m2)s, %(discount_pct)s, %(meets_threshold)s,
-                %(threshold_pct)s, %(comparable)s
+                %(threshold_pct)s, %(comparable)s, %(extra_costs_pln)s
             )
             RETURNING id, created_at
             """,
@@ -183,7 +183,7 @@ def latest_asking_input(teryt: str) -> dict | None:
     with connect() as conn:
         row = conn.execute(
             """
-            SELECT id, teryt, asking_price_pln, threshold_pct, created_at
+            SELECT id, teryt, asking_price_pln, threshold_pct, extra_costs_pln, created_at
             FROM asking_prices
             WHERE teryt = %s
             ORDER BY created_at DESC, id DESC
@@ -198,6 +198,7 @@ def latest_asking_input(teryt: str) -> dict | None:
         "teryt": row["teryt"],
         "asking_price_pln": _num(row["asking_price_pln"]),
         "threshold_pct": _num(row["threshold_pct"]),
+        "extra_costs_pln": _num(row["extra_costs_pln"]) or 0,
         "created_at": row["created_at"].isoformat(),
     }
 
@@ -349,7 +350,7 @@ def list_notification_candidates() -> list[dict]:
     with connect() as conn:
         rows = conn.execute(
             """
-            SELECT id, discount_threshold_pct, telegram_chat_id
+            SELECT id, discount_threshold_pct, telegram_chat_id, area_label
             FROM subscribers
             WHERE telegram_chat_id IS NOT NULL
               AND trial_ends_at IS NOT NULL
@@ -362,6 +363,7 @@ def list_notification_candidates() -> list[dict]:
             "id": row["id"],
             "discount_threshold_pct": _num(row["discount_threshold_pct"]),
             "telegram_chat_id": int(row["telegram_chat_id"]),
+            "area_label": row["area_label"],
         }
         for row in rows
     ]

@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.analyze import AnalysisError, lookup, summary_from_report
+from app.flip import flip_account, verdict_for_price
 from app.config import STATIC_DIR
 from app.db import (
     create_link_code,
@@ -59,6 +60,7 @@ class AskingPriceIn(BaseModel):
     teryt: str = Field(min_length=1, max_length=80)
     asking_price_pln: float = Field(gt=0, le=1_000_000_000_000)
     threshold_pct: float = Field(default=OPPORTUNITY_DISCOUNT_PCT, ge=0, le=100)
+    extra_costs_pln: float = Field(default=0, ge=0, le=1_000_000_000_000)
 
 
 class SubscriberIn(BaseModel):
@@ -151,15 +153,16 @@ def parcel(teryt: str):
 def post_asking_price(body: AskingPriceIn):
     teryt = _clean_teryt(body.teryt)
     report = _load_report(teryt)
-    comparison = _comparison_for(report, body.asking_price_pln, body.threshold_pct)
+    comparison = _comparison_for(report, body.asking_price_pln, body.threshold_pct, body.extra_costs_pln)
     if comparison["asking_price_pln"] <= 0:
         raise HTTPException(status_code=400, detail="Podaj cenę ofertową większą od zera.")
     try:
         saved = save_asking_price(teryt, comparison)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    saved.update(_deal_view(report, saved))
     try:
-        notify_saved_asking_price(teryt, saved)
+        notify_saved_asking_price(teryt, saved, report)
     except Exception:
         log.warning("Powiadomienie o okazji nie zostało wysłane dla działki %s.", teryt)
     return saved
@@ -175,16 +178,21 @@ def get_asking_price(teryt: str):
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
     if stored is None:
         return {"item": None}
-    comparison = _comparison_for(report, stored["asking_price_pln"], stored["threshold_pct"])
-    return {
-        "item": {
-            **comparison,
-            "teryt": cleaned,
-            "id": stored["id"],
-            "created_at": stored["created_at"],
-            "saved": True,
-        }
+    comparison = _comparison_for(
+        report,
+        stored["asking_price_pln"],
+        stored["threshold_pct"],
+        stored.get("extra_costs_pln") or 0,
+    )
+    item = {
+        **comparison,
+        "teryt": cleaned,
+        "id": stored["id"],
+        "created_at": stored["created_at"],
+        "saved": True,
     }
+    item.update(_deal_view(report, item))
+    return {"item": item}
 
 
 @app.post("/api/subscribers")
@@ -290,15 +298,36 @@ def _load_report(teryt: str) -> dict:
     return report
 
 
-def _comparison_for(report: dict, asking_price_pln: float, threshold_pct: float) -> dict:
+def _comparison_for(
+    report: dict,
+    asking_price_pln: float,
+    threshold_pct: float,
+    extra_costs_pln: float = 0,
+) -> dict:
     context = asking_context(report)
-    return compare_asking_price(
+    comparison = compare_asking_price(
         asking_price_pln,
         area_m2=context["area_m2"],
         median_per_m2=context["median_per_m2"],
         valuation_ready=context["valuation_ready"],
         threshold_pct=threshold_pct,
     )
+    comparison["extra_costs_pln"] = float(extra_costs_pln or 0)
+    return comparison
+
+
+def _deal_view(report: dict, comparison: dict) -> dict:
+    valuation = report.get("valuation") or {}
+    return {
+        "flip": flip_account(
+            purchase_pln=comparison.get("asking_price_pln"),
+            subdivision=report.get("subdivision") or {},
+            median_per_m2=valuation.get("median_per_m2") if valuation.get("ready") else None,
+            valuation_ready=bool(valuation.get("ready")),
+            costs_pln=comparison.get("extra_costs_pln") or 0,
+        ),
+        "verdict": verdict_for_price(report, comparison),
+    }
 
 
 def _clean_teryt(value: str) -> str:

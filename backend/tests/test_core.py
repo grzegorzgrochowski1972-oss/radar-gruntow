@@ -6,7 +6,15 @@ from datetime import date, datetime, timedelta, timezone
 import httpx
 from shapely.geometry import LineString, Polygon, box
 
+from app.flip import (
+    estimate_subdivision,
+    flip_account,
+    flip_gate_reason,
+    parcel_verdict,
+    subscriber_area_matches,
+)
 from app.geometry import assess_vectors, shape_metrics
+from app.tenders import harmonogram_pdf_url, parse_bip_land_sales, parse_kowr_schedule
 from app.services import osm_xml_to_payload
 from app.parsers import (
     interpret_mpzp,
@@ -115,6 +123,8 @@ def test_mpzp_absence_is_not_an_error_and_empty_plan_is_unknown():
     )
     assert plan["in_ouz"] is None
     assert plan["status"] == "brak_danych"
+    assert "nie sprawdzono" in plan["note"].lower()
+    assert "warunki zabudowy" in plan["note"]
 
 
 def test_rcn_axis_swap_and_hectare_unit():
@@ -396,6 +406,239 @@ def test_telegram_client_uses_a_mocked_api_and_hides_the_token():
     assert "140605_5.0041.26" in seen["body"]["text"]
     assert "80 000" in seen["body"]["text"]
     client.close()
+
+
+def test_subdivision_counts_plots_and_refuses_to_guess():
+    wide = estimate_subdivision(16000, 80, 200)
+    assert wide["status"] == "ok"
+    assert wide["plots"] == 12
+    assert wide["layout"] == "droga_wewnetrzna"
+    assert wide["road_width_m"] == 6.5
+    assert wide["target_m2"] == 1100
+    assert wide["road_share_pct"] > 0
+    assert "6,5" in " ".join(wide["assumptions"])
+
+    shallow = estimate_subdivision(6000, 30, 200)
+    assert shallow["status"] == "ok"
+    assert shallow["plots"] == 5
+    assert shallow["layout"] == "jeden_rzad_bez_drogi"
+    assert shallow["road_share_pct"] == 0
+    assert "zewnętrznej" in shallow["note"]
+
+    narrow = estimate_subdivision(7200, 18, 400)
+    assert narrow["status"] == "za_waska"
+    assert narrow["plots"] is None
+    assert "Nie szacuję" in narrow["note"]
+
+    missing = estimate_subdivision(None, None, None)
+    assert missing["status"] == "brak_danych"
+    assert missing["plots"] is None
+
+    jagged = estimate_subdivision(5000, 100, 200)
+    assert jagged["status"] == "ksztalt_nieregularny"
+    assert jagged["plots"] is None
+
+    tiny = estimate_subdivision(800, 40, 20)
+    assert tiny["status"] == "za_mala"
+    assert tiny["plots"] is None
+
+
+def test_flip_margin_needs_both_sides_and_states_the_rcn_basis():
+    subdivision = estimate_subdivision(16000, 80, 200)
+    blocked = flip_account(
+        purchase_pln=80000,
+        subdivision=subdivision,
+        median_per_m2=11.5,
+        valuation_ready=False,
+    )
+    assert blocked["ready"] is False
+    assert blocked["margin_pln"] is None
+    assert blocked["margin_pct"] is None
+    assert "3" in blocked["reason"]
+
+    no_price = flip_account(
+        purchase_pln=None,
+        subdivision=subdivision,
+        median_per_m2=11.5,
+        valuation_ready=True,
+    )
+    assert no_price["ready"] is False
+    assert no_price["gross_value_pln"] == 12 * 1100 * 11.5 or no_price["gross_value_pln"] == round(12 * 1100 * 11.5)
+    assert no_price["margin_pln"] is None
+    assert "mediana RCN" in no_price["basis"]
+
+    deal = flip_account(
+        purchase_pln=80000,
+        subdivision=subdivision,
+        median_per_m2=11.5,
+        valuation_ready=True,
+    )
+    assert deal["ready"] is True
+    assert deal["gross_value_pln"] == round(12 * 1100 * 11.5)
+    assert deal["margin_pln"] == deal["gross_value_pln"] - 80000
+    assert deal["margin_pct"] == round((deal["margin_pln"] / 80000) * 100, 2)
+    assert deal["costs_included"] is False
+    assert deal["layout_note"] is None
+    assert "nie są odjęte" in deal["costs_note"]
+    assert "operat" in deal["disclaimer"]
+    assert deal["disclaimer"].count("operat") == 1
+
+    shallow_deal = flip_account(
+        purchase_pln=80000,
+        subdivision=estimate_subdivision(6000, 30, 200),
+        median_per_m2=11.5,
+        valuation_ready=True,
+    )
+    assert "drogi wewnętrznej" in shallow_deal["layout_note"]
+
+    with_costs = flip_account(
+        purchase_pln=80000,
+        subdivision=subdivision,
+        median_per_m2=11.5,
+        valuation_ready=True,
+        costs_pln=10000,
+    )
+    assert with_costs["margin_pln"] == deal["margin_pln"] - 10000
+    assert with_costs["costs_included"] is True
+    assert "Odjęto" in with_costs["costs_note"]
+
+    no_split = flip_account(
+        purchase_pln=80000,
+        subdivision=narrow_split(),
+        median_per_m2=11.5,
+        valuation_ready=True,
+    )
+    assert no_split["ready"] is False
+    assert no_split["margin_pln"] is None
+
+
+def narrow_split():
+    return estimate_subdivision(7200, 18, 400)
+
+
+def test_verdict_uses_known_facts_and_does_not_guess_ouz():
+    good = _card(status="ok", plots=8)
+    unknown = parcel_verdict(good)
+    assert unknown["code"] == "nadaje_sie"
+    assert unknown["label"] == "nadaje się pod podział"
+    assert "nie sprawdzono" in unknown["reason"]
+    assert "poza obszarem" not in unknown["reason"]
+    assert "warunkach zabudowy" in unknown["reason"]
+    assert "na pewno dostanie" not in unknown["reason"]
+
+    priced = parcel_verdict(good, price_below_median=True)
+    assert priced["code"] == "nadaje_sie"
+    assert "wyraźnie poniżej" in priced["reason"]
+
+    expensive = parcel_verdict(good, price_below_median=False)
+    assert expensive["code"] == "sprawdz"
+    assert "nie jest wyraźnie poniżej" in expensive["reason"]
+
+    partial = parcel_verdict({**good, "natura": {"value": None}}, price_below_median=True)
+    assert partial["code"] == "sprawdz"
+    assert "Natury 2000 nie sprawdzono" in partial["reason"]
+    assert "wyraźnie poniżej" in partial["reason"]
+
+    outside = parcel_verdict({**good, "plan_ogolny": {"in_ouz": False, "status": "poza_ouz"}})
+    assert outside["code"] == "sprawdz"
+    assert "poza obszarem uzupełnienia zabudowy" in outside["reason"]
+    assert "na pewno" not in outside["reason"]
+
+    inside = parcel_verdict({**good, "plan_ogolny": {"in_ouz": True, "status": "w_ouz"}})
+    assert inside["code"] == "nadaje_sie"
+    assert "obszarze uzupełnienia zabudowy" in inside["reason"]
+    assert "Nie twierdzę" in inside["reason"]
+
+    for key, value, needle in (
+        ("flood", True, "zalew"),
+        ("natura", True, "Natura 2000"),
+    ):
+        blocked = parcel_verdict({**good, key: {"value": value}})
+        assert blocked["code"] == "odpusc"
+        assert needle in blocked["reason"]
+    soil = parcel_verdict({**good, "soil": {"has_protected_soil_1_3": True}})
+    assert soil["code"] == "odpusc"
+    assert "I–III" in soil["reason"]
+    no_road = parcel_verdict({**good, "road": {"direct_public_road_access": False}})
+    assert no_road["code"] == "odpusc"
+    assert "drog" in no_road["reason"]
+
+    narrow = parcel_verdict({**good, "subdivision": estimate_subdivision(7200, 18, 400)})
+    assert narrow["code"] == "odpusc"
+    assert "podział" in narrow["reason"]
+
+    unchecked = parcel_verdict({**good, "flood": {"value": None}, "subdivision": {"status": "brak_danych", "plots": None}})
+    assert unchecked["code"] == "sprawdz"
+    assert "nie sprawdzono" in unchecked["reason"]
+
+
+def test_flip_alert_gate_and_empty_area():
+    good = _card(status="ok", plots=4)
+    assert flip_gate_reason(good) is None
+    assert flip_gate_reason({**good, "subdivision": {"status": "brak_danych", "plots": None}}) is None
+    assert flip_gate_reason({**good, "subdivision": estimate_subdivision(7200, 18, 400)})
+    assert flip_gate_reason({**good, "flood": {"value": True}})
+    assert flip_gate_reason({**good, "flood": {"value": None}})
+    assert flip_gate_reason({**good, "road": {"direct_public_road_access": False}})
+    assert flip_gate_reason({**good, "soil": {"has_protected_soil_1_3": None}})
+    assert flip_gate_reason({**good, "natura": {"value": True}})
+
+    parcel = {"county": "powiat grójecki", "commune": "Grójec", "precinct": "Zakrzewska Wola", "voivodeship": "mazowieckie"}
+    assert subscriber_area_matches(None, parcel) is True
+    assert subscriber_area_matches("  ", parcel) is True
+    assert subscriber_area_matches("powiat grójecki", parcel) is True
+    assert subscriber_area_matches("Grójec", parcel) is True
+    assert subscriber_area_matches("powiat piaseczyński", parcel) is False
+    assert subscriber_area_matches("Warszawa", parcel) is False
+
+
+def test_tender_parser_keeps_only_fields_present_in_the_notice():
+    text = """
+1 2026-12-17 11:00 SZ Krasne lub ZOOM* mławski Lipowiec Kościelny Rumoka 550 sprzedaż ustny nieograniczony niezabudowana 0,43 16 200,00 zł SZ Krasne US/152/PFZ/2026
+6 2027-01-15 10:00 OT w Warszawie piaseczyński Piaseczno Karolin PGR 8/6 dzierżawa ustny ograniczony niezabudowana 4,9493 28,00 dt EK UD/033/004/2026
+5 2027-01-14 11:00 OT w Warszawie cieszyński Strumień Drogomyśl
+762/1 sprzedaż ustny nieograniczony nierolna zabudowana 3,3960 2 597 000,00 zł RCZ US/155/256/2026
+"""
+    items = parse_kowr_schedule(text, source_url="https://www.gov.pl/attachment/test", source_name="KOWR OT Warszawa — harmonogram")
+    assert len(items) == 2
+    first = items[0]
+    assert first["price_total"] == 16200
+    assert first["deadline"] == "2026-12-17 11:00"
+    assert first["area_m2"] == 4300
+    assert first["teryt"] is None
+    assert "mławski" in first["title"]
+    assert first["url"].startswith("https://www.gov.pl/")
+    assert items[1]["price_total"] == 2597000
+    assert "dzierżawa" not in " ".join(item["title"].lower() for item in items)
+
+    page = """
+    <a href="/attachment/abc">Harmonogram na miesiąc</a>
+    <a href="/web/kowr/harmonogramy">Harmonogramy</a>
+    """
+    assert harmonogram_pdf_url(page, "https://www.gov.pl/web/kowr/ot-warszawa2") == "https://www.gov.pl/attachment/abc"
+
+    html = """
+    <a href="/ogloszenie/1">Ogłoszenie o sprzedaży działki gruntu w Grójcu, cena 80 000,00 zł, termin 20.12.2026, 140605_5.0041.26</a>
+    <a href="/lokal">Przetarg na wynajem lokalu użytkowego</a>
+    <a href="https://www.otodom.pl/oferta">Sprzedaż działki</a>
+    """
+    parsed = parse_bip_land_sales(html, page_url="https://bip.grojecmiasto.pl/lista", source_name="BIP Grójec")
+    assert len(parsed) == 1
+    assert parsed[0]["price_total"] == 80000
+    assert parsed[0]["teryt"] == "140605_5.0041.26"
+    assert parsed[0]["deadline"] == "2026-12-20"
+    assert parsed[0]["url"] == "https://bip.grojecmiasto.pl/ogloszenie/1"
+
+
+def _card(status="ok", plots=4):
+    return {
+        "road": {"direct_public_road_access": True},
+        "soil": {"has_protected_soil_1_3": False},
+        "flood": {"value": False},
+        "natura": {"value": False},
+        "plan_ogolny": {"in_ouz": None, "status": "brak_danych"},
+        "subdivision": {"status": status, "plots": plots},
+    }
 
 
 def _deal(tid, day, price, area, kind, share, distance_m, parcel):

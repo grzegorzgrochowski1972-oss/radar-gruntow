@@ -10,7 +10,9 @@ Nie ma kont użytkowników ani płatności. Nie pobieramy ogłoszeń z Otodom, O
 - zwartość kształtu i węższy bok najmniejszego prostokąta
 - klasy bonitacyjne z konturu EGiB, jeśli usługa je poda
 - czy w punkcie jest wektorowy MPZP (KIMPZP)
-- czy krajowa usługa planów ogólnych zwraca strefę i obszar uzupełnienia zabudowy
+- czy krajowa usługa planów ogólnych zwraca strefę i obszar uzupełnienia zabudowy; gdy nie zwraca, karta mówi, że tego nie sprawdzono
+- orientacyjny symulator podziału na działki około 1000–1200 m² i rachunek flipa
+- jeden werdykt: nadaje się pod podział, wymaga sprawdzenia albo lepiej odpuścić
 - przybliżony styk z drogą i liczba budynków w 100 m (OpenStreetMap, nie rejestr dróg i nie BDOT10k)
 - próbka punktów na warstwie powodzi rzecznej ISOK
 - Natura 2000 z WFS GDOŚ, gdy usługa nie odrzuci zapytania
@@ -91,12 +93,38 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 
 - **BDOT10k.** Usługa pobierania GUGiK oddaje paczkę całego powiatu, a nie budynki w promieniu działki. Sąsiedztwo i droga są z OSM i są tak podpisane.
 - **Odległość do wodociągu, gazu i realnej sieci GESUT.** KIUT w punkcie środkowym mówi tylko, czy pod pinezką jest przewód. Nie publikuje linii, z której dałoby się zmierzyć metry.
-- **Plan ogólny gminy Grójec w usłudze krajowej.** Uchwała może obowiązywać w gminie, a WMS i tak zwraca pustkę. Karta wtedy nie mówi „poza OUZ”.
+- **Plan ogólny gminy Grójec w usłudze krajowej.** Uchwała może obowiązywać w gminie, a WMS i tak zwraca pustkę. Karta wtedy pisze, że planu ogólnego i OUZ nie sprawdzono, a nie że działka jest poza obszarem uzupełnienia zabudowy.
 - **Natura 2000**, jeśli GDOŚ odetnie zapytanie (przy budowie tej wersji WFS odpowiadał HTTP 403).
-- **Przetargi BIP i KOWR.** Nie ma jednego otwartego API. Miejsce na parser jest w `backend/app/tenders.py` (lista `PROVIDERS`). Pusta lista nie jest uzupełniana zmyślonymi ogłoszeniami.
+- **Portal ofert KOWR** (`nieruchomoscikowr.gov.pl`). Blokuje automatyczne pobranie, więc lista nie bierze z niego pozycji. Harmonogram OT Warszawa pochodzi z PDF na gov.pl.
 - **Ogłoszenia z portali komercyjnych.** Świadomie ich nie pobieramy. Cenę ofertową wpisuje się ręcznie.
 - **Wysyłka maili i płatności.** Zapis na test trzyma adres w bazie. Nic nie wychodzi na skrzynkę. Nie ma Stripe, Przelewy24 ani karty.
 - **Telegram bez tokena.** Bez zmiennej `TELEGRAM_BOT_TOKEN` powiadomienia nie wychodzą. Reszta aplikacji działa, a w panelu widać, że Telegram nie jest jeszcze podłączony.
+
+## Przetargi
+
+W panelu bocznym jest lista ogłoszeń odczytanych ze stron publicznych oraz linki do biuletynów. Harmonogram KOWR OT Warszawa jest pobierany z pliku PDF podlinkowanego na gov.pl. Na listę wchodzi sprzedaż z ceną w złotych. Dzierżawa i wiersz bez ceny są pomijane. Z HTML BIP gminy Grójec bierzemy tylko tytuł, który mówi o sprzedaży działki albo gruntu. Cena, termin i TERYT pojawiają się wyłącznie wtedy, gdy są w tekście. Numer działki bez pełnego identyfikatora nie łączy ogłoszenia z kartą.
+
+Gdy strony nic nie oddadzą albo nie ma takiej sprzedaży, lista zostaje pusta. Obok są linki do BIP Warszawy, Piaseczna, Pruszkowa, Grodziska Mazowieckiego, Otwocka, Legionowa, Grójca i powiatu grójeckiego oraz do KOWR. Ogłoszeń nie wymyślamy i nie pobieramy ich z Otodom ani OLX.
+
+## Symulator podziału
+
+Na karcie jest orientacyjny szacunek, nie projekt geodezyjny. Liczba działek bierze środek przedziału: 1100 m². Droga wewnętrzna ma 6,5 m, czyli środek przedziału 5–8 m, i jest doliczana, gdy węższy bok prostokąta opisanego ma co najmniej 40 m. Przy węższym, ale nadal sensownym boku (od 25 m) przyjmuję jeden rząd przy drodze zewnętrznej i udział drogi 0. Udział drogi to pole pasa podzielone przez powierzchnię działki.
+
+Szacunku nie ma, gdy brakuje powierzchni albo szerokości, węższy bok ma mniej niż 22 m, powierzchnia jest mniejsza niż około 1000 m², prostokąt opisany jest dużo większy niż sama działka albo z geometrii nie wychodzą co najmniej dwie działki. Wtedy karta mówi wprost, że liczby nie szacuje.
+
+## Rachunek flipa
+
+Gdy jest zapisana cena ofertowa, traktuję ją jako cenę zakupu. Wartość wydzielonych działek to liczba działek z symulatora razy 1100 m² razy mediana RCN z tej samej karty. Marża w złotych i procentach pojawia się tylko wtedy, gdy obie strony są znane: jest cena oraz gotowa mediana (co najmniej 3 porównywalne transakcje i powierzchnia) i symulator podał liczbę działek. Bez tego marży nie ma jako liczby.
+
+Koszty geodety, drogi, notariusza i odrolnienia domyślnie nie są odjęte. Można wpisać jedną kwotę w formularzu ceny. Wtedy jest odjęta i opisana jako założenie, nie jako wycena tych prac. Stawka nie pochodzi z ogłoszeń działek budowlanych i nie jest wymyślona.
+
+## Werdykt
+
+Jedna ocena: „nadaje się pod podział”, „wymaga sprawdzenia” albo „lepiej odpuścić”.
+
+„Lepiej odpuścić” pada, gdy karta wie o glebie klas I–III, Naturze 2000, próbce w strefie zalewowej, braku styku z drogą publiczną w OSM albo o tym, że sensowny podział się nie mieści. „Nadaje się” wymaga potwierdzonego dojazdu, braku tych przeszkód i co najmniej dwóch działek z symulatora. Cena wyraźnie poniżej mediany (co najmniej 30%) wzmacnia ten werdykt. Cena, która progu nie spełnia, zostawia „wymaga sprawdzenia”.
+
+Plan ogólny i obszar uzupełnienia zabudowy wchodzą do werdyktu tylko wtedy, gdy usługa coś zwróciła. Pusty wynik nie jest traktowany jako „poza OUZ”. Znany brak OUZ nie jest odmową warunków zabudowy. Karta nie twierdzi, że działka na pewno dostanie warunki zabudowy.
 
 ## Jak czytać widełki
 
@@ -118,7 +146,9 @@ Po 7 dniach powiadomienia o okazjach nie wychodzą.
 
 ## Telegram
 
-Powiadomienie idzie tylko wtedy, gdy naraz spełnione są cztery warunki: cena ofertowa jest okazją według progu tego abonenta (domyślnie co najmniej 30% poniżej mediany RCN i co najmniej 3 porównywalne transakcje), okres próbny jeszcze trwa, czat Telegram jest powiązany, a w środowisku jest `TELEGRAM_BOT_TOKEN`.
+Powiadomienie idzie tylko wtedy, gdy naraz spełnione są te warunki: cena ofertowa jest okazją według progu tego abonenta (domyślnie co najmniej 30% poniżej mediany RCN i co najmniej 3 porównywalne transakcje), działka pasuje do zapisanego obszaru, okres próbny jeszcze trwa, czat Telegram jest powiązany, w środowisku jest `TELEGRAM_BOT_TOKEN`, a działka przechodzi sprawdzalne warunki flipu. Te warunki to potwierdzony dojazd do drogi publicznej, brak chronionej gleby klas I–III, brak strefy zalewowej i brak Natura 2000. Sensowny podział jest wymagany tylko wtedy, gdy symulator go policzył. Brak geometrii sam z siebie alertu nie kasuje, ale policzony brak podziału już tak.
+
+Pusty obszar abonenta nikogo nie wyklucza. Wpisany obszar musi pasować do województwa, powiatu, gminy albo obrębu działki (na przykład „powiat grójecki” albo „Grójec”).
 
 Powiązanie: po zapisie aplikacja pokazuje jednorazowy kod i, gdy zna nazwę bota, link `t.me`. Trzeba otworzyć bota i nacisnąć Start. Kod żyje 30 minut i trafia do bazy tylko jako skrót. Wiadomość zawiera identyfikator działki, cenę ofertową, rabat względem mediany RCN i informację, że to orientacja z RCN, a nie operat. Ta sama cena tej samej działki nie idzie do tego samego abonenta drugi raz.
 

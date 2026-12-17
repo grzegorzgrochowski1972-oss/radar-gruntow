@@ -4,4 +4,5 @@ httpx==0.28.1
 psycopg[binary]==3.2.3
 shapely==2.0.6
 pyproj==3.7.0
+pypdf==5.1.0
 pytest==8.3.4

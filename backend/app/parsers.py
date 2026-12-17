@@ -149,14 +149,14 @@ def interpret_plan_gml(strefa_xml: str | None, ouz_xml: str | None) -> dict:
             "in_ouz": None,
             "symbol": None,
             "status": "brak_danych",
-            "note": "Usługa planów ogólnych nie odpowiedziała.",
+            "note": "Tego nie sprawdzono. Usługa planów ogólnych nie odpowiedziała.",
         }
     if strefa_hit is None or (strefa_xml and "ServiceException" in strefa_xml):
         return {
             "in_ouz": None,
             "symbol": None,
             "status": "brak_danych",
-            "note": "Usługa planów ogólnych zgłosiła błąd.",
+            "note": "Tego nie sprawdzono. Usługa planów ogólnych zgłosiła błąd.",
         }
     if not strefa_hit and not ouz_hit:
         return {
@@ -164,9 +164,10 @@ def interpret_plan_gml(strefa_xml: str | None, ouz_xml: str | None) -> dict:
             "symbol": None,
             "status": "brak_danych",
             "note": (
-                "Krajowa usługa WMS planów ogólnych nie zwróciła strefy ani obszaru "
-                "uzupełnienia zabudowy w tym punkcie. Nie da się stąd potwierdzić ani "
-                "wykluczyć OUZ — gmina może mieć uchwałę, której nie ma jeszcze w tej usłudze."
+                "Tego nie sprawdzono. Krajowa usługa WMS planów ogólnych (GUGiK) nie zwróciła "
+                "strefy ani obszaru uzupełnienia zabudowy w punkcie środkowym. Gmina może mieć "
+                "uchwałę, której nie ma jeszcze w tej usłudze. Nie zakładam, czy działka dostanie "
+                "warunki zabudowy."
             ),
         }
     symbol = _first_text_attr(strefa_xml) or _first_text_attr(ouz_xml)
@@ -175,13 +176,19 @@ def interpret_plan_gml(strefa_xml: str | None, ouz_xml: str | None) -> dict:
             "in_ouz": True,
             "symbol": symbol,
             "status": "w_ouz",
-            "note": "Punkt środkowy wpada w warstwę obszaru uzupełnienia zabudowy.",
+            "note": (
+                "Punkt środkowy wpada w warstwę obszaru uzupełnienia zabudowy planu ogólnego. "
+                "To nie znaczy, że działka na pewno dostanie warunki zabudowy."
+            ),
         }
     return {
         "in_ouz": False,
         "symbol": symbol,
         "status": "poza_ouz",
-        "note": "Jest strefa planu ogólnego, a warstwa OUZ nie ma tu obiektu.",
+            "note": (
+                "Jest strefa planu ogólnego, a warstwa obszaru uzupełnienia zabudowy nie ma tu obiektu. "
+                "Nie twierdzę, że warunki zabudowy odpadną — to nie jest decyzja gminy."
+            ),
     }
 
 
