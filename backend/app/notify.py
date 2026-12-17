@@ -1,8 +1,12 @@
 """Wysyłka okazji na Telegram w chwili zapisu ceny ofertowej.
 
-Nie ma osobnego harmonogramu. Po 7 dniach, bez powiązanego czatu albo
-bez tokena bota wiadomość nie wychodzi. Ta sama cena tej samej działki
-nie idzie do tego samego abonenta drugi raz.
+Nie ma osobnego harmonogramu. Wiadomość wychodzi tylko wtedy, gdy naraz:
+cena jest co najmniej o próg abonenta poniżej mediany RCN, działka pasuje
+do zapisanego obszaru (pusty obszar nikogo nie wyklucza), okres próbny trwa,
+Telegram jest powiązany, a działka przechodzi sprawdzalne warunki flipu
+(dojazd, brak gleby I–III, brak strefy zalewowej, brak Natura 2000 oraz
+sensowny podział, jeśli symulator go policzył). Bez tokena bota nic nie wychodzi.
+Ta sama cena tej samej działki nie idzie do tego samego abonenta drugi raz.
 """
 
 from __future__ import annotations
@@ -16,13 +20,14 @@ from app.db import (
     mark_opportunity_sent,
     release_opportunity,
 )
+from app.flip import flip_gate_reason, subscriber_area_matches
 from app.telegram import TelegramClient, TelegramError, bot_token, opportunity_message, telegram_configured
 from app.valuation import meets_discount_threshold
 
 log = logging.getLogger(__name__)
 
 
-def notify_saved_asking_price(teryt: str, comparison: dict) -> int:
+def notify_saved_asking_price(teryt: str, comparison: dict, report: dict | None = None) -> int:
     if not comparison.get("comparable"):
         return 0
     discount = comparison.get("discount_pct")
@@ -33,10 +38,15 @@ def notify_saved_asking_price(teryt: str, comparison: dict) -> int:
     price = _price_key(comparison.get("asking_price_pln"))
     if price is None or price <= 0:
         return 0
+    parcel = report or {}
+    if flip_gate_reason(parcel):
+        return 0
     sent = 0
     for subscriber in list_notification_candidates():
         threshold = subscriber["discount_threshold_pct"]
         if threshold is None or not meets_discount_threshold(discount, threshold):
+            continue
+        if not subscriber_area_matches(subscriber.get("area_label"), parcel):
             continue
         claim_id = claim_opportunity(
             subscriber["id"],

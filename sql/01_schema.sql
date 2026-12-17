@@ -37,8 +37,11 @@ CREATE TABLE IF NOT EXISTS asking_prices (
     meets_threshold BOOLEAN,
     threshold_pct NUMERIC NOT NULL DEFAULT 30,
     comparable BOOLEAN NOT NULL DEFAULT FALSE,
+    extra_costs_pln NUMERIC,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE asking_prices ADD COLUMN IF NOT EXISTS extra_costs_pln NUMERIC;
 
 CREATE INDEX IF NOT EXISTS idx_asking_prices_teryt
     ON asking_prices (teryt, created_at DESC);

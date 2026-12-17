@@ -17,13 +17,48 @@ def test_analyze_requires_a_query_or_a_click():
     assert response.status_code == 400
 
 
-def test_tenders_do_not_invent_listings():
+def test_tenders_do_not_invent_listings(monkeypatch):
+    class Broken:
+        id = "broken"
+        name = "Źródło niedostępne"
+
+        def fetch(self):
+            raise RuntimeError("brak odpowiedzi")
+
+    class Known:
+        id = "known"
+        name = "BIP test"
+
+        def fetch(self):
+            return [
+                {
+                    "title": "Sprzedaż działki 140605_5.0041.26",
+                    "url": "https://bip.example.pl/ogloszenie",
+                    "source_name": "BIP test",
+                    "price_total": 80000,
+                    "area_m2": None,
+                    "teryt": "140605_5.0041.26",
+                    "deadline": "2026-12-20",
+                    "county": "grójecki",
+                }
+            ]
+
+    monkeypatch.setattr("app.tenders.PROVIDERS", [Known(), Broken()])
     client = TestClient(app)
     response = client.get("/api/tenders")
     assert response.status_code == 200
     body = response.json()
-    assert body["items"] == []
-    assert "KOWR" in body["message"] or "przetarg" in body["message"].lower() or "BIP" in body["message"]
+    assert len(body["items"]) == 1
+    item = body["items"][0]
+    assert item["url"] == "https://bip.example.pl/ogloszenie"
+    assert item["price_total"] == 80000
+    assert item["teryt"] == "140605_5.0041.26"
+    assert item["source_name"] == "BIP test"
+    assert "otodom" not in item["url"]
+    assert "olx" not in item["url"]
+    assert body["errors"][0]["id"] == "broken"
+    assert body["links"]
+    assert any("KOWR" in link["title"] or "BIP" in link["title"] for link in body["links"])
 
 
 def test_subscriber_list_is_not_public_and_bad_email_is_rejected():
@@ -206,9 +241,13 @@ class _Bot:
 
 def _ready_parcel(teryt="TEST_TRIAL"):
     upsert_parcel(
-        _summary(teryt, rcn_median_per_m2=100),
+        _summary(teryt, rcn_median_per_m2=100, county="powiat grójecki", commune="Grójec"),
         {
             "teryt": teryt,
+            "voivodeship": "mazowieckie",
+            "county": "powiat grójecki",
+            "commune": "Grójec",
+            "precinct": "Zakrzewska Wola",
             "valuation": {
                 "ready": True,
                 "n": 3,
@@ -217,6 +256,10 @@ def _ready_parcel(teryt="TEST_TRIAL"):
                 "disclaimer": "orientacja, nie operat",
             },
             "area": {"ewid_m2": 1000},
+            "road": {"direct_public_road_access": True},
+            "soil": {"has_protected_soil_1_3": False},
+            "flood": {"value": False},
+            "natura": {"value": False},
         },
         WKT,
     )
@@ -503,3 +546,57 @@ def test_failed_telegram_send_can_be_retried_once(client, monkeypatch):
     third = client.post("/api/asking-price", json={"teryt": "TEST_RETRY", "asking_price_pln": 70000})
     assert third.status_code == 200
     assert calls["n"] == 2
+
+
+def test_alert_skips_flood_and_foreign_area_but_keeps_empty_area(client, monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:test-token")
+    monkeypatch.setattr("app.main.bot_username", lambda: None)
+    sent = []
+    monkeypatch.setattr("app.notify.deliver", lambda chat_id, text: sent.append(chat_id) or 4)
+    _ready_parcel("TEST_ALERT")
+    flooded = {
+        "teryt": "TEST_FLOOD",
+        "voivodeship": "mazowieckie",
+        "county": "powiat grójecki",
+        "commune": "Grójec",
+        "precinct": "Zakrzewska Wola",
+        "valuation": {"ready": True, "n": 3, "median_per_m2": 100, "area_m2_used": 1000},
+        "area": {"ewid_m2": 1000},
+        "road": {"direct_public_road_access": True},
+        "soil": {"has_protected_soil_1_3": False},
+        "flood": {"value": True},
+        "natura": {"value": False},
+        "subdivision": {"status": "ok", "plots": 4},
+    }
+    upsert_parcel(_summary("TEST_FLOOD", rcn_median_per_m2=100, county="powiat grójecki"), flooded, WKT)
+
+    def signup(email, area):
+        response = client.post(
+            "/api/subscribers",
+            json={"email": email, "discount_threshold_pct": 30, "area": area},
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def link(token, chat_id):
+        response = client.post("/api/telegram/link", headers=_auth(token))
+        code = response.json()["code"]
+        handle_update(
+            {"update_id": chat_id, "message": {"text": f"/start {code}", "chat": {"id": chat_id}}},
+            _Bot(),
+        )
+
+    blank = signup("test-blank-area@example.com", "")
+    other = signup("test-other-area@example.com", "powiat piaseczyński")
+    link(blank["access_token"], 801)
+    link(other["access_token"], 802)
+
+    flood = client.post("/api/asking-price", json={"teryt": "TEST_FLOOD", "asking_price_pln": 70000})
+    assert flood.status_code == 200
+    assert flood.json()["meets_threshold"] is True
+    assert sent == []
+
+    ok = client.post("/api/asking-price", json={"teryt": "TEST_ALERT", "asking_price_pln": 70000, "extra_costs_pln": 0})
+    assert ok.status_code == 200
+    assert ok.json()["flip"]["ready"] is False
+    assert sent == [801]

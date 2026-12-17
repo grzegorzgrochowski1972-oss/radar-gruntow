@@ -31,6 +31,7 @@ from app.services import (
     sample_lonlat,
     to_geojson,
 )
+from app.flip import estimate_subdivision, flip_account, parcel_verdict
 from app.valuation import build_valuation, group_transactions
 
 log = logging.getLogger(__name__)
@@ -172,6 +173,18 @@ def _build(http, raw: dict) -> dict:
         "wkt": raw["geom_wkt"],
         "filter_area_m2": area_for_filters,
     }
+    report["subdivision"] = estimate_subdivision(
+        area_m2=area_for_filters,
+        min_width_m=metrics.get("min_width_m"),
+        max_length_m=metrics.get("max_length_m"),
+    )
+    report["flip"] = flip_account(
+        purchase_pln=None,
+        subdivision=report["subdivision"],
+        median_per_m2=valuation.get("median_per_m2"),
+        valuation_ready=bool(valuation.get("ready")),
+    )
+    report["verdict"] = parcel_verdict(report)
     return report
 
 

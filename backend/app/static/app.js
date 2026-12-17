@@ -140,6 +140,7 @@ function renderCard(report) {
     <p class="kicker">TERYT ${escapeHtml(report.teryt || "")}</p>
     <h2>${escapeHtml(report.parcel_number || "działka")} · ${escapeHtml(report.precinct || "")}</h2>
     <p class="place">${escapeHtml(place)}</p>
+    ${renderVerdict(report.verdict)}
     <div class="metrics">
       <div class="metric"><b>${ewid}</b><span>powierzchnia ewidencyjna</span></div>
       <div class="metric"><b>${geom}</b><span>powierzchnia z geometrii</span></div>
@@ -153,11 +154,13 @@ function renderCard(report) {
       ${chipMpzp(report.mpzp)}
       ${chipPlan(report.plan_ogolny)}
       ${chipBool(report.flood && report.flood.value, "strefa powodzi", "poza próbką powodzi", false)}
-      ${chipBool(report.natura && report.natura.value, "Natura 2000", "poza Natura 2000", false)}
+      ${chipNatura(report.natura)}
       ${chipBool(report.kowr && report.kowr.value, "w zasobie KOWR", "poza zasobem KOWR", false)}
     </div>
     ${valuationHero(valuation)}
     ${offerBlock(report)}
+    ${renderFlip(report.flip)}
+    ${renderSubdivision(report.subdivision)}
     <p class="geolink"><a class="link" href="${escapeAttr(report.geoportal_url)}" target="_blank" rel="noreferrer">Otwórz w Geoportalu</a></p>
     ${section("Kształt", `<p>${escapeHtml(sentence(shape.width_label || ""))}</p><p class="note">Zwarty kwadrat ma wskaźnik około 0,785. Wąski pas spada poniżej 0,25. Szerokość to krótszy bok najmniejszego obróconego prostokąta, nie pomiar frontu w terenie.</p>`)}
     ${section("Gleba (EGiB przez KIEG)", soilBlock(soil, area))}
@@ -187,10 +190,20 @@ function planBlock(report) {
   const mpzp = report.mpzp || {};
   const plan = report.plan_ogolny || {};
   const mpzpValue = mpzp.has_mpzp == null ? "brak danych" : mpzp.has_mpzp ? `jest obiekt${mpzp.symbol ? " (" + mpzp.symbol + ")" : ""}` : "nie znaleziono wektorowego MPZP";
-  const ouz = plan.in_ouz == null ? "brak danych" : plan.in_ouz ? "tak" : "nie";
+  const ouz = plan.in_ouz == null
+    ? "nie sprawdzono"
+    : plan.in_ouz
+      ? "tak — punkt środkowy jest w obszarze uzupełnienia zabudowy"
+      : "punkt środkowy jest poza obszarem uzupełnienia zabudowy";
+  const planState = plan.in_ouz == null
+    ? "nie sprawdzono"
+    : plan.in_ouz
+      ? "usługa pokazuje obszar uzupełnienia zabudowy"
+      : "jest strefa planu, punkt jest poza obszarem uzupełnienia zabudowy";
   return `<p>MPZP: <strong>${escapeHtml(mpzpValue)}</strong></p><p class="note">${escapeHtml(mpzp.note || "")}</p>
+    <p>Plan ogólny: <strong>${escapeHtml(planState)}</strong></p>
     <p>Obszar uzupełnienia zabudowy: <strong>${escapeHtml(ouz)}</strong>${plan.symbol ? " · " + escapeHtml(plan.symbol) : ""}</p>
-    <p class="note">${escapeHtml(plan.note || "")}</p>`;
+    <p class="note">${escapeHtml(plan.note || "")} Aplikacja nie twierdzi, że działka dostanie warunki zabudowy.</p>`;
 }
 
 function roadBlock(road, neighbors) {
@@ -224,6 +237,10 @@ function offerBlock(report) {
         <label class="field">Cena w zł
           <input name="asking_price_pln" inputmode="decimal" required placeholder="np. 80000" maxlength="18" />
         </label>
+        <label class="field">Koszty do odjęcia, zł
+          <input name="extra_costs_pln" inputmode="decimal" placeholder="puste = 0" maxlength="18" />
+        </label>
+        <p class="note">Geodeta, droga, notariusz i odrolnienie. Puste pole to zero: tych kosztów nie odejmuję. Wpisana kwota jest założeniem z tego formularza, nie wyceną prac.</p>
         <button type="submit" class="offerbtn">Porównaj z medianą RCN</button>
       </form>
       <div id="offer-result" aria-live="polite"></div>
@@ -242,9 +259,16 @@ async function submitOffer(event, teryt) {
   const form = event.currentTarget;
   const button = form.querySelector("button[type=submit]");
   const result = document.getElementById("offer-result");
-  const asking = parsePlNumber(new FormData(form).get("asking_price_pln"));
+  const data = new FormData(form);
+  const asking = parsePlNumber(data.get("asking_price_pln"));
+  const costsRaw = String(data.get("extra_costs_pln") || "").trim();
+  const costs = costsRaw === "" ? 0 : parsePlNumber(costsRaw);
   if (asking == null || asking <= 0) {
     result.innerHTML = `<p class="offer-flag wait">Podaj cenę ofertową większą od zera.</p>`;
+    return;
+  }
+  if (costs == null || costs < 0) {
+    result.innerHTML = `<p class="offer-flag wait">Koszty podaj jako liczbę zero albo większą. Puste pole znaczy, że ich nie odejmuję.</p>`;
     return;
   }
   button.disabled = true;
@@ -252,11 +276,11 @@ async function submitOffer(event, teryt) {
     const response = await fetch("/api/asking-price", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ teryt, asking_price_pln: asking }),
+      body: JSON.stringify({ teryt, asking_price_pln: asking, extra_costs_pln: costs }),
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(errorDetail(payload));
-    result.innerHTML = renderOfferResult(payload);
+    applyDeal(payload);
   } catch (error) {
     result.innerHTML = `<p class="offer-flag wait">${escapeHtml(error.message)}</p>`;
   } finally {
@@ -276,10 +300,84 @@ async function loadOffer(teryt) {
     if (input && payload.item.asking_price_pln != null) {
       input.value = String(payload.item.asking_price_pln).replace(".", ",");
     }
-    if (result) result.innerHTML = renderOfferResult(payload.item);
+    const costsInput = document.querySelector("#offer-form input[name=extra_costs_pln]");
+    if (costsInput && payload.item.extra_costs_pln) {
+      costsInput.value = String(payload.item.extra_costs_pln).replace(".", ",");
+    }
+    applyDeal(payload.item);
   } catch {
     /* Karta zostaje, nawet gdy zapisanej ceny nie da się dociągnąć. */
   }
+}
+
+function applyDeal(item) {
+  const result = document.getElementById("offer-result");
+  if (result) result.innerHTML = renderOfferResult(item);
+  const verdict = document.getElementById("verdict");
+  if (verdict && item.verdict) verdict.outerHTML = renderVerdict(item.verdict);
+  const flip = document.getElementById("flip");
+  if (flip && item.flip) flip.outerHTML = renderFlip(item.flip);
+}
+
+function renderVerdict(verdict) {
+  if (!verdict || !verdict.label) {
+    return `<div class="verdict sprawdz" id="verdict"><b>Wymaga sprawdzenia</b><p>Nie ma jeszcze werdyktu dla tej karty.</p></div>`;
+  }
+  const kind = verdict.code === "nadaje_sie" ? "nadaje" : verdict.code === "odpusc" ? "odpusc" : "sprawdz";
+  return `<div class="verdict ${kind}" id="verdict"><b>${escapeHtml(verdict.label)}</b><p>${escapeHtml(verdict.reason || "")}</p></div>`;
+}
+
+function renderSubdivision(subdivision) {
+  const item = subdivision || {};
+  const plots = item.status === "ok" && item.plots != null ? String(item.plots) : "nie szacuję";
+  const share = item.road_share_pct != null ? `${pctFmt.format(item.road_share_pct)}%` : "nie liczę";
+  const road = item.road_area_m2 != null ? `${areaFmt.format(item.road_area_m2)} m²` : "nie liczę";
+  const assumptions = (item.assumptions || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+  return `
+    <section class="section" id="subdivision">
+      <h3>Symulator podziału</h3>
+      <div class="offer-rows">
+        ${offerRow("Docelowa działka", "1000–1200 m², liczę od 1100 m²")}
+        ${offerRow("Szerokość drogi", "6,5 m (przedział 5–8 m)")}
+        ${offerRow("Powierzchnia drogi", road)}
+        ${offerRow("Udział drogi", share)}
+        ${offerRow("Liczba działek", plots)}
+      </div>
+      <p>${escapeHtml(item.note || "Brak geometrii do szacunku podziału.")}</p>
+      ${assumptions ? `<ul class="assumptions">${assumptions}</ul>` : ""}
+    </section>`;
+}
+
+function renderFlip(flip) {
+  const item = flip || {};
+  const rows = [];
+  if (item.purchase_pln != null) rows.push(offerRow("Cena zakupu", formatMoney(item.purchase_pln)));
+  if (item.gross_value_pln != null) rows.push(offerRow("Wartość wydzielonych działek", formatMoney(item.gross_value_pln)));
+  rows.push(offerRow("Koszty założone", formatMoney(item.costs_pln || 0)));
+  if (item.ready) {
+    rows.push(offerRow("Marża", formatMoney(item.margin_pln)));
+    rows.push(offerRow("Marża procentowa", formatSignedPercent(item.margin_pct)));
+  }
+  const flag = item.ready
+    ? ""
+    : `<p class="offer-flag wait">${escapeHtml(item.reason || "Marży nie liczę.")}</p>`;
+  return `
+    <section class="section" id="flip">
+      <h3>Rachunek flipa</h3>
+      <div class="offer-rows">${rows.join("")}</div>
+      ${flag}
+      ${item.basis ? `<p class="note">${escapeHtml(item.basis)}</p>` : ""}
+      ${item.layout_note ? `<p class="note">${escapeHtml(item.layout_note)}</p>` : ""}
+      <p class="note">${escapeHtml(item.costs_note || "")}</p>
+      <p class="note">${escapeHtml(item.disclaimer || "To orientacja, a nie operat szacunkowy.")}</p>
+    </section>`;
+}
+
+function formatSignedPercent(value) {
+  if (value == null) return "brak danych";
+  const text = pctFmt.format(Math.abs(value));
+  if (value < 0) return `−${text}%`;
+  return `${text}%`;
 }
 
 function renderOfferResult(item) {
@@ -530,6 +628,7 @@ function valuationDetails(valuation) {
       ${band}
       <p class="note">${escapeHtml(valuation.disclaimer || "")} Podstawa: ${escapeHtml(valuation.basis || "")}. ${escapeHtml(valuation.area_source || "")}. Promień ${valuation.radius_m || "?"} m, okno ${valuation.months || "?"} mies. Transakcje porównawcze: ${valuation.n ?? 0}.</p>
       ${valuation.spread_note ? `<p>${escapeHtml(valuation.spread_note)}</p>` : ""}
+      <p class="note">Tabela pokazuje do 12 najbliższych rekordów. Mediana jest z ${valuation.n ?? 0} transakcji i nie musi wyjść z samych wierszy na ekranie.</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Data</th><th>Cena zł</th><th>m²</th><th>zł/m²</th><th>m</th><th>W medianie</th></tr></thead>
         <tbody>${rows || "<tr><td colspan='6'>brak transakcji w promieniu</td></tr>"}</tbody>
@@ -559,6 +658,11 @@ function section(title, html) {
   return `<section class="section"><h3>${title}</h3>${html}</section>`;
 }
 
+function chipNatura(natura) {
+  if (!natura || natura.value == null) return `<span class="chip unknown">Natura 2000: nie sprawdzono</span>`;
+  return chipBool(natura.value, "Natura 2000", "poza Natura 2000", false);
+}
+
 function chipBool(value, yes, no, goodWhenTrue) {
   if (value == null) return `<span class="chip unknown">${yes}: brak danych</span>`;
   const good = goodWhenTrue ? Boolean(value) : !value;
@@ -581,7 +685,7 @@ function chipMpzp(mpzp) {
 }
 
 function chipPlan(plan) {
-  if (!plan || plan.in_ouz == null) return `<span class="chip unknown">OUZ: brak danych</span>`;
+  if (!plan || plan.in_ouz == null) return `<span class="chip unknown">OUZ: nie sprawdzono</span>`;
   return `<span class="chip ${plan.in_ouz ? "good" : "warn"}">${plan.in_ouz ? "w OUZ" : "poza OUZ"}</span>`;
 }
 
@@ -658,8 +762,19 @@ async function loadTenders() {
   const box = document.getElementById("tenders");
   const response = await fetch("/api/tenders");
   const payload = await response.json();
-  const links = (payload.links || []).map((link) => `<a href="${escapeAttr(link.url)}" target="_blank" rel="noreferrer">${escapeHtml(link.title)}</a>`).join("");
-  box.innerHTML = `<h2>Przetargi</h2><p class="note">${escapeHtml(payload.message || "")}</p>${links}<p class="note">${escapeHtml(payload.how_to_extend || "")}</p>`;
+  const items = (payload.items || []).map((item) => {
+    const price = item.price_total != null ? formatMoney(item.price_total) : "brak ceny w ogłoszeniu";
+    const deadline = item.deadline || "brak terminu w ogłoszeniu";
+    const teryt = item.teryt ? `<span class="meta">TERYT ${escapeHtml(item.teryt)}</span>` : "";
+    return `<article class="tender">
+      <a href="${escapeAttr(item.url)}" target="_blank" rel="noreferrer">${escapeHtml(item.title)}</a>
+      <p class="note">${escapeHtml(item.source_name || "źródło publiczne")} · ${escapeHtml(price)} · ${escapeHtml(deadline)}</p>
+      ${teryt}
+    </article>`;
+  }).join("");
+  const links = (payload.links || []).map((link) => `<a href="${escapeAttr(link.url)}" target="_blank" rel="noreferrer">${escapeHtml(link.title)}</a><span class="note">${escapeHtml(link.note || "")}</span>`).join("");
+  const empty = items ? "" : `<p class="note">Brak wczytanych pozycji. To puste miejsce, nie lista przykładowa.</p>`;
+  box.innerHTML = `<h2>Przetargi</h2><p class="note">${escapeHtml(payload.message || "")}</p>${items || empty}${links}`;
 }
 
 function emptyCollection() {
