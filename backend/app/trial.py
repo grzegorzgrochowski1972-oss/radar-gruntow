@@ -65,11 +65,19 @@ def days_left_phrase(days: int) -> str:
     return f"zostało {n} dni"
 
 
-def _pl_date(moment: datetime) -> str:
+def pl_date(moment: datetime) -> str:
     return _aware(moment).astimezone(_WARSAW).strftime("%d.%m.%Y")
 
 
-def _aware(moment: datetime) -> datetime:
+def _pl_date(moment: datetime) -> str:
+    return pl_date(moment)
+
+
+def aware(moment: datetime) -> datetime:
     if moment.tzinfo is None:
         return moment.replace(tzinfo=timezone.utc)
     return moment.astimezone(timezone.utc)
+
+
+def _aware(moment: datetime) -> datetime:
+    return aware(moment)

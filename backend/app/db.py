@@ -203,6 +203,14 @@ def latest_asking_input(teryt: str) -> dict | None:
     }
 
 
+_SUBSCRIBER_COLUMNS = """
+    id, discount_threshold_pct, area_label, filters,
+    trial_started_at, trial_ends_at, telegram_chat_id,
+    plan_code, paid_started_at, paid_ends_at, promo_used,
+    created_at, updated_at
+"""
+
+
 def upsert_subscriber(
     email: str,
     threshold_pct: float,
@@ -216,14 +224,16 @@ def upsert_subscriber(
     ensure_db()
     with connect() as conn:
         row = conn.execute(
-            """
+            f"""
             INSERT INTO subscribers (
                 email, discount_threshold_pct, area_label, filters,
-                trial_started_at, trial_ends_at, access_token_hash
+                trial_started_at, trial_ends_at, access_token_hash,
+                plan_code, promo_used
             )
             VALUES (
                 %(email)s, %(threshold)s, %(area)s, %(filters)s,
-                %(trial_started)s, %(trial_ends)s, %(token_hash)s
+                %(trial_started)s, %(trial_ends)s, %(token_hash)s,
+                'trial', FALSE
             )
             ON CONFLICT (email) DO UPDATE SET
                 discount_threshold_pct = EXCLUDED.discount_threshold_pct,
@@ -232,11 +242,11 @@ def upsert_subscriber(
                 access_token_hash = EXCLUDED.access_token_hash,
                 trial_started_at = COALESCE(subscribers.trial_started_at, EXCLUDED.trial_started_at),
                 trial_ends_at = COALESCE(subscribers.trial_ends_at, EXCLUDED.trial_ends_at),
+                plan_code = COALESCE(NULLIF(BTRIM(subscribers.plan_code), ''), 'trial'),
+                promo_used = COALESCE(subscribers.promo_used, FALSE),
                 updated_at = NOW()
             RETURNING
-                id, discount_threshold_pct, area_label, filters,
-                trial_started_at, trial_ends_at, telegram_chat_id,
-                created_at, updated_at
+                {_SUBSCRIBER_COLUMNS}
             """,
             {
                 "email": email,
@@ -256,11 +266,9 @@ def get_subscriber_by_token_hash(token_hash: str) -> dict | None:
     ensure_db()
     with connect() as conn:
         row = conn.execute(
-            """
+            f"""
             SELECT
-                id, discount_threshold_pct, area_label, filters,
-                trial_started_at, trial_ends_at, telegram_chat_id,
-                created_at, updated_at
+                {_SUBSCRIBER_COLUMNS}
             FROM subscribers
             WHERE access_token_hash = %s
             """,
@@ -268,6 +276,37 @@ def get_subscriber_by_token_hash(token_hash: str) -> dict | None:
         ).fetchone()
     if not row:
         return None
+    return _subscriber_dict(row, inserted=False)
+
+
+def activate_subscriber_plan(
+    subscriber_id: int,
+    plan_code: str,
+    paid_started_at,
+    paid_ends_at,
+    *,
+    promo_used: bool,
+) -> dict:
+    """Ustawia płatny etap w trybie testowym. Nie rusza trialu ani Telegrama."""
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            UPDATE subscribers
+            SET plan_code = %s,
+                paid_started_at = %s,
+                paid_ends_at = %s,
+                promo_used = %s,
+                updated_at = NOW()
+            WHERE id = %s
+            RETURNING
+                {_SUBSCRIBER_COLUMNS}
+            """,
+            (plan_code, paid_started_at, paid_ends_at, promo_used, subscriber_id),
+        ).fetchone()
+        conn.commit()
+    if not row:
+        raise RuntimeError("Nie znaleziono zapisu abonamentu.")
     return _subscriber_dict(row, inserted=False)
 
 
@@ -345,7 +384,7 @@ def consume_link_code(code_hash: str, chat_id: int, now) -> dict:
 
 
 def list_notification_candidates() -> list[dict]:
-    """Abonenci z powiązanym Telegramem i jeszcze trwającym okresem próbnym."""
+    """Abonenci z Telegramem i aktywnym trialem, miesiącem 199 zł albo planem 299 zł."""
     ensure_db()
     with connect() as conn:
         rows = conn.execute(
@@ -353,8 +392,18 @@ def list_notification_candidates() -> list[dict]:
             SELECT id, discount_threshold_pct, telegram_chat_id, area_label
             FROM subscribers
             WHERE telegram_chat_id IS NOT NULL
-              AND trial_ends_at IS NOT NULL
-              AND trial_ends_at > NOW()
+              AND (
+                (
+                  COALESCE(NULLIF(BTRIM(plan_code), ''), 'trial') = 'trial'
+                  AND trial_ends_at IS NOT NULL
+                  AND trial_ends_at > NOW()
+                )
+                OR (
+                  plan_code IN ('promo', 'regular')
+                  AND paid_ends_at IS NOT NULL
+                  AND paid_ends_at > NOW()
+                )
+              )
             ORDER BY id
             """
         ).fetchall()
@@ -592,6 +641,9 @@ def re_sub_spaces(value: str) -> str:
 
 
 def _subscriber_dict(row: dict, *, inserted: bool) -> dict:
+    plan_code = row.get("plan_code")
+    if isinstance(plan_code, str):
+        plan_code = plan_code.strip() or None
     return {
         "id": row["id"],
         "discount_threshold_pct": _num(row["discount_threshold_pct"]),
@@ -600,5 +652,9 @@ def _subscriber_dict(row: dict, *, inserted: bool) -> dict:
         "trial_started_at": row["trial_started_at"],
         "trial_ends_at": row["trial_ends_at"],
         "telegram_chat_id": None if row["telegram_chat_id"] is None else int(row["telegram_chat_id"]),
+        "plan_code": plan_code or "trial",
+        "paid_started_at": row.get("paid_started_at"),
+        "paid_ends_at": row.get("paid_ends_at"),
+        "promo_used": bool(row.get("promo_used")),
         "inserted": inserted,
     }

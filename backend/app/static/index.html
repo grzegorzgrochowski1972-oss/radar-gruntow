@@ -32,6 +32,7 @@
         <button type="submit" id="search-btn">Prześwietl</button>
       </form>
       <div class="top-actions">
+        <button type="button" id="plans-open" class="listings-open">Cennik</button>
         <button type="button" id="listings-open" class="listings-open">Ogłoszenia prywatne i alerty</button>
         <p class="ghostlink">Wersja testowa</p>
       </div>
@@ -59,18 +60,20 @@
         <ul id="parcel-list" class="parcel-list"></ul>
         <p class="hint">Filtr ceny używa mediany z RCN dopiero wtedy, gdy są co najmniej 3 porównywalne transakcje. Działka bez rozstrzygnięcia MPZP nie wpada w filtr „bez MPZP”.</p>
         <section class="subscribe" id="subscribe">
-          <h2>Okres próbny i Telegram</h2>
-          <p class="note">Zapis adresu uruchamia 7-dniowy okres próbny. Adres zostaje w bazie i służy do rozpoznania zapisu. Nie wysyłamy maili i nie ma płatności ani hasła. Po 7 dniach powiadomienia o okazjach przestają wychodzić.</p>
+          <h2>Abonament i Telegram</h2>
+          <p class="note">Zapis adresu uruchamia 7-dniowy trial za 0 zł. Potem pierwszy miesiąc kosztuje 199 zł (rabat 100 zł od 299 zł), a kolejne miesiące 299 zł. Adres zostaje w bazie i służy do rozpoznania zapisu. Nie wysyłamy maili i nie ma hasła. Płatności online są w trybie testowym.</p>
+          <button type="button" id="plans-open-panel" class="filterbtn">Zobacz 3 etapy abonamentu</button>
           <form id="subscribe-form">
             <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
             <label class="field">Obszar (opcjonalnie)<input name="area" maxlength="200" placeholder="np. powiat grójecki" /></label>
             <label class="field">Próg rabatu %<input name="discount_threshold_pct" inputmode="decimal" value="30" /></label>
-            <button type="submit" class="filterbtn accent">Zapisz i uruchom okres próbny</button>
+            <button type="submit" class="filterbtn accent">Zapisz i uruchom trial 7 dni</button>
           </form>
           <p id="subscribe-status" class="note" hidden></p>
+          <div id="plan-panel" class="plan-panel" hidden></div>
           <div id="trial-panel" class="trial-panel" hidden></div>
           <div id="telegram-panel" class="telegram-panel"></div>
-          <p class="note">Jeśli lista ma ustawione filtry, zapiszę je razem z adresem. Domyślny próg to 30% poniżej mediany RCN. Ten sam adres nie przedłuża okresu próbnego. Pusty obszar nie wyklucza działek. Wpisany obszar musi pasować do powiatu, gminy albo obrębu. Alert wymaga też dojazdu, braku gleby I–III, braku strefy zalewowej i braku Natury 2000. Sensowny podział jest wymagany tylko wtedy, gdy symulator go policzył.</p>
+          <p class="note">Jeśli lista ma ustawione filtry, zapiszę je razem z adresem. Domyślny próg to 30% poniżej mediany RCN. Ten sam adres nie przedłuża trialu. Pusty obszar nie wyklucza działek. Wpisany obszar musi pasować do powiatu, gminy albo obrębu. Alert wymaga aktywnego planu oraz dojazdu, braku gleby I–III, braku strefy zalewowej i braku Natury 2000. Sensowny podział jest wymagany tylko wtedy, gdy symulator go policzył.</p>
         </section>
         <section class="tenders" id="tenders"></section>
       </aside>
@@ -111,6 +114,19 @@
           </div>
         </div>
         <article id="card" class="card" hidden></article>
+      </div>
+    </div>
+    <div id="plans-modal" class="plans-modal" hidden>
+      <div class="plans-dialog" role="dialog" aria-modal="true" aria-labelledby="plans-title">
+        <div class="plans-dialog-head">
+          <div>
+            <h2 id="plans-title">Cennik abonamentu</h2>
+            <p class="note">Ścieżka: <strong>0 zł → 199 zł → 299 zł/mies.</strong> Trial daje pełny dostęp i alerty Telegram. Pierwszy płatny miesiąc ma rabat 100 zł.</p>
+          </div>
+          <button type="button" id="plans-close" class="layer-toggle">Zamknij</button>
+        </div>
+        <p class="trial-flag wait" id="plans-test-note">Płatności online (Stripe, Przelewy24, BLIK) są w trybie testowym i nie pobierają realnych środków.</p>
+        <div id="plans-cards" class="plans-cards"></div>
       </div>
     </div>
     <aside id="listings-drawer" class="listings-drawer" hidden aria-label="Ogłoszenia prywatne i alerty">

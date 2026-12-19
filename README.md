@@ -2,7 +2,7 @@
 
 Aplikacja do prześwietlenia działki dla inwestora gruntowego. Na start jest pomyślana o Warszawie i powiatach wokół (piaseczyński, pruszkowski, warszawski zachodni, legionowski, wołomiński, otwocki, grodziski, grójecki), ale wyszukiwanie idzie przez krajową usługę ULDK, więc numer TERYT z innej gminy też da się sprawdzić.
 
-Nie ma kont użytkowników ani płatności. Nie skanuję Otodom, OLX ani podobnych portali w tle i nie zbieram z nich ofert masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
+Nie ma kont użytkowników. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online są na razie w trybie testowym i nie pobierają realnych środków. Nie skanuję Otodom, OLX ani podobnych portali w tle i nie zbieram z nich ofert masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
 
 ## Co widać na karcie
 
@@ -100,7 +100,7 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 - **Natura 2000**, jeśli GDOŚ odetnie zapytanie (przy budowie tej wersji WFS odpowiadał HTTP 403).
 - **Portal ofert KOWR** (`nieruchomoscikowr.gov.pl`). Blokuje automatyczne pobranie, więc lista nie bierze z niego pozycji. Harmonogram OT Warszawa pochodzi z PDF na gov.pl.
 - **Masowe pobieranie ogłoszeń z portali komercyjnych.** Nie ma crawlera ani harmonogramu Otodom, OLX czy Gratki.
-- **Wysyłka maili i płatności.** Zapis na test trzyma adres w bazie. Nic nie wychodzi na skrzynkę. Nie ma Stripe, Przelewy24 ani karty.
+- **Wysyłka maili i prawdziwe płatności.** Zapis trzyma adres w bazie. Nic nie wychodzi na skrzynkę. Stripe, Przelewy24 i BLIK są oznaczone jako tryb testowy i nie pobierają realnych środków.
 - **Telegram bez tokena.** Bez zmiennej `TELEGRAM_BOT_TOKEN` powiadomienia nie wychodzą. Reszta aplikacji działa, a w panelu widać, że Telegram nie jest jeszcze podłączony.
 
 ## Przetargi
@@ -153,17 +153,27 @@ Cena za metr powstaje z ceny brutto transakcji podzielonej przez powierzchnię n
 
 Po prześwietleniu działki można wpisać cenę z oferty, w złotych. Aplikacja dzieli ją przez powierzchnię użytą do widełek RCN i porównuje ze stawką mediany za m². Okazja to cena co najmniej 30% poniżej tej mediany. Porównanie pojawia się tylko wtedy, gdy widełki są gotowe, czyli gdy są co najmniej trzy porównywalne transakcje. Na karcie widać cenę ofertową, cenę za m², medianę RCN, rabat i to, czy próg 30% jest spełniony. To nadal orientacja z RCN, nie operat szacunkowy. Cenę z oferty wpisujesz ręcznie albo wyciągam ją z wklejonego tekstu lub z jednorazowego pobrania linku, który sam wkleisz. Nie zgaduję kwoty, gdy jej nie ma.
 
-## Zapis na test i okres próbny
+## Abonament: trial, pierwszy miesiąc i plan regularny
 
-W panelu bocznym jest formularz adresu e-mail. Zapis uruchamia 7-dniowy okres próbny: w bazie zostają początek i koniec. W panelu widać, czy okres trwa i ile dni zostało, albo że się zakończył. Ten sam adres nie przedłuża okresu. Próg rabatu startuje od 30%. Można dopisać obszar, a jeśli lista ma filtry, zapiszą się razem z adresem.
+W panelu bocznym jest formularz adresu e-mail. Zapis uruchamia **trial 7 dni za 0 zł**: pełny dostęp i alerty Telegram. W bazie zostają początek i koniec trialu. Ten sam adres nie przedłuża trialu. Istniejący zapis bez etapu po starcie aplikacji dostaje `plan_code = trial` i nadal może skorzystać z promocji.
 
-Adres jest identyfikatorem zapisu. Przeglądarka dostaje losowy klucz i trzyma go u siebie. W bazie jest tylko skrót tego klucza. Hasła nie ma. Nie wysyłamy maili, nie ma płatności ani listy adresów.
+Ścieżka ceny: **0 zł → 199 zł → 299 zł/mies.**
 
-Po 7 dniach powiadomienia o okazjach nie wychodzą.
+1. Trial 7 dni — 0 zł.
+2. Pierwszy miesiąc — 199 zł zamiast 299 zł (rabat 100 zł, tylko raz, 30 dni). Można go włączyć w trakcie trialu albo po jego końcu.
+3. Plan regularny — 299 zł/mies. po wykorzystaniu miesiąca promocyjnego.
+
+Cennik jest w górnym pasku (**Cennik**) i w panelu abonamentu. Panel pokazuje aktualny plan, status, pozostałe dni, datę i kwotę kolejnego odnowienia oraz to, czy rabat 100 zł jeszcze przysługuje. Przyciski **Aktywuj 1. miesiąc za 199 zł** i **Przejdź na plan regularny 299 zł/mies.** działają w trybie testowym. W interfejsie jest napisane, że Stripe, Przelewy24 i BLIK nie pobierają realnych środków.
+
+Katalog planów: `GET /api/plans`. Podgląd zapisu: `GET /api/subscription`. Testowe przełączenie etapu: `POST /api/subscription/test-plan` z `{ "plan": "promo" }` albo `{ "plan": "regular" }`.
+
+Adres jest identyfikatorem zapisu. Przeglądarka dostaje losowy klucz i trzyma go u siebie. W bazie jest tylko skrót tego klucza. Hasła nie ma. Nie wysyłamy maili i nie ma publicznej listy adresów.
+
+Powiadomienia o okazjach wychodzą przy aktywnym trialu, aktywnym miesiącu za 199 zł i aktywnym planie 299 zł. Po wygaśnięciu etapu alerty nie wychodzą, dopóki nie zostanie aktywowany kolejny okres.
 
 ## Telegram
 
-Powiadomienie idzie tylko wtedy, gdy naraz spełnione są te warunki: cena ofertowa jest okazją według progu tego abonenta (domyślnie co najmniej 30% poniżej mediany RCN i co najmniej 3 porównywalne transakcje), działka pasuje do zapisanego obszaru, okres próbny jeszcze trwa, czat Telegram jest powiązany, w środowisku jest `TELEGRAM_BOT_TOKEN`, a działka przechodzi sprawdzalne warunki flipu. Te warunki to potwierdzony dojazd do drogi publicznej, brak chronionej gleby klas I–III, brak strefy zalewowej i brak Natura 2000. Sensowny podział jest wymagany tylko wtedy, gdy symulator go policzył. Brak geometrii sam z siebie alertu nie kasuje, ale policzony brak podziału już tak.
+Powiadomienie idzie tylko wtedy, gdy naraz spełnione są te warunki: cena ofertowa jest okazją według progu tego abonenta (domyślnie co najmniej 30% poniżej mediany RCN i co najmniej 3 porównywalne transakcje), działka pasuje do zapisanego obszaru, abonament jest aktywny (trial, pierwszy miesiąc 199 zł albo plan regularny 299 zł), czat Telegram jest powiązany, w środowisku jest `TELEGRAM_BOT_TOKEN`, a działka przechodzi sprawdzalne warunki flipu. Te warunki to potwierdzony dojazd do drogi publicznej, brak chronionej gleby klas I–III, brak strefy zalewowej i brak Natura 2000. Sensowny podział jest wymagany tylko wtedy, gdy symulator go policzył. Brak geometrii sam z siebie alertu nie kasuje, ale policzony brak podziału już tak.
 
 Pusty obszar abonenta nikogo nie wyklucza. Wpisany obszar musi pasować do województwa, powiatu, gminy albo obrębu działki (na przykład „powiat grójecki” albo „Grójec”).
 

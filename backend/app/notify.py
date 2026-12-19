@@ -2,7 +2,8 @@
 
 Nie ma osobnego harmonogramu. Wiadomość wychodzi tylko wtedy, gdy naraz:
 cena jest co najmniej o próg abonenta poniżej mediany RCN, działka pasuje
-do zapisanego obszaru (pusty obszar nikogo nie wyklucza), okres próbny trwa,
+do zapisanego obszaru (pusty obszar nikogo nie wyklucza), abonament jest aktywny
+(trial, pierwszy miesiąc 199 zł albo plan regularny 299 zł),
 Telegram jest powiązany, a działka przechodzi sprawdzalne warunki flipu
 (dojazd, brak gleby I–III, brak strefy zalewowej, brak Natura 2000 oraz
 sensowny podział, jeśli symulator go policzył). Bez tokena bota nic nie wychodzi.
