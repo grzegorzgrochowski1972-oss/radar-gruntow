@@ -140,6 +140,7 @@ def _build(http, raw: dict) -> dict:
         plan = _plan_from_zoning(plan, zoning)
 
     area_for_filters = soil.get("area_m2") or metrics["area_m2"]
+    zoning_public = serializable_zoning(zoning)
     report = {
         "teryt": raw.get("teryt") or "",
         "voivodeship": raw.get("voivodeship") or "",
@@ -172,7 +173,9 @@ def _build(http, raw: dict) -> dict:
         },
         "mpzp": mpzp,
         "plan_ogolny": plan,
-        "zoning": serializable_zoning(zoning),
+        "zoning": zoning_public,
+        "zone_geojson": zoning_public.get("zone_geojson")
+        or {"type": "FeatureCollection", "features": []},
         "zone_rcn": zone_rcn,
         "road": road,
         "neighbors": neighbors,

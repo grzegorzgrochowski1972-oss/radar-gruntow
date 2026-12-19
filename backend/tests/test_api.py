@@ -17,6 +17,113 @@ def test_analyze_requires_a_query_or_a_click():
     assert response.status_code == 400
 
 
+def _walk_geojson_coords(node, acc):
+    if not node:
+        return
+    if isinstance(node[0], (int, float)):
+        acc.append(node)
+        return
+    for child in node:
+        _walk_geojson_coords(child, acc)
+
+
+def test_analyze_returns_wgs84_zone_geojson_for_four_categories(monkeypatch):
+    from shapely.geometry import box
+
+    from app.zoning import serializable_zoning, split_parcel_by_zones
+
+    parcel = box(631520, 449760, 631560, 450060)
+    zoning = split_parcel_by_zones(
+        parcel,
+        [
+            {
+                "geom": box(631520, 449925, 631560, 450060),
+                "code": "163SJ",
+                "symbol": "SJ",
+                "description": "strefa budowlana",
+                "class": "building",
+            },
+            {
+                "geom": box(631520, 449760, 631560, 449915),
+                "code": "60SR",
+                "symbol": "SR",
+                "description": "strefa rolna",
+                "class": "agricultural",
+            },
+            {
+                "geom": box(631520, 449915, 631560, 449925),
+                "code": "61SI",
+                "symbol": "SI",
+                "description": "droga",
+                "class": "road",
+            },
+        ],
+        [],
+        [
+            {
+                "geom": box(631520, 449960, 631560, 450020),
+                "code": "278OUZ",
+                "symbol": "OUZ",
+                "description": "obszar uzupełnienia zabudowy",
+                "class": None,
+            }
+        ],
+    )
+    public = serializable_zoning(zoning)
+
+    def fake_lookup(query=None, lon=None, lat=None):
+        return {
+            "teryt": "140605_5.0041.26",
+            "zoning": public,
+            "zone_geojson": public["zone_geojson"],
+            "wkt": "POLYGON((631520 449760,631560 449760,631560 450060,631520 450060,631520 449760))",
+            "geojson": {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": []}, "properties": {}},
+        }
+
+    monkeypatch.setattr("app.main.lookup", fake_lookup)
+    monkeypatch.setattr("app.main.upsert_parcel", lambda *args, **kwargs: None)
+    client = TestClient(app)
+    response = client.post("/api/analyze", json={"query": "140605_5.0041.26"})
+    assert response.status_code == 200
+    body = response.json()
+    geojson = body["zone_geojson"]
+    assert geojson["type"] == "FeatureCollection"
+    classes = {feature["properties"]["class"] for feature in geojson["features"]}
+    assert classes == {"building", "non_building", "road", "ouz"}
+    assert body["zoning"]["zone_geojson"]["features"]
+    for feature in geojson["features"]:
+        coords = []
+        _walk_geojson_coords(feature["geometry"]["coordinates"], coords)
+        assert coords
+        for lon, lat in coords:
+            assert 14 <= lon <= 25
+            assert 48 <= lat <= 56
+
+
+def test_analyze_returns_empty_zone_geojson_when_wfs_missing(monkeypatch):
+    from app.zoning import serializable_zoning, unavailable_zoning
+
+    public = serializable_zoning(unavailable_zoning("Gminny WFS planu nie odpowiedział."))
+
+    def fake_lookup(query=None, lon=None, lat=None):
+        return {
+            "teryt": "140605_5.0041.99",
+            "zoning": public,
+            "zone_geojson": public["zone_geojson"],
+            "wkt": WKT,
+        }
+
+    monkeypatch.setattr("app.main.lookup", fake_lookup)
+    monkeypatch.setattr("app.main.upsert_parcel", lambda *args, **kwargs: None)
+    client = TestClient(app)
+    response = client.post("/api/analyze", json={"query": "140605_5.0041.99"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["zone_geojson"] == {"type": "FeatureCollection", "features": []}
+    assert body["zoning"]["available"] is False
+    assert body["zoning"]["zone_geojson"]["features"] == []
+
+
 def test_tenders_do_not_invent_listings(monkeypatch):
     class Broken:
         id = "broken"

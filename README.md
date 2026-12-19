@@ -12,6 +12,7 @@ Nie ma kont użytkowników ani płatności. Nie pobieramy ogłoszeń z Otodom, O
 - czy w punkcie jest wektorowy MPZP; gdy gmina ma własny WFS, karta liczy też przecięcie działki z przeznaczeniami
 - strefy planu ogólnego i obszar uzupełnienia zabudowy z gminnego WFS, gdy gmina zgłosiła usługę w EZiUDP; krajowa usługa zostaje zapasem
 - rozbicie działki na strefę budowlaną, rolną i drogę (m² i procent powierzchni), bez zgadywania gdy WFS milczy
+- kolorowy podział strefowy wewnątrz analizowanej działki na mapie i te same kolory na kafelkach karty: budowlana, rolna/niebudowlana, droga i OUZ
 - orientacyjny symulator podziału na działki około 1000–1200 m² i rachunek flipa; przy mieszanym planie podział dotyczy tylko części budowlanej
 - jeden werdykt: nadaje się pod podział, wymaga sprawdzenia albo lepiej odpuścić
 - przybliżony styk z drogą i liczba budynków w 100 m (OpenStreetMap, nie rejestr dróg i nie BDOT10k)
