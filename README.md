@@ -9,9 +9,10 @@ Nie ma kont użytkowników ani płatności. Nie pobieramy ogłoszeń z Otodom, O
 - powierzchnia ewidencyjna (KIEG) i powierzchnia z geometrii (ULDK)
 - zwartość kształtu i węższy bok najmniejszego prostokąta
 - klasy bonitacyjne z konturu EGiB, jeśli usługa je poda
-- czy w punkcie jest wektorowy MPZP (KIMPZP)
-- czy krajowa usługa planów ogólnych zwraca strefę i obszar uzupełnienia zabudowy; gdy nie zwraca, karta mówi, że tego nie sprawdzono
-- orientacyjny symulator podziału na działki około 1000–1200 m² i rachunek flipa
+- czy w punkcie jest wektorowy MPZP; gdy gmina ma własny WFS, karta liczy też przecięcie działki z przeznaczeniami
+- strefy planu ogólnego i obszar uzupełnienia zabudowy z gminnego WFS, gdy gmina zgłosiła usługę w EZiUDP; krajowa usługa zostaje zapasem
+- rozbicie działki na strefę budowlaną, rolną i drogę (m² i procent powierzchni), bez zgadywania gdy WFS milczy
+- orientacyjny symulator podziału na działki około 1000–1200 m² i rachunek flipa; przy mieszanym planie podział dotyczy tylko części budowlanej
 - jeden werdykt: nadaje się pod podział, wymaga sprawdzenia albo lepiej odpuścić
 - przybliżony styk z drogą i liczba budynków w 100 m (OpenStreetMap, nie rejestr dróg i nie BDOT10k)
 - próbka punktów na warstwie powodzi rzecznej ISOK
@@ -78,14 +79,15 @@ Test bazy jest pomijany, gdy Postgres nie działa. Reszta liczy kształt, gleby,
 | --- | --- | --- |
 | Działka | [ULDK GUGiK](https://uldk.gugik.gov.pl/) | TERYT, obręb, geometria. Klik na mapie to `GetParcelByXY` w EPSG:4326 |
 | Gleba i hektary | KIEG, warstwy `kontury` i `uzytki` | Oznaczenie konturu i powierzchnia ewidencyjna |
-| MPZP | KIMPZP, `plany_granice` i `wektor-str` | Czy w punkcie jest obiekt planu. Raster planu nie ma atrybutów |
-| Plan ogólny / OUZ | WMS `PlanyOgolneGmin` | Strefa i obszar uzupełnienia zabudowy, tylko gdy usługa coś zwróci |
+| MPZP | EZiUDP gminy, zapas KIMPZP | Przeznaczenia z WFS `lay63`, gdy gmina je publikuje. Inaczej punkt w KIMPZP |
+| Plan ogólny / OUZ | EZiUDP gminy, zapas WMS `PlanyOgolneGmin` | Strefy i OUZ z WFS. Pusty wynik nie jest traktowany jako „poza OUZ” |
+| Mapa warstw | KIEG, EMUiA albo KINA, MPZP i POG | Przełącznik na mapie. POG gminy jest w EPSG:2180, więc kafelki składa backend |
 | Ceny | WFS RCN `ms:dzialki` | Transakcje. Współrzędne usługi są w kolejności północ–wschód i są zamieniane przed liczeniem odległości. Liczba poniżej 100 jest traktowana jako hektary |
 | Droga, budynki, prąd w OSM | API mapy OpenStreetMap | Oś jezdni i obrysy w oknie około 2 km. Styk z drogą to bufor 15 m od osi. To nie jest BDOT10k ani GESUT |
 | Powódź | ISOK WMS, warstwa `NZ.Fluvial` | Kilka punktów na działce. Pełne przecięcie z wielkimi poligonami WFS nie jest liczone |
 | Natura 2000 | WFS GDOŚ | Przecięcie z obszarem siedliskowym i ptasim, gdy serwer nie zwróci HTTP 403 |
 | Zasób KOWR | WMS `kowr`, warstwa `dzialki` | Czy punkt leży na działce zasobu. To nie jest ogłoszenie przetargu |
-| Mapa | kafelki OpenStreetMap | Obrys działki w MapLibre |
+| Mapa | kafelki OpenStreetMap oraz WMS przez `/api/map/tiles` | Obrys działki w MapLibre. EGiB widać przy dużym zbliżeniu |
 
 Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/Imgp_2.html?identifyParcel=…`.
 
@@ -93,7 +95,7 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 
 - **BDOT10k.** Usługa pobierania GUGiK oddaje paczkę całego powiatu, a nie budynki w promieniu działki. Sąsiedztwo i droga są z OSM i są tak podpisane.
 - **Odległość do wodociągu, gazu i realnej sieci GESUT.** KIUT w punkcie środkowym mówi tylko, czy pod pinezką jest przewód. Nie publikuje linii, z której dałoby się zmierzyć metry.
-- **Plan ogólny gminy Grójec w usłudze krajowej.** Uchwała może obowiązywać w gminie, a WMS i tak zwraca pustkę. Karta wtedy pisze, że planu ogólnego i OUZ nie sprawdzono, a nie że działka jest poza obszarem uzupełnienia zabudowy.
+- **Plan ogólny w usłudze krajowej.** Krajowy WMS bywa pusty, nawet gdy gmina ma uchwałę. Wtedy karta korzysta z gminnego WFS z EZiUDP. Gdy i tej usługi nie ma, pisze że planu nie sprawdzono, a nie że działka jest poza OUZ.
 - **Natura 2000**, jeśli GDOŚ odetnie zapytanie (przy budowie tej wersji WFS odpowiadał HTTP 403).
 - **Portal ofert KOWR** (`nieruchomoscikowr.gov.pl`). Blokuje automatyczne pobranie, więc lista nie bierze z niego pozycji. Harmonogram OT Warszawa pochodzi z PDF na gov.pl.
 - **Ogłoszenia z portali komercyjnych.** Świadomie ich nie pobieramy. Cenę ofertową wpisuje się ręcznie.
@@ -112,11 +114,15 @@ Na karcie jest orientacyjny szacunek, nie projekt geodezyjny. Liczba działek bi
 
 Szacunku nie ma, gdy brakuje powierzchni albo szerokości, węższy bok ma mniej niż 22 m, powierzchnia jest mniejsza niż około 1000 m², prostokąt opisany jest dużo większy niż sama działka albo z geometrii nie wychodzą co najmniej dwie działki. Wtedy karta mówi wprost, że liczby nie szacuje.
 
+Gdy WFS pokazuje na działce strefę budowlaną i niebudowlaną, symulator bierze tylko część budowlaną. Dla `140605_5.0041.26` to około 5 223 m² i około 4 działki, a nie 10–11 z całej powierzchni. Część rolna zostaje osobno. Pas drogowy nie wchodzi do działek budowlanych.
+
 ## Rachunek flipa
 
 Gdy jest zapisana cena ofertowa, traktuję ją jako cenę zakupu. Wartość wydzielonych działek to liczba działek z symulatora razy 1100 m² razy mediana RCN z tej samej karty. Marża w złotych i procentach pojawia się tylko wtedy, gdy obie strony są znane: jest cena oraz gotowa mediana (co najmniej 3 porównywalne transakcje i powierzchnia) i symulator podał liczbę działek. Bez tego marży nie ma jako liczby.
 
 Koszty geodety, drogi, notariusza i odrolnienia domyślnie nie są odjęte. Można wpisać jedną kwotę w formularzu ceny. Wtedy jest odjęta i opisana jako założenie, nie jako wycena tych prac. Stawka nie pochodzi z ogłoszeń działek budowlanych i nie jest wymyślona.
+
+Przy mieszanym planie część budowlana i rolna są wyceniane osobno. Mediana RCN danej strefy pojawia się dopiero przy co najmniej 3 porównywalnych transakcjach. Można też wpisać własną stawkę zł/m². Na karcie widać, czy stawka pochodzi z RCN, czy z wpisu. Bez stawki nie ma wymyślonej ceny.
 
 ## Werdykt
 

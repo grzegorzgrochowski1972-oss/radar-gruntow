@@ -9,12 +9,15 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.analyze import AnalysisError, lookup, summary_from_report
+from app.eziudp import gmina_teryt_from_parcel
 from app.flip import flip_account, verdict_for_price
+from app.services import client, fetch_parcel
+from app.wms_proxy import map_layers_for_gmina, render_tile
 from app.config import STATIC_DIR
 from app.db import (
     create_link_code,
@@ -61,6 +64,16 @@ class AskingPriceIn(BaseModel):
     asking_price_pln: float = Field(gt=0, le=1_000_000_000_000)
     threshold_pct: float = Field(default=OPPORTUNITY_DISCOUNT_PCT, ge=0, le=100)
     extra_costs_pln: float = Field(default=0, ge=0, le=1_000_000_000_000)
+    building_rate_per_m2: float | None = Field(default=None, gt=0, le=100_000)
+    agricultural_rate_per_m2: float | None = Field(default=None, gt=0, le=100_000)
+
+
+class FlipPreviewIn(BaseModel):
+    teryt: str = Field(min_length=1, max_length=80)
+    asking_price_pln: float | None = Field(default=None, gt=0, le=1_000_000_000_000)
+    extra_costs_pln: float = Field(default=0, ge=0, le=1_000_000_000_000)
+    building_rate_per_m2: float | None = Field(default=None, gt=0, le=100_000)
+    agricultural_rate_per_m2: float | None = Field(default=None, gt=0, le=100_000)
 
 
 class SubscriberIn(BaseModel):
@@ -160,7 +173,10 @@ def post_asking_price(body: AskingPriceIn):
         saved = save_asking_price(teryt, comparison)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
-    saved.update(_deal_view(report, saved))
+    view = dict(saved)
+    view["building_rate_per_m2"] = body.building_rate_per_m2
+    view["agricultural_rate_per_m2"] = body.agricultural_rate_per_m2
+    saved.update(_deal_view(report, view))
     try:
         notify_saved_asking_price(teryt, saved, report)
     except Exception:
@@ -184,6 +200,8 @@ def get_asking_price(teryt: str):
         stored["threshold_pct"],
         stored.get("extra_costs_pln") or 0,
     )
+    comparison["building_rate_per_m2"] = None
+    comparison["agricultural_rate_per_m2"] = None
     item = {
         **comparison,
         "teryt": cleaned,
@@ -318,6 +336,9 @@ def _comparison_for(
 
 def _deal_view(report: dict, comparison: dict) -> dict:
     valuation = report.get("valuation") or {}
+    zone_rcn = report.get("zone_rcn") or {}
+    building_override = comparison.get("building_rate_per_m2")
+    farm_override = comparison.get("agricultural_rate_per_m2")
     return {
         "flip": flip_account(
             purchase_pln=comparison.get("asking_price_pln"),
@@ -325,9 +346,80 @@ def _deal_view(report: dict, comparison: dict) -> dict:
             median_per_m2=valuation.get("median_per_m2") if valuation.get("ready") else None,
             valuation_ready=bool(valuation.get("ready")),
             costs_pln=comparison.get("extra_costs_pln") or 0,
+            zoning=report.get("zoning") or {},
+            building_rate_per_m2=building_override,
+            agricultural_rate_per_m2=farm_override,
+            building_rate_source="user" if building_override else None,
+            agricultural_rate_source="user" if farm_override else None,
+            building_rcn=zone_rcn.get("building"),
+            agricultural_rcn=zone_rcn.get("agricultural"),
         ),
         "verdict": verdict_for_price(report, comparison),
     }
+
+
+@app.get("/api/map/layers")
+def map_layers(
+    lon: float | None = Query(default=None, ge=14, le=25),
+    lat: float | None = Query(default=None, ge=48, le=56),
+    gmina: str | None = None,
+    teryt: str | None = None,
+):
+    code = None
+    if gmina:
+        digits = "".join(ch for ch in gmina if ch.isdigit())
+        code = digits[:6] if len(digits) >= 6 else None
+    if not code and teryt:
+        code = gmina_teryt_from_parcel(teryt)
+    parcel_teryt = teryt
+    if not code and lon is not None and lat is not None:
+        try:
+            with client() as http:
+                found = fetch_parcel(http, query=None, lon=lon, lat=lat)
+            parcel = found.get("parcel") or {}
+            parcel_teryt = parcel.get("teryt")
+            code = gmina_teryt_from_parcel(parcel_teryt)
+        except Exception as exc:
+            log.info("Nie ustalono gminy dla warstw mapy: %s", exc)
+    payload = map_layers_for_gmina(code)
+    payload["parcel_teryt"] = parcel_teryt
+    payload["lon"] = lon
+    payload["lat"] = lat
+    return payload
+
+
+@app.get("/api/map/tiles/{layer_id}/{z}/{x}/{y}.png")
+def map_tile(layer_id: str, z: int, x: int, y: int, gmina: str | None = None):
+    code = None
+    if gmina:
+        digits = "".join(ch for ch in gmina if ch.isdigit())
+        code = digits[:6] if len(digits) >= 6 else None
+    try:
+        png = render_tile(layer_id, z, x, y, code)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Nie znam takiej warstwy mapy.")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.post("/api/flip-preview")
+def flip_preview(body: FlipPreviewIn):
+    teryt = _clean_teryt(body.teryt)
+    report = _load_report(teryt)
+    comparison = {
+        "asking_price_pln": body.asking_price_pln,
+        "extra_costs_pln": body.extra_costs_pln or 0,
+        "building_rate_per_m2": body.building_rate_per_m2,
+        "agricultural_rate_per_m2": body.agricultural_rate_per_m2,
+        "comparable": False,
+    }
+    if body.asking_price_pln:
+        comparison = _comparison_for(report, body.asking_price_pln, OPPORTUNITY_DISCOUNT_PCT, body.extra_costs_pln or 0)
+        comparison["building_rate_per_m2"] = body.building_rate_per_m2
+        comparison["agricultural_rate_per_m2"] = body.agricultural_rate_per_m2
+    deal = _deal_view(report, comparison)
+    return {"flip": deal["flip"], "verdict": deal["verdict"]}
 
 
 def _clean_teryt(value: str) -> str:

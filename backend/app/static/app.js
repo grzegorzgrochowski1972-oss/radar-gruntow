@@ -29,13 +29,22 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.NavigationControl(), "top-left");
 
+const overlayState = {
+  gmina: null,
+  layers: {},
+  opacity: 0.62,
+};
+let layerContextToken = 0;
+let flipPreviewTimer = 0;
+let layerMoveTimer = 0;
+
 map.on("load", () => {
   map.addSource("parcel", { type: "geojson", data: emptyCollection() });
   map.addLayer({
     id: "parcel-fill",
     type: "fill",
     source: "parcel",
-    paint: { "fill-color": "#f0b4a8", "fill-opacity": 0.55 },
+    paint: { "fill-color": "#f0b4a8", "fill-opacity": 0.35 },
   });
   map.addLayer({
     id: "parcel-line",
@@ -43,8 +52,15 @@ map.on("load", () => {
     source: "parcel",
     paint: { "line-color": "#9a3412", "line-width": 2.5 },
   });
+  bindLayerSwitcher();
+  refreshMapLayers();
   loadList();
   loadTenders();
+});
+
+map.on("moveend", () => {
+  clearTimeout(layerMoveTimer);
+  layerMoveTimer = setTimeout(() => refreshMapLayers(), 400);
 });
 
 map.on("click", (event) => {
@@ -86,6 +102,7 @@ async function runAnalyze(body) {
     showReport(payload);
     setBusy(false, `Zapisano ${payload.teryt}.`);
     loadList(payload.teryt);
+    refreshMapLayers(payload.teryt);
   } catch (error) {
     setBusy(false, error.message, true);
   }
@@ -157,6 +174,7 @@ function renderCard(report) {
       ${chipNatura(report.natura)}
       ${chipBool(report.kowr && report.kowr.value, "w zasobie KOWR", "poza zasobem KOWR", false)}
     </div>
+    ${zoningSummary(report.zoning)}
     ${valuationHero(valuation)}
     ${offerBlock(report)}
     ${renderFlip(report.flip)}
@@ -165,6 +183,7 @@ function renderCard(report) {
     ${section("Kształt", `<p>${escapeHtml(sentence(shape.width_label || ""))}</p><p class="note">Zwarty kwadrat ma wskaźnik około 0,785. Wąski pas spada poniżej 0,25. Szerokość to krótszy bok najmniejszego obróconego prostokąta, nie pomiar frontu w terenie.</p>`)}
     ${section("Gleba (EGiB przez KIEG)", soilBlock(soil, area))}
     ${section("Planowanie", planBlock(report))}
+    ${zoningBlock(report.zoning)}
     ${section("Droga i sąsiedztwo", roadBlock(road, neighbors))}
     ${section("Media", `<p>${escapeHtml(utilities.power_note || "")}</p><p>Linia w OSM: <strong>${utilities.dist_to_power_m != null ? utilities.dist_to_power_m + " m" : "brak danych"}</strong></p><p>Wodociąg: <strong>brak danych</strong></p><p class="note">${escapeHtml(utilities.note || "")}</p>`)}
     ${section("Powódź i przyroda", `<p>${escapeHtml((report.flood && report.flood.note) || "brak danych")}</p><p>${escapeHtml((report.natura && report.natura.note) || "brak danych")}</p><p>${escapeHtml((report.kowr && report.kowr.note) || "")}</p>`)}
@@ -189,21 +208,70 @@ function soilBlock(soil, area) {
 function planBlock(report) {
   const mpzp = report.mpzp || {};
   const plan = report.plan_ogolny || {};
+  const zoning = report.zoning || {};
   const mpzpValue = mpzp.has_mpzp == null ? "brak danych" : mpzp.has_mpzp ? `jest obiekt${mpzp.symbol ? " (" + mpzp.symbol + ")" : ""}` : "nie znaleziono wektorowego MPZP";
   const ouz = plan.in_ouz == null
     ? "nie sprawdzono"
     : plan.in_ouz
-      ? "tak — punkt środkowy jest w obszarze uzupełnienia zabudowy"
-      : "punkt środkowy jest poza obszarem uzupełnienia zabudowy";
-  const planState = plan.in_ouz == null
+      ? (zoning.ouz_m2 != null
+        ? `tak — ${areaFmt.format(zoning.ouz_m2)} m² działki jest w obszarze uzupełnienia zabudowy`
+        : "tak — działka przecina obszar uzupełnienia zabudowy")
+      : "działka jest poza obszarem uzupełnienia zabudowy";
+  const planState = plan.in_ouz == null && !(plan.zones && plan.zones.length)
     ? "nie sprawdzono"
-    : plan.in_ouz
-      ? "usługa pokazuje obszar uzupełnienia zabudowy"
-      : "jest strefa planu, punkt jest poza obszarem uzupełnienia zabudowy";
+    : (plan.symbol ? `strefy: ${plan.symbol}` : "jest strefa planu ogólnego");
   return `<p>MPZP: <strong>${escapeHtml(mpzpValue)}</strong></p><p class="note">${escapeHtml(mpzp.note || "")}</p>
     <p>Plan ogólny: <strong>${escapeHtml(planState)}</strong></p>
     <p>Obszar uzupełnienia zabudowy: <strong>${escapeHtml(ouz)}</strong>${plan.symbol ? " · " + escapeHtml(plan.symbol) : ""}</p>
     <p class="note">${escapeHtml(plan.note || "")} Aplikacja nie twierdzi, że działka dostanie warunki zabudowy.</p>`;
+}
+
+function zoningSummary(zoning) {
+  const item = zoning || {};
+  if (!item.available) {
+    return `<p class="note">Podział stref: brak danych. ${escapeHtml(item.note || "Gminny WFS planu nie odpowiedział.")}</p>`;
+  }
+  if (!item.split) {
+    return `<p class="note">${escapeHtml(item.note || "Plan nie pokazuje mieszanego przeznaczenia na tej działce.")}</p>`;
+  }
+  return `<div class="metrics" id="zoning-summary">
+      <div class="metric"><b>${areaFmt.format(item.building_m2)} m²</b><span>strefa budowlana</span></div>
+      <div class="metric"><b>${areaFmt.format(item.agricultural_m2)} m²</b><span>strefa rolna / niebudowlana</span></div>
+      <div class="metric"><b>${areaFmt.format(item.road_m2)} m²</b><span>droga</span></div>
+      <div class="metric"><b>${areaFmt.format(item.ouz_m2 || 0)} m²</b><span>OUZ${item.ouz_pct != null ? " · " + pctFmt.format(item.ouz_pct) + "%" : ""}</span></div>
+    </div>`;
+}
+
+function zoningBlock(zoning) {
+  const item = zoning || {};
+  if (!item.available) {
+    return section("Podział stref na działce", `<p>brak danych</p><p class="note">${escapeHtml(item.note || "Nie pobrano gminnego WFS planu ogólnego ani MPZP. Nie podstawiam stref z głowy.")}</p>`);
+  }
+  const rows = (item.zones || []).map((zone) => {
+    const klass = zone.class === "building" ? "zone-building" : zone.class === "road" ? "zone-road" : "zone-farm";
+    return `<tr>
+      <td class="${klass}">${escapeHtml(zone.code || zone.symbol || "strefa")}</td>
+      <td>${escapeHtml(zone.description || zone.class_label || "")}</td>
+      <td>${zone.area_m2 != null ? areaFmt.format(zone.area_m2) : ""}</td>
+      <td>${zone.pct != null ? pctFmt.format(zone.pct) + "%" : ""}</td>
+    </tr>`;
+  }).join("");
+  const pog = (item.pog_zones || []).map((zone) => `${zone.code || zone.symbol} (${areaFmt.format(zone.area_m2)} m²)`).join(", ");
+  const mpzp = (item.mpzp_zones || []).map((zone) => `${zone.code} (${areaFmt.format(zone.area_m2)} m²)`).join(", ");
+  return section("Podział stref na działce", `
+    <div class="offer-rows">
+      ${offerRow("Strefa budowlana", item.building_m2 != null ? `${areaFmt.format(item.building_m2)} m²` : "brak danych")}
+      ${offerRow("Strefa rolna / niebudowlana", item.agricultural_m2 != null ? `${areaFmt.format(item.agricultural_m2)} m²` : "brak danych")}
+      ${offerRow("Droga", item.road_m2 != null ? `${areaFmt.format(item.road_m2)} m²` : "brak danych")}
+      ${offerRow("OUZ", item.ouz_m2 != null ? `${areaFmt.format(item.ouz_m2)} m² (${pctFmt.format(item.ouz_pct || 0)}%)` : "brak danych")}
+    </div>
+    <p class="note">POG: ${escapeHtml(pog || "brak strefy w WFS")}. MPZP: ${escapeHtml(mpzp || "brak wektora na działce")}.</p>
+    <div class="table-wrap"><table class="zone-table">
+      <thead><tr><th>Kod</th><th>Opis</th><th>m²</th><th>%</th></tr></thead>
+      <tbody>${rows || "<tr><td colspan='4'>brak przecięcia</td></tr>"}</tbody>
+    </table></div>
+    <p class="note">${escapeHtml(item.note || "")}</p>
+  `);
 }
 
 function roadBlock(road, neighbors) {
@@ -240,6 +308,7 @@ function offerBlock(report) {
         <label class="field">Koszty do odjęcia, zł
           <input name="extra_costs_pln" inputmode="decimal" placeholder="puste = 0" maxlength="18" />
         </label>
+        ${mixedRateFields(report)}
         <p class="note">Geodeta, droga, notariusz i odrolnienie. Puste pole to zero: tych kosztów nie odejmuję. Wpisana kwota jest założeniem z tego formularza, nie wyceną prac.</p>
         <button type="submit" class="offerbtn">Porównaj z medianą RCN</button>
       </form>
@@ -251,7 +320,64 @@ function bindOffer(report) {
   const form = document.getElementById("offer-form");
   if (!form || !report.teryt) return;
   form.addEventListener("submit", (event) => submitOffer(event, report.teryt));
+  form.addEventListener("input", () => scheduleFlipPreview(report.teryt));
   loadOffer(report.teryt);
+}
+
+function mixedRateFields(report) {
+  const zoning = report.zoning || {};
+  if (!zoning.available || !zoning.split) return "";
+  const zoneRcn = report.zone_rcn || {};
+    const buildingHint = zoneRcn.building && zoneRcn.building.ready
+    ? `RCN budowlane: ${rateFmt.format(zoneRcn.building.median_per_m2)} zł/m² (${zoneRcn.building.n} ${plural(zoneRcn.building.n, "transakcja", "transakcje", "transakcji")})`
+    : "RCN budowlane: brak 3 porównywalnych transakcji";
+  const farmHint = zoneRcn.agricultural && zoneRcn.agricultural.ready
+    ? `RCN rolne: ${rateFmt.format(zoneRcn.agricultural.median_per_m2)} zł/m² (${zoneRcn.agricultural.n} ${plural(zoneRcn.agricultural.n, "transakcja", "transakcje", "transakcji")})`
+    : "RCN rolne: brak 3 porównywalnych transakcji";
+  return `
+        <label class="field">Stawka części budowlanej, zł/m²
+          <input name="building_rate_per_m2" inputmode="decimal" placeholder="puste = RCN, jeśli jest" maxlength="12" />
+        </label>
+        <p class="note">${escapeHtml(buildingHint)}. Puste pole zostawia medianę RCN. Wpisana stawka jest założeniem użytkownika.</p>
+        <label class="field">Stawka części rolnej, zł/m²
+          <input name="agricultural_rate_per_m2" inputmode="decimal" placeholder="puste = RCN, jeśli jest" maxlength="12" />
+        </label>
+        <p class="note">${escapeHtml(farmHint)}. Bez mediany i bez wpisu nie liczę wartości tej części.</p>`;
+}
+
+function scheduleFlipPreview(teryt) {
+  clearTimeout(flipPreviewTimer);
+  flipPreviewTimer = setTimeout(() => previewFlip(teryt), 250);
+}
+
+async function previewFlip(teryt) {
+  const form = document.getElementById("offer-form");
+  if (!form) return;
+  const data = new FormData(form);
+  const askingRaw = String(data.get("asking_price_pln") || "").trim();
+  const costsRaw = String(data.get("extra_costs_pln") || "").trim();
+  const buildingRaw = String(data.get("building_rate_per_m2") || "").trim();
+  const farmRaw = String(data.get("agricultural_rate_per_m2") || "").trim();
+  const body = {
+    teryt,
+    extra_costs_pln: costsRaw === "" ? 0 : parsePlNumber(costsRaw) || 0,
+  };
+  if (askingRaw) body.asking_price_pln = parsePlNumber(askingRaw);
+  if (buildingRaw) body.building_rate_per_m2 = parsePlNumber(buildingRaw);
+  if (farmRaw) body.agricultural_rate_per_m2 = parsePlNumber(farmRaw);
+  try {
+    const response = await fetch("/api/flip-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const payload = await response.json();
+    if (!response.ok) return;
+    const flip = document.getElementById("flip");
+    if (flip && payload.flip) flip.outerHTML = renderFlip(payload.flip);
+  } catch {
+    /* Karta zostaje przy ostatnim rachunku. */
+  }
 }
 
 async function submitOffer(event, teryt) {
@@ -263,6 +389,10 @@ async function submitOffer(event, teryt) {
   const asking = parsePlNumber(data.get("asking_price_pln"));
   const costsRaw = String(data.get("extra_costs_pln") || "").trim();
   const costs = costsRaw === "" ? 0 : parsePlNumber(costsRaw);
+  const buildingRaw = String(data.get("building_rate_per_m2") || "").trim();
+  const farmRaw = String(data.get("agricultural_rate_per_m2") || "").trim();
+  const buildingRate = buildingRaw === "" ? null : parsePlNumber(buildingRaw);
+  const farmRate = farmRaw === "" ? null : parsePlNumber(farmRaw);
   if (asking == null || asking <= 0) {
     result.innerHTML = `<p class="offer-flag wait">Podaj cenę ofertową większą od zera.</p>`;
     return;
@@ -271,12 +401,19 @@ async function submitOffer(event, teryt) {
     result.innerHTML = `<p class="offer-flag wait">Koszty podaj jako liczbę zero albo większą. Puste pole znaczy, że ich nie odejmuję.</p>`;
     return;
   }
+  if ((buildingRaw && (buildingRate == null || buildingRate <= 0)) || (farmRaw && (farmRate == null || farmRate <= 0))) {
+    result.innerHTML = `<p class="offer-flag wait">Stawkę za m² podaj jako liczbę większą od zera albo zostaw puste pole.</p>`;
+    return;
+  }
   button.disabled = true;
   try {
+    const payloadBody = { teryt, asking_price_pln: asking, extra_costs_pln: costs };
+    if (buildingRate) payloadBody.building_rate_per_m2 = buildingRate;
+    if (farmRate) payloadBody.agricultural_rate_per_m2 = farmRate;
     const response = await fetch("/api/asking-price", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ teryt, asking_price_pln: asking, extra_costs_pln: costs }),
+      body: JSON.stringify(payloadBody),
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(errorDetail(payload));
@@ -333,11 +470,16 @@ function renderSubdivision(subdivision) {
   const share = item.road_share_pct != null ? `${pctFmt.format(item.road_share_pct)}%` : "nie liczę";
   const road = item.road_area_m2 != null ? `${areaFmt.format(item.road_area_m2)} m²` : "nie liczę";
   const assumptions = (item.assumptions || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+  const mixed = item.scope === "strefa_budowlana";
   return `
     <section class="section" id="subdivision">
       <h3>Symulator podziału</h3>
       <div class="offer-rows">
         ${offerRow("Docelowa działka", "1000–1200 m², liczę od 1100 m²")}
+        ${mixed ? offerRow("Zakres podziału", "tylko strefa budowlana") : ""}
+        ${mixed && item.building_area_m2 != null ? offerRow("Część budowlana", `${areaFmt.format(item.building_area_m2)} m²`) : ""}
+        ${mixed && item.agricultural_area_m2 != null ? offerRow("Część rolna / niebudowlana", `${areaFmt.format(item.agricultural_area_m2)} m²`) : ""}
+        ${mixed && item.zoning_road_m2 != null ? offerRow("Pas drogowy ze stref", `${areaFmt.format(item.zoning_road_m2)} m²`) : ""}
         ${offerRow("Szerokość drogi", "6,5 m (przedział 5–8 m)")}
         ${offerRow("Powierzchnia drogi", road)}
         ${offerRow("Udział drogi", share)}
@@ -352,7 +494,15 @@ function renderFlip(flip) {
   const item = flip || {};
   const rows = [];
   if (item.purchase_pln != null) rows.push(offerRow("Cena zakupu", formatMoney(item.purchase_pln)));
-  if (item.gross_value_pln != null) rows.push(offerRow("Wartość wydzielonych działek", formatMoney(item.gross_value_pln)));
+  if (item.mixed) {
+    (item.parts || []).forEach((part) => {
+      const rate = part.rate_per_m2 != null ? `${rateFmt.format(part.rate_per_m2)} zł/m²` : "brak stawki";
+      const source = part.rate_source === "user" ? "wpis użytkownika" : part.rate_source === "rcn" ? "RCN" : (part.rate_label || "");
+      const value = part.value_pln != null ? formatMoney(part.value_pln) : "nie liczę";
+      rows.push(offerRow(part.label, `${value} · ${rate}${source ? " · " + source : ""}`));
+    });
+  }
+  if (item.gross_value_pln != null) rows.push(offerRow(item.mixed ? "Wartość łączna" : "Wartość wydzielonych działek", formatMoney(item.gross_value_pln)));
   rows.push(offerRow("Koszty założone", formatMoney(item.costs_pln || 0)));
   if (item.ready) {
     rows.push(offerRow("Marża", formatMoney(item.margin_pln)));
@@ -809,4 +959,111 @@ function escapeHtml(value) {
 
 function escapeAttr(value) {
   return escapeHtml(value);
+}
+
+function bindLayerSwitcher() {
+  const panel = document.getElementById("layer-switcher");
+  const toggle = document.getElementById("layer-toggle");
+  const opacity = document.getElementById("planning-opacity");
+  if (!panel || !toggle) return;
+  toggle.addEventListener("click", () => {
+    const collapsed = panel.classList.toggle("is-collapsed");
+    toggle.textContent = collapsed ? "Pokaż" : "Ukryj";
+    toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  });
+  panel.querySelectorAll("input[data-layer]").forEach((input) => {
+    input.addEventListener("change", () => applyLayerVisibility());
+  });
+  if (opacity) {
+    opacity.addEventListener("input", () => {
+      overlayState.opacity = Number(opacity.value) / 100;
+      applyPlanningOpacity();
+    });
+  }
+}
+
+async function refreshMapLayers(teryt) {
+  const token = ++layerContextToken;
+  const center = map.getCenter();
+  const params = new URLSearchParams();
+  if (teryt) params.set("teryt", teryt);
+  else {
+    params.set("lon", String(center.lng));
+    params.set("lat", String(center.lat));
+  }
+  try {
+    const response = await fetch("/api/map/layers?" + params.toString());
+    const payload = await response.json();
+    if (token !== layerContextToken || !response.ok) return;
+    overlayState.gmina = payload.gmina_teryt || overlayState.gmina;
+    overlayState.layers = {};
+    (payload.layers || []).forEach((layer) => {
+      overlayState.layers[layer.id] = layer;
+    });
+    const note = document.getElementById("layer-note");
+    if (note) {
+      const gmina = payload.gmina_teryt ? `Gmina ${payload.gmina_teryt}. ` : "";
+      note.textContent = gmina + (payload.note || "");
+    }
+    syncOverlaySources();
+  } catch {
+    /* Mapa OSM zostaje, nawet gdy warstwy się nie wczytają. */
+  }
+}
+
+function overlayTileUrl(layer) {
+  const gmina = overlayState.gmina ? `?gmina=${encodeURIComponent(overlayState.gmina)}` : "";
+  return `/api/map/tiles/${layer.id}/{z}/{x}/{y}.png${gmina}`;
+}
+
+function syncOverlaySources() {
+  if (!map.isStyleLoaded()) return;
+  ["pog", "mpzp", "egib", "adresy"].forEach((id) => {
+    const layer = overlayState.layers[id];
+    if (!layer) return;
+    const sourceId = "ov-" + id;
+    const layerId = "ov-layer-" + id;
+    const tiles = [overlayTileUrl(layer)];
+    if (map.getSource(sourceId)) {
+      const source = map.getSource(sourceId);
+      if (source && typeof source.setTiles === "function") source.setTiles(tiles);
+    } else {
+      map.addSource(sourceId, {
+        type: "raster",
+        tiles,
+        tileSize: 256,
+        minzoom: layer.minzoom || 0,
+        maxzoom: 20,
+      });
+      const before = map.getLayer("parcel-fill") ? "parcel-fill" : undefined;
+      map.addLayer({
+        id: layerId,
+        type: "raster",
+        source: sourceId,
+        paint: {
+          "raster-opacity": layer.planning ? overlayState.opacity : (layer.opacity || 1),
+          "raster-fade-duration": 0,
+        },
+      }, before);
+    }
+  });
+  applyLayerVisibility();
+  applyPlanningOpacity();
+}
+
+function applyLayerVisibility() {
+  document.querySelectorAll("#layer-switcher input[data-layer]").forEach((input) => {
+    const layerId = "ov-layer-" + input.dataset.layer;
+    if (!map.getLayer(layerId)) return;
+    map.setLayoutProperty(layerId, "visibility", input.checked ? "visible" : "none");
+  });
+}
+
+function applyPlanningOpacity() {
+  ["pog", "mpzp"].forEach((id) => {
+    const layerId = "ov-layer-" + id;
+    if (map.getLayer(layerId)) {
+      map.setPaintProperty(layerId, "raster-opacity", overlayState.opacity);
+    }
+  });
 }
