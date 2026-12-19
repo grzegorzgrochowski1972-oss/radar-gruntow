@@ -55,6 +55,18 @@ ISOK_WMS = os.environ.get(
     "https://wody.isok.gov.pl/wss/INSPIRE/INSPIRE_NZ_HY_MZPMRP_WMS",
 )
 GDOS_WFS = os.environ.get("GDOS_WFS", "https://sdi.gdos.gov.pl/wfs")
+EZIUDP_URL = os.environ.get(
+    "EZIUDP_URL",
+    "https://integracja.gugik.gov.pl/eziudp/index.php",
+)
+EZIUDP_API_URL = os.environ.get(
+    "EZIUDP_API_URL",
+    "https://integracja.gugik.gov.pl/eziudp/api.php",
+)
+KINA_WMS = os.environ.get(
+    "KINA_WMS",
+    "https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaNumeracjiAdresowej",
+)
 
 OSM_MAP_URL = os.environ.get("OSM_MAP_URL", "https://api.openstreetmap.org/api/0.6/map")
 # Zapas, gdy API mapy OSM odrzuci zbyt duże okno. Puste odpowiedzi ze serwera

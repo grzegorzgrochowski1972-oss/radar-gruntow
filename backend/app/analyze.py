@@ -31,8 +31,16 @@ from app.services import (
     sample_lonlat,
     to_geojson,
 )
-from app.flip import estimate_subdivision, flip_account, parcel_verdict
-from app.valuation import build_valuation, group_transactions
+from app.eziudp import discover_gmina_services, gmina_teryt_from_parcel
+from app.flip import estimate_subdivision_for_zoning, flip_account, parcel_verdict
+from app.valuation import build_valuation, group_transactions, zone_valuation
+from app.zoning import (
+    analyze_zoning,
+    classify_point_against_zoning,
+    fetch_zoning_context,
+    serializable_zoning,
+    unavailable_zoning,
+)
 
 log = logging.getLogger(__name__)
 
@@ -94,9 +102,10 @@ def _build(http, raw: dict) -> dict:
         "natura": lambda: fetch_natura(http, geom_4326),
         "osm": lambda: fetch_osm(http, lat, lon),
         "rcn": lambda: fetch_rcn(http, geom),
+        "zoning": lambda: analyze_zoning(geom, parcel_teryt=raw.get("teryt") or "", http=http),
     }
     results = {}
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=10) as pool:
         futures = {name: pool.submit(_guard, fn) for name, fn in jobs.items()}
         for name, future in futures.items():
             results[name] = future.result()
@@ -123,6 +132,12 @@ def _build(http, raw: dict) -> dict:
 
     valuation, rcn_source = _valuation(results["rcn"], geom, soil)
     sources.append(rcn_source)
+    zoning, zoning_source = _zoning(results["zoning"])
+    sources.append(zoning_source)
+    zone_rcn = _zone_rcn(http, geom, results["rcn"], zoning, raw.get("teryt") or "")
+    if zoning.get("available"):
+        mpzp = _mpzp_from_zoning(mpzp, zoning)
+        plan = _plan_from_zoning(plan, zoning)
 
     area_for_filters = soil.get("area_m2") or metrics["area_m2"]
     report = {
@@ -157,6 +172,8 @@ def _build(http, raw: dict) -> dict:
         },
         "mpzp": mpzp,
         "plan_ogolny": plan,
+        "zoning": serializable_zoning(zoning),
+        "zone_rcn": zone_rcn,
         "road": road,
         "neighbors": neighbors,
         "utilities": utilities,
@@ -173,16 +190,20 @@ def _build(http, raw: dict) -> dict:
         "wkt": raw["geom_wkt"],
         "filter_area_m2": area_for_filters,
     }
-    report["subdivision"] = estimate_subdivision(
+    report["subdivision"] = estimate_subdivision_for_zoning(
         area_m2=area_for_filters,
         min_width_m=metrics.get("min_width_m"),
         max_length_m=metrics.get("max_length_m"),
+        zoning=zoning,
     )
     report["flip"] = flip_account(
         purchase_pln=None,
         subdivision=report["subdivision"],
         median_per_m2=valuation.get("median_per_m2"),
         valuation_ready=bool(valuation.get("ready")),
+        zoning=zoning,
+        building_rcn=zone_rcn.get("building"),
+        agricultural_rcn=zone_rcn.get("agricultural"),
     )
     report["verdict"] = parcel_verdict(report)
     return report
@@ -236,6 +257,130 @@ def _soil(result: dict) -> tuple[dict, dict]:
         "name": "KIEG — klasoużytki",
         "status": "ok",
         "detail": "Oznaczenie konturu i powierzchnia ewidencyjna z integracji EGiB.",
+    }
+
+
+def _zoning(result: dict) -> tuple[dict, dict]:
+    if not result["ok"]:
+        payload = unavailable_zoning(f"Nie policzono przecięcia z planem: {result['error']}")
+        return payload, {
+            "id": "zoning",
+            "name": "Gminny POG / MPZP — przecięcie",
+            "status": "error",
+            "detail": result["error"],
+        }
+    payload = result["value"] or unavailable_zoning("Brak wyniku przecięcia z planem.")
+    status = "ok" if payload.get("available") else "empty"
+    return payload, {
+        "id": "zoning",
+        "name": "Gminny POG / MPZP — przecięcie",
+        "status": status,
+        "detail": payload.get("note") or "",
+    }
+
+
+def _mpzp_from_zoning(mpzp: dict, zoning: dict) -> dict:
+    zones = zoning.get("mpzp_zones") or []
+    if not zones:
+        if zoning.get("available"):
+            updated = dict(mpzp)
+            updated["note"] = (zoning.get("mpzp_note") or mpzp.get("note") or "")
+            if mpzp.get("has_mpzp") is None:
+                updated["has_mpzp"] = False
+            return updated
+        return mpzp
+    symbols = [item.get("code") for item in zones if item.get("code")]
+    return {
+        "has_mpzp": True,
+        "symbol": ", ".join(symbols[:4]) if symbols else mpzp.get("symbol"),
+        "note": zoning.get("mpzp_note") or mpzp.get("note"),
+        "zones": zones,
+        "source": "gminny WFS MPZP",
+    }
+
+
+def _plan_from_zoning(plan: dict, zoning: dict) -> dict:
+    if not zoning.get("available"):
+        return plan
+    zones = zoning.get("pog_zones") or []
+    if not zones and zoning.get("ouz_m2") in (None, 0):
+        updated = dict(plan)
+        updated["note"] = zoning.get("pog_note") or plan.get("note")
+        return updated
+    symbols = [item.get("code") for item in zones if item.get("code")]
+    in_ouz = zoning.get("in_ouz")
+    return {
+        "in_ouz": in_ouz,
+        "symbol": ", ".join(symbols[:4]) if symbols else plan.get("symbol"),
+        "status": "w_ouz" if in_ouz else "poza_ouz" if in_ouz is False else plan.get("status"),
+        "note": zoning.get("pog_note") or plan.get("note"),
+        "zones": zones,
+        "ouz_m2": zoning.get("ouz_m2"),
+        "ouz_pct": zoning.get("ouz_pct"),
+        "source": "gminny WFS POG",
+    }
+
+
+def _zone_rcn(http, geom, rcn_result: dict, zoning: dict, teryt: str) -> dict:
+    empty = {
+        "building": {"ready": False, "n": 0, "median_per_m2": None},
+        "agricultural": {"ready": False, "n": 0, "median_per_m2": None},
+        "note": "Klasyfikacja RCN według stref wymaga geometrii transakcji i gminnego WFS.",
+    }
+    if not zoning.get("available") or not rcn_result.get("ok"):
+        return empty
+    features, error = rcn_result["value"]
+    if error and not features:
+        empty["note"] = f"Nie sklasyfikowano RCN: {error}"
+        return empty
+    gmina = gmina_teryt_from_parcel(teryt)
+    context = zoning
+    if gmina:
+        try:
+            discovered = discover_gmina_services(gmina, http=http)
+            fetched = fetch_zoning_context(http, geom, discovered, radius_m=RCN_RADIUS_M)
+            if fetched.get("pog") or fetched.get("mpzp"):
+                context = {
+                    "available": True,
+                    "features": fetched,
+                }
+        except Exception as exc:
+            log.info("Nie pobrano stref do klasyfikacji RCN: %s", exc)
+    deals = group_transactions(features, geom, RCN_RADIUS_M)
+    building = []
+    agricultural = []
+    classified = 0
+    for deal in deals:
+        kind = classify_point_against_zoning(deal.get("geom"), context)
+        deal["zone_class"] = kind
+        if kind:
+            classified += 1
+        if kind == "building":
+            building.append(deal)
+        elif kind == "agricultural":
+            agricultural.append(deal)
+    from datetime import date
+
+    building_val = zone_valuation(building, area_m2=zoning.get("building_m2"), today=date.today(), months=RCN_MONTHS)
+    farm_val = zone_valuation(agricultural, area_m2=zoning.get("agricultural_m2"), today=date.today(), months=RCN_MONTHS)
+    return {
+        "building": {
+            "ready": bool(building_val.get("ready")),
+            "n": building_val.get("n") or 0,
+            "median_per_m2": building_val.get("median_per_m2") if building_val.get("ready") else None,
+            "empty_note": building_val.get("empty_note"),
+        },
+        "agricultural": {
+            "ready": bool(farm_val.get("ready")),
+            "n": farm_val.get("n") or 0,
+            "median_per_m2": farm_val.get("median_per_m2") if farm_val.get("ready") else None,
+            "empty_note": farm_val.get("empty_note"),
+        },
+        "classified": classified,
+        "note": (
+            f"Sklasyfikowano {classified} transakcji RCN względem stref POG/MPZP. "
+            "Mediana strefy jest gotowa dopiero przy co najmniej 3 porównywalnych sprzedażach."
+        ),
     }
 
 

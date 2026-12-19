@@ -74,6 +74,7 @@ def group_transactions(features: list[dict], parcel_geom, radius_m: float) -> li
                 "area_m2": feature.get("area_m2"),
                 "nier_area_raw": feature.get("nier_area_raw"),
                 "distance_m": distance,
+                "geom": geom,
             }
             groups[tid] = bucket
         else:
@@ -86,6 +87,8 @@ def group_transactions(features: list[dict], parcel_geom, radius_m: float) -> li
                 bucket["area_m2"] = (bucket["area_m2"] or 0) + feature["area_m2"]
             if distance is not None and (bucket["distance_m"] is None or distance < bucket["distance_m"]):
                 bucket["distance_m"] = distance
+                if geom is not None:
+                    bucket["geom"] = geom
         pid = feature.get("parcel_id")
         if pid and pid not in bucket["parcel_ids"]:
             bucket["parcel_ids"].append(pid)
@@ -115,6 +118,7 @@ def group_transactions(features: list[dict], parcel_geom, radius_m: float) -> li
                 "parcel_ids": bucket["parcel_ids"],
                 "buyer": bucket["buyer"],
                 "seller": bucket["seller"],
+                "geom": bucket.get("geom"),
             }
         )
     deals.sort(key=lambda item: item["distance_m"])
@@ -175,13 +179,16 @@ def build_valuation(
             "area_m2_used": None if area_m2 is None else round(area_m2, 1),
             "area_source": area_source,
             "disclaimer": DISCLAIMER,
-            "deals": sorted(
-                rejected,
-                key=lambda item: (
-                    item.get("distance_m") is None,
-                    item.get("distance_m") if item.get("distance_m") is not None else 10**9,
-                ),
-            )[:80],
+            "deals": [
+                {k: v for k, v in item.items() if k != "geom"}
+                for item in sorted(
+                    rejected,
+                    key=lambda item: (
+                        item.get("distance_m") is None,
+                        item.get("distance_m") if item.get("distance_m") is not None else 10**9,
+                    ),
+                )[:80]
+            ],
         }
     )
     if summary["ready"] and summary["p25_per_m2"] and summary["p75_per_m2"] and summary["p25_per_m2"] > 0:
@@ -305,6 +312,25 @@ def compare_asking_price(
     result["meets_threshold"] = shown >= threshold
     result["comparable"] = True
     return result
+
+
+def zone_valuation(deals: list[dict], *, area_m2: float | None, today: date, months: int = 36) -> dict:
+    """Mediana z już odfiltrowanych transakcji danej strefy. Bez 3 stawek nie ma mediany."""
+    cutoff = add_months(today, -months)
+    comparable = []
+    for deal in deals:
+        if _reject_reason(deal, cutoff) is None and deal.get("price_per_m2") is not None:
+            comparable.append(deal)
+    summary = _range_from(comparable, area_m2)
+    summary["n"] = len(comparable)
+    summary["ready"] = len(comparable) >= 3 and summary.get("median_per_m2") is not None
+    if not summary["ready"]:
+        summary["median_per_m2"] = None
+        summary["empty_note"] = (
+            "Za mało porównywalnych transakcji w tej strefie (potrzeba co najmniej 3), "
+            "więc nie podaję mediany. Stawki nie wymyślam."
+        )
+    return summary
 
 
 def _range_from(deals: list[dict], area_m2: float | None) -> dict:

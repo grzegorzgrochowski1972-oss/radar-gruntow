@@ -73,6 +73,22 @@
       </aside>
       <div class="stage">
         <div id="map"></div>
+        <aside id="layer-switcher" class="layer-switcher" aria-label="Warstwy mapy">
+          <div class="layer-switcher-head">
+            <strong>Warstwy</strong>
+            <button type="button" id="layer-toggle" class="layer-toggle" aria-expanded="true">Ukryj</button>
+          </div>
+          <div id="layer-switcher-body">
+            <label class="layer-row"><input type="checkbox" data-layer="adresy" checked /> Adresy i ulice</label>
+            <label class="layer-row"><input type="checkbox" data-layer="egib" checked /> Ewidencja gruntów i budynków</label>
+            <label class="layer-row"><input type="checkbox" data-layer="pog" checked /> Plany ogólne gmin – uchwalone</label>
+            <label class="layer-row"><input type="checkbox" data-layer="mpzp" checked /> Plany zagospodarowania</label>
+            <label class="layer-opacity">Przezroczystość planów
+              <input id="planning-opacity" type="range" min="15" max="100" value="62" />
+            </label>
+            <p id="layer-note" class="note">EGiB widać przy dużym zbliżeniu. Plan ogólny i MPZP biorę z usług gminy, gdy są w EZiUDP.</p>
+          </div>
+        </aside>
         <p id="status" class="status" role="status" hidden></p>
         <p class="map-hint">Kliknij mapę, żeby pobrać działkę z ULDK.</p>
         <div id="empty" class="empty">

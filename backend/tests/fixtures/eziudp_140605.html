@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noarchive">
+    <meta name="googlebot" content="noarchive">
+    <title>Ewidencja zbiorów i usług danych przestrzennych (EZiUDP)</title>
+    <link rel="icon" type="image/x-icon" href="https://integracja.gugik.gov.pl/img/eziudp_kat.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Encode+Sans:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* STYLE GLOBALNE */
+        body {
+            font-family: sans-serif;
+            font-size: 11px;
+            line-height: 20px;
+            font-weight: 400;
+            color: #3b3b3b;
+            -webkit-font-smoothing: antialiased;
+            margin: 0;
+            padding: 10px;
+        }
+        a { text-decoration: none; }
+        a:hover { color: #4AFCD6; }
+        th { border: none; }
+
+        select, input {
+            padding: 4px 4px;
+            margin: 4px 2px;
+            display: inline-block;
+            border: 1px solid #ccc;
+            font-family: "Encode Sans", sans-serif;
+            box-sizing: border-box;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+        select:hover, input:hover {
+            border: 1px solid #949494;
+            box-shadow: 2px 2px 6px rgba(0,0,0,0.3);
+        }
+        input[type=submit], input[type=button] {
+            background-color: #0052a5;
+            color: white;
+            margin: 4px 2px;
+            border: 1px solid #ccc;
+            cursor: pointer;
+            font-size: 14px;
+            font-family: "Encode Sans", sans-serif;
+            text-decoration: none;
+            border-radius: 10px;
+        }
+        input[type=submit]:hover, input[type=button]:hover {
+            border: 1px solid #949494;
+            box-shadow: 2px 2px 6px rgba(0,0,0,0.3);
+        }
+
+        /* UKŁAD */
+        .wrapper { margin: 0 auto; padding: 40px; max-width: 800px; }
+        .table-container {
+            width: 100%;
+            margin: 20px auto;
+            overflow-x: auto;
+            background: #ffffff;
+            border-radius: 8px;
+        }
+
+        /* TABELE */
+        .table {
+            margin: 0 0 40px 0;
+            width: 100%;
+            display: table;
+            background-color: #ededed;
+            border-collapse: separate;
+            border-spacing: 0 4px;
+            border-radius: 24px;
+            box-shadow: 2px 2px 6px rgba(0,0,0,0.3);
+        }
+        /* Tabela zbiorów: mieści się na szerokość ekranu, długie adresy łamią się w kolumnach */
+        .tabela-zbiorow { font-family: "Encode Sans", sans-serif; font-size: 11px; line-height: 1.45; }
+        .tabela-zbiorow th, .tabela-zbiorow td { padding: 5px 8px; vertical-align: middle; text-align: left; }
+        .tabela-zbiorow th { line-height: 1.25; }
+        .tabela-zbiorow [data-col="idiip"],
+        .tabela-zbiorow [data-col="teryt"],
+        .tabela-zbiorow [data-col="numer"],
+        .tabela-zbiorow [data-col="regon"],
+        .tabela-zbiorow td[data-col="data_zgloszenia"],
+        .tabela-zbiorow td[data-col="data_dodania"] { white-space: nowrap; }
+        .tabela-zbiorow [data-col="organ"]   { min-width: 120px; }
+        .tabela-zbiorow [data-col="zbior"]   { min-width: 160px; }
+        .tabela-zbiorow [data-col="dostepne"] { min-width: 90px; }
+        .tabela-zbiorow [data-col="przepis"] { min-width: 200px; }
+        .tabela-zbiorow td[data-col="wyszukiwania"],
+        .tabela-zbiorow td[data-col="przegladania"],
+        .tabela-zbiorow td[data-col="pobierania"] { min-width: 170px; overflow-wrap: anywhere; }
+        .tabela-zbiorow td[data-col="wyszukiwania"] a,
+        .tabela-zbiorow td[data-col="przegladania"] a,
+        .tabela-zbiorow td[data-col="pobierania"] a { color: #0000ff; }
+        .tabela-zbiorow td[data-col="wyszukiwania"] a:hover,
+        .tabela-zbiorow td[data-col="przegladania"] a:hover,
+        .tabela-zbiorow td[data-col="pobierania"] a:hover { color: #4AFCD6; }
+        .tabela-zbiorow [data-col="geoportal"], .tabela-zbiorow [data-col="szczegoly"] { width: 1%; text-align: center; white-space: normal; }
+
+        .table-edit {
+            margin: 0 0 40px 0;
+            display: table;
+            background-color: #ededed;
+            border-collapse: separate;
+            border-spacing: 0 4px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+            max-width: 1280px;
+            width: 100%;
+            font-family: "Encode Sans";
+            font-size: 12px;
+            border: none;
+        }
+        .table-edit td { padding: 1px 12px; line-height: 1.35; vertical-align: middle; }
+        .table-edit { table-layout: fixed; margin-bottom: 6px; }
+        .table-edit col.etykieta { width: 380px; }
+        .table-edit td:first-child { padding-top: 5px; padding-bottom: 5px; color: #3b3b3b; }
+        .table-edit .table-edit-input { margin: 2px 0; }
+        .edycja-naglowek { font-family: "Encode Sans", sans-serif; font-size: 15px; margin: 2px 0 6px; max-width: 1280px; }
+        .edycja-uslugi { display: grid; grid-template-columns: 110px 1fr; gap: 0 10px; align-items: center; padding: 2px 0; }
+        .edycja-uslugi label.nazwa { color: #555; }
+        .edycja-uslugi label.wmts { font-size: 11px; margin: -2px 0 2px; }
+        .edycja-stopka { max-width: 1280px; }
+        .edycja-stopka .walidacja-podsumowanie { max-width: none; margin: 4px 0; }
+        .edycja-akcje { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0 10px; }
+        .edycja-akcje .button { display: inline-block; }
+        .edycja-akcje .legenda-pol { margin: 0; }
+        .edycja-akcje .odstep { flex: 1 1 auto; }
+        .info-portale { max-width: 1280px; margin: 0 auto 12px; background: #e8f0fa; border-radius: 12px; padding: 8px 16px;
+                        font-family: "Encode Sans", sans-serif; font-size: 12px; box-sizing: border-box; }
+        .info-portale a { color: blue; }
+        .info-portale a:hover { color: #4AFCD6; }
+        @media screen and (max-width: 900px) {
+            .table-edit col.etykieta { width: 38%; }
+            .edycja-uslugi { grid-template-columns: 1fr; }
+        }
+        .table-edit tr:hover { border-radius: 16px; box-shadow: 2px 2px 6px rgba(0,0,0,0.3); }
+        .table-edit-input { width: 100%; box-sizing: border-box; }
+
+        .table-user {
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+            display: table;
+            background-color: #ededed;
+            border-collapse: separate;
+            border-spacing: 0 4px;
+            border-radius: 12px;
+            max-width: 1280px;
+            width: 100%;
+            margin: 0 auto 16px auto;
+            font-family: "Encode Sans";
+            font-size: 12px;
+            border: none;
+            padding: 4px;
+        }
+        .table-user td { padding: 0px 16px; }
+        .table-user tr:hover { border-radius: 16px; box-shadow: 2px 2px 6px rgba(0,0,0,0.3); }
+
+        td:last-child {
+            border-top-right-radius: 16px;
+            border-bottom-right-radius: 16px;
+            overflow: hidden;
+        }
+
+        /* Wiersze: bez animacji i cieni – przy tysiącach wierszy to kosztowne przerysowania */
+        .row {
+            display: table-row;
+            background: #ffffff;
+            border: 1px solid transparent;
+        }
+        .row:hover { background: linear-gradient(to left, rgba(214,232,255,0.2), rgba(1,72,161,0.5)); }
+        .row th { font-size: 12px; }
+        .row th:hover { color: #0052a5; }
+        .row.header { font-weight: 900; color: #3b3b3b; background: #ededed; }
+        .row.green { background: #ededed; border-radius: 24px; text-align: left; }
+        .row.blue { background: #2980b9; }
+
+        .row1 {
+            display: table-row;
+            background: #ffffff;
+            border: 1px solid transparent;
+        }
+        .row1:hover { background: linear-gradient(to left, rgba(214,232,255,0.2), rgba(1,72,161,0.5)); }
+        .row1 td:first-child {
+            border-top-left-radius: 16px;
+            border-bottom-left-radius: 16px;
+            overflow: hidden;
+        }
+
+        .cell {
+            font-size: 14px;
+            padding: 6px 12px;
+            display: table-cell;
+            border: 1px solid transparent;
+            border-radius: 24px;
+        }
+
+        /* SORTOWALNA TABELA (Lp.) */
+        table.sortable tbody { counter-reset: sortabletablescope; }
+        table.sortable thead tr::before {
+            content: "Lp.";
+            display: table-cell;
+            text-align: center;
+            vertical-align: middle;
+            width: 50px;
+            border: 2px solid transparent;
+            border-radius: 16px 0 0 16px;
+        }
+        table.sortable thead th {
+            position: sticky;
+            z-index: 80;
+            background: #ededed;
+        }
+        table.sortable tbody tr::before {
+            content: counter(sortabletablescope);
+            counter-increment: sortabletablescope;
+            display: table-cell;
+            border: 1px solid transparent;
+            border-radius: 16px 0 0 16px;
+            text-align: center;
+            vertical-align: middle;
+            padding: 6px 6px;
+            color: #3b3b3b;
+        }
+
+        /* LOGOWANIE */
+        .logowanie { float: right; font-size: 10px; }
+        .logowanie-wrapper { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+        .logowanie-form { display: flex; gap: 5px; }
+        .logowanie-form input { font-size: 11px; padding: 3px; }
+
+        /* PRZYCISKI */
+        .button {
+            background: #266bb2;
+            color: white;
+            padding: 4px 6px;
+            margin: 2px 0;
+            border: 1px solid #949494;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 12px;
+            text-decoration: none;
+            display: block;
+            width: fit-content;
+        }
+        .button:hover { background-color: #0052a5; box-shadow: 2px 2px 6px rgba(0,0,0,0.3); }
+        .button:active { background-color: #555; transform: scale(0.97); }
+
+        .card-panel {
+            text-align: left;
+            width: 100%;
+            background: #ededed;
+            padding-bottom: 12px;
+            padding-top: 12px;
+            border-radius: 0 0 15px 15px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .card-button {
+            background: #0052a5;
+            color: #ededed;
+            padding: 6px;
+            margin: 0 4px;
+            width: fit-content;
+            font-size: 16px;
+            border-radius: 10px;
+            text-decoration: none;
+            display: inline-block;
+            white-space: nowrap;
+        }
+        .card-button:hover { background: #266bb2; color: white; box-shadow: 2px 2px 6px rgba(0,0,0,0.3); }
+
+        /* NAGŁÓWKI */
+        .head1 {
+            padding-left: 150px;
+            padding-right: 150px;
+            text-align: center;
+            font-family: "Encode Sans", sans-serif;
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        .head2 {
+            padding-left: 150px;
+            padding-right: 150px;
+            text-align: center;
+            font-family: "Encode Sans", sans-serif;
+            font-size: 28px;
+            font-weight: normal;
+        }
+        .link-isap { color: blue; }
+        .link-isap:hover { color: #4AFCD6; }
+
+        .icon-valid {
+            width: 24px;
+            height: 24px;
+            color: #0052a5;
+            display: block;
+            margin: 0 auto;
+        }
+        a:hover .icon-valid { color: #4AFCD6; }
+
+        .column-panel {
+            position: absolute;
+            z-index: 20;
+            background: #ffffff;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            box-shadow: 2px 2px 10px rgba(0,0,0,0.2);
+            padding: 12px;
+            max-width: 320px;
+            top: 100%;
+            margin-top: 4px;
+        }
+        .column-panel label { display: block; font-size: 12px; padding: 3px 0; white-space: nowrap; }
+        .column-panel-actions { margin-top: 10px; display: flex; gap: 8px; justify-content: flex-end; }
+
+        .sticky-toolbar {
+            position: sticky;
+            z-index: 100;
+            background: #ffffff;
+            padding-top: 6px;
+            padding-bottom: 4px;
+        }
+        #topScrollbar {
+            overflow-x: auto;
+            overflow-y: hidden;
+            height: 16px;
+            margin: 12px 0 0 0;
+            top: 0px;
+            position: sticky;
+        }
+        #topScrollbarContent { height: 1px; }
+
+        header { box-sizing: border-box; padding: 16px; }
+
+        .komunikat-blad { background: #fdd; border: 1px solid #c00; padding: 8px 12px; border-radius: 8px; margin: 10px 0; }
+
+        /* WALIDACJA FORMULARZY: pola wymagające uwagi */
+        input.pole-blad, select.pole-blad, textarea.pole-blad {
+            border: 2px solid #c62828 !important;
+            background-color: #ffebee !important;
+        }
+        input.pole-uwaga, select.pole-uwaga, textarea.pole-uwaga {
+            border: 2px solid #ef8c00 !important;
+            background-color: #fff6e5 !important;
+        }
+        input[type=checkbox].pole-blad, input[type=checkbox].pole-uwaga { outline: 2px solid currentColor; }
+        .walidacja-podsumowanie { margin: 10px auto; max-width: 900px; font-size: 12px; text-align: left; line-height: 1.4; }
+        .walidacja-podsumowanie.ok { color: #2e7d32; font-weight: bold; padding: 6px 12px; background: #e8f5e9; border-radius: 8px; }
+        .walidacja-podsumowanie ul { margin: 4px 0 0 18px; padding: 0; }
+        .walidacja-bledy { background: #ffebee; border: 1px solid #c62828; border-radius: 8px; padding: 6px 12px; margin-bottom: 6px; color: #8e0000; }
+        .walidacja-uwagi { background: #fff6e5; border: 1px solid #ef8c00; border-radius: 8px; padding: 6px 12px; color: #6d4000; }
+        .legenda-pol { font-size: 11px; color: #555; margin: 4px 0 8px; }
+        .legenda-pol span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin: 0 4px 0 10px; }
+        .formularz-info { max-width: 900px; margin: 0 auto 10px; background: #e8f0fa; border-radius: 8px; padding: 8px 12px; font-size: 12px; }
+
+        /* RESPONSYWNOŚĆ */
+        @media screen and (max-width: 1080px) {
+            .head1 { font-size: 24px; font-weight: bold; }
+            .head2 { font-size: 18px; font-weight: bold; }
+        }
+        @media screen and (max-width: 768px) {
+            header { background-image: none !important; padding: 15px 10px !important; text-align: center; }
+            .head1 { padding-left: 0 !important; padding-right: 0 !important; font-size: 20px !important; line-height: 1.2; }
+            .head2 { padding-left: 0 !important; padding-right: 0 !important; font-size: 14px !important; margin-top: 5px; }
+            .card-panel { justify-content: center; padding: 8px; }
+            .card-button { font-size: 13px !important; padding: 6px 10px !important; margin: 2px !important; flex: 1 1 auto; text-align: center; }
+            .sticky-toolbar > div { flex-direction: column; align-items: stretch !important; }
+            .sticky-toolbar form { flex-direction: column; align-items: stretch !important; }
+            .sticky-toolbar input[type="text"],
+            .sticky-toolbar select,
+            .sticky-toolbar .card-button,
+            .sticky-toolbar button { width: 100% !important; box-sizing: border-box; margin: 3px 0 !important; }
+            #topScrollbar { display: none !important; }
+        }
+        @media screen and (max-width: 580px) {
+            body { font-size: 13px; padding: 5px; }
+            .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; border-radius: 12px; }
+            .table { display: table !important; width: max-content !important; border-spacing: 0 2px; }
+            .row { display: table-row !important; }
+            .cell, th, td { display: table-cell !important; padding: 6px 8px !important; white-space: nowrap; }
+            table.sortable thead tr::before,
+            table.sortable tbody tr::before { display: table-cell !important; padding: 4px 6px !important; font-size: 11px; }
+            .row.header .cell { display: table-cell !important; }
+            /* Tabela zbiorów: przewijana poziomo, ale kolumny tekstowe i adresy się łamią */
+            .tabela-zbiorow { width: auto !important; min-width: 100%; }
+            .tabela-zbiorow td[data-col="organ"], .tabela-zbiorow td[data-col="zbior"],
+            .tabela-zbiorow td[data-col="jednostka"], .tabela-zbiorow td[data-col="obszar"],
+            .tabela-zbiorow td[data-col="przepis"], .tabela-zbiorow td[data-col="uwagi"],
+            .tabela-zbiorow td[data-col="dostepne"] { white-space: normal; min-width: 150px; }
+            .tabela-zbiorow td[data-col="wyszukiwania"], .tabela-zbiorow td[data-col="przegladania"],
+            .tabela-zbiorow td[data-col="pobierania"] { white-space: normal; min-width: 200px; }
+        }
+    </style>
+    <script src="/eziudp/sorttable.js?v=1760065919"></script>
+    <script>
+    const COLUMN_DEFS = [
+        { key: "idiip",           label: "Identyfikator zbioru danych",        default: true  },
+        { key: "numer",           label: "Numer porządkowy",                   default: false },
+        { key: "organ",           label: "Organ zgłaszający",                  default: true  },
+        { key: "zbior",           label: "Nazwa zbioru danych",                default: true  },
+        { key: "teryt",           label: "TERYT",                              default: true  },
+        { key: "dostepne",        label: "Dostępne usługi",                    default: true  },
+        { key: "data_zgloszenia", label: "Data zgłoszenia",                    default: false },
+        { key: "data_dodania",    label: "Data ujawnienia w ewidencji",        default: false },
+        { key: "regon",           label: "REGON",                              default: false },
+        { key: "jednostka",       label: "Nazwa jednostki",                    default: false },
+        { key: "temat",           label: "Temat danych przestrzennych",        default: false },
+        { key: "obszar",          label: "Obszar",                             default: false },
+        { key: "przepis",         label: "Przepis prawa",                      default: false },
+        { key: "uwagi",           label: "Uwagi",                              default: false },
+        { key: "wyszukiwania",    label: "Usługa wyszukiwania (CSW)",          default: false },
+        { key: "przegladania",    label: "Usługa przeglądania (WMS, WMTS)",    default: true  },
+        { key: "pobierania",      label: "Usługa pobierania (WFS, WCS, ATOM)", default: true  },
+        { key: "geoportal",       label: "Podgląd w Geoportalu",               default: true  },
+        { key: "szczegoly",       label: "Treść identyfikatora zbioru",        default: true  },
+    ];
+    const LS_KEY = "eziudp_columns_v1";
+
+    function eziudpDomyslne() {
+        return COLUMN_DEFS.filter(c => c.default).map(c => c.key);
+    }
+    function eziudpWczytaj() {
+        try {
+            const raw = localStorage.getItem(LS_KEY);
+            if (raw) {
+                const p = JSON.parse(raw);
+                if (Array.isArray(p)) return p;
+            }
+        } catch (e) {}
+        return eziudpDomyslne();
+    }
+    // Ukrywanie kolumn = klasa na <html>; reguły CSS wygenerowane raz.
+    // Działa przed narysowaniem tabeli (brak "mignięcia" ukrytych kolumn).
+    function eziudpZastosuj(widoczne) {
+        const el = document.documentElement;
+        COLUMN_DEFS.forEach(c => el.classList.toggle("ukryj-" + c.key, !widoczne.includes(c.key)));
+    }
+    (function () {
+        const st = document.createElement("style");
+        st.textContent = COLUMN_DEFS.map(c =>
+            'html.ukryj-' + c.key + ' [data-col="' + c.key + '"]{display:none !important}').join("\n");
+        document.head.appendChild(st);
+        eziudpZastosuj(eziudpWczytaj());
+    })();
+
+    document.addEventListener("DOMContentLoaded", function () {
+        const table = document.querySelector("table.sortable");
+        const checkboxContainer = document.getElementById("columnCheckboxes");
+        if (!table || !checkboxContainer) return;
+
+        let visibleKeys = eziudpWczytaj();
+
+        function renderCheckboxes() {
+            checkboxContainer.textContent = "";
+            COLUMN_DEFS.forEach(col => {
+                const label = document.createElement("label");
+                const cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.dataset.key = col.key;
+                cb.checked = visibleKeys.includes(col.key);
+                label.append(cb, " " + col.label);
+                checkboxContainer.appendChild(label);
+            });
+        }
+        renderCheckboxes();
+
+        checkboxContainer.addEventListener("change", function (e) {
+            if (e.target.type !== "checkbox") return;
+            const key = e.target.dataset.key;
+            if (e.target.checked) {
+                if (!visibleKeys.includes(key)) visibleKeys.push(key);
+            } else {
+                visibleKeys = visibleKeys.filter(k => k !== key);
+            }
+            try { localStorage.setItem(LS_KEY, JSON.stringify(visibleKeys)); } catch (err) {}
+            eziudpZastosuj(visibleKeys);
+        });
+
+        const btnDefault = document.getElementById("btnColumnsDefault");
+        if (btnDefault) btnDefault.addEventListener("click", function () {
+            visibleKeys = eziudpDomyslne();
+            try { localStorage.removeItem(LS_KEY); } catch (err) {}
+            eziudpZastosuj(visibleKeys);
+            renderCheckboxes();
+        });
+
+        const panel = document.getElementById("columnPanel");
+        const btnColumns = document.getElementById("btnColumns");
+        const btnClose = document.getElementById("btnColumnsClose");
+        if (btnColumns && panel) btnColumns.addEventListener("click", () => { panel.hidden = !panel.hidden; });
+        if (btnClose && panel) btnClose.addEventListener("click", () => { panel.hidden = true; });
+
+        // Górny pasek przewijania zsynchronizowany z tabelą
+        const topScrollbar = document.getElementById("topScrollbar");
+        const topScrollbarContent = document.getElementById("topScrollbarContent");
+        const tableContainer = document.querySelector(".table-container");
+        if (topScrollbar && topScrollbarContent && tableContainer) {
+            const syncWidth = () => { topScrollbarContent.style.width = table.scrollWidth + "px"; };
+            syncWidth();
+            if (window.ResizeObserver) new ResizeObserver(syncWidth).observe(table);
+            else window.addEventListener("resize", syncWidth);
+
+            // Przypisanie tylko przy różnicy – zdarzenie zwrotne nic już nie zmienia (brak pętli)
+            topScrollbar.addEventListener("scroll", () => {
+                if (tableContainer.scrollLeft !== topScrollbar.scrollLeft) tableContainer.scrollLeft = topScrollbar.scrollLeft;
+            }, { passive: true });
+            tableContainer.addEventListener("scroll", () => {
+                if (topScrollbar.scrollLeft !== tableContainer.scrollLeft) topScrollbar.scrollLeft = tableContainer.scrollLeft;
+            }, { passive: true });
+        }
+    });
+    </script>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+    <circle cx="12" cy="12" r="3"/>
+  </symbol>
+</svg>
+<header style="width: 100%; margin: 0 auto; min-height: 72px; padding-top: 15px;
+                background-image: url(/eziudp/button_gugik.jpg), url(https://integracja.gugik.gov.pl/img/eziudp_kat.png);
+                background-size: auto 72px, auto 72px;
+                background-repeat: no-repeat, no-repeat;
+                background-position: 1em center, right 1em center;
+                color: white;
+                background-color: #0052a5;">
+                <div class="head1">Główny Urząd Geodezji i Kartografii<br></div>
+                <div class="head2">Ewidencja Zbiorów i Usług Danych Przestrzennych (EZiUDP)</div>
+            </header><div class="card-panel"><a class="card-button" href="/eziudp/index.php?showall">Pokaż wszystkie zbiory</a><a class="card-button" href="/eziudp/api.php?teryt=140605&amp;format=csv">Zapis widocznej tabeli do CSV</a><a class="card-button" href="https://mapy.geoportal.gov.pl/wss/ext/EZiUDP">Usługa WMS EZiUDP</a><a class="card-button" href="https://integracja.gugik.gov.pl/eziudp/opis.html">Opis API EZiUDP</a><a class="card-button" href="/eziudp/stats.php">Statystyki zbiorów</a><a class="card-button" href="/eziudp/raport.php">Raport zbiorów</a><a class="card-button" href="https://integracja.gugik.gov.pl/">Krajowa Integracja</a><a class="card-button" href="https://www.geoportal.gov.pl/pl/rejestry/ewidencja-zbiorow-i-uslug/">Więcej informacji o EZiUDP</a><a class="card-button" href="https://integracja.gugik.gov.pl/eziudp/instrukcja.html">Instrukcja użytkownika</a></div><div class="sticky-toolbar"><div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; width: 100%; margin: 15px auto; font-family: 'Encode Sans', sans-serif; font-size: 12px; font-weight: bold;"><form name="form1" method="GET" target="_self" action="/eziudp/index.php" style="display:flex; flex-wrap:wrap; align-items:center; gap:4px; flex:1 1 auto;"><div style="font-family: 'Encode Sans'; font-size: 12px; width:100%;">Wprowadź parametry wyszukiwania zbiorów:</div><div style="position:relative; flex:0 0 auto;">
+                <button type="button" id="btnColumns" class="card-button" style="border:none; cursor:pointer;">Kolumny ▾</button>
+                <div id="columnPanel" class="column-panel" hidden>
+                    <div id="columnCheckboxes"></div>
+                    <div class="column-panel-actions">
+                        <button type="button" id="btnColumnsDefault" class="button">Przywróć domyślne</button>
+                        <button type="button" id="btnColumnsClose" class="button">Zamknij</button>
+                    </div>
+                </div>
+           </div> <input type="text" name="idiip" id="idiip" placeholder="Identyfikator zbioru" title="Identyfikator zbioru" value="" style="width: 150px; font-family: 'Encode Sans', sans-serif;"/> <input type="text" name="teryt" id="teryt" placeholder="Kod TERYT" title="Kod TERYT" value="140605" style="width: 150px"/> <select name="rodzaj" style="width: 150px; font-family: 'Encode Sans', sans-serif;" title="Typ jednostki"><option value="" selected>Typ jednostki</option><option value="centralne">jednostki centralne</option><option value="wojewodztwa">województwa</option><option value="powiaty">powiaty</option><option value="gminy">gminy</option></select> <input type="text" name="nazwa" id="nazwa" placeholder="Nazwa jednostki/organu" title="Nazwa jednostki/organu" value="" style="width: 200px; font-family: 'Encode Sans', sans-serif;"/> <input type="text" name="zbior" id="zbior" placeholder="Fraza w nazwie zbioru" title="Fraza w nazwie zbioru" value="" style="width: 200px; font-family: 'Encode Sans', sans-serif;"/> <select name="temat" title="Temat" style="width: 150px; font-family: 'Encode Sans', sans-serif;"><option value="">Temat</option><option value="1.1">1.1 Systemy odniesienia za pomocą współrzędnych</option><option value="1.2">1.2 Systemy siatek geograficznych</option><option value="1.3">1.3 Nazwy geograficzne</option><option value="1.4">1.4 Jednostki administracyjne</option><option value="1.5">1.5 Adresy</option><option value="1.6">1.6 Działki ewidencji gruntów</option><option value="1.7">1.7 Sieci transportowe</option><option value="1.8">1.8 Hydrografia</option><option value="1.9">1.9 Obszary chronione</option><option value="2.1">2.1 Ukształtowanie terenu</option><option value="2.2">2.2 Użytkowanie ziemi</option><option value="2.3">2.3 Ortoobrazy</option><option value="2.4">2.4 Geologia</option><option value="3.1">3.1 Jednostki statystyczne</option><option value="3.2">3.2 Budynki</option><option value="3.3">3.3 Gleba</option><option value="3.4">3.4 Zagospodarowanie przestrzenne</option><option value="3.5">3.5 Zdrowie i bezpieczeństwo ludności</option><option value="3.6">3.6 Usługi użyteczności publicznej i służby państwowe</option><option value="3.7">3.7 Urządzenia do monitorowania środowiska</option><option value="3.8">3.8 Obiekty produkcyjne i przemysłowe</option><option value="3.9">3.9 Obiekty rolnicze oraz akwakultury</option><option value="3.10">3.10 Rozmieszczenie ludności (demografia)</option><option value="3.11">3.11 Gospodarowanie obszarem, strefy ograniczone i regulacyjne oraz jednostki sprawozdawcze</option><option value="3.12">3.12 Strefy zagrożenia naturalnego</option><option value="3.13">3.13 Warunki atmosferyczne</option><option value="3.14">3.14 Warunki meteorologiczno-geograficzne</option><option value="3.15">3.15 Warunki oceanograficzno-geograficzne</option><option value="3.16">3.16 Obszary morskie</option><option value="3.17">3.17 Regiony biogeograficzne</option><option value="3.18">3.18 Siedliska i obszary przyrodniczo jednorodne</option><option value="3.19">3.19 Rozmieszczenie gatunków</option><option value="3.20">3.20 Zasoby energetyczne</option><option value="3.21">3.21 Zasoby mineralne</option></select> <select name="usluga" title="Usługa" style="width: 150px; font-family: 'Encode Sans', sans-serif;"><option value="">Usługa</option><option value="wyszukiwania">wyszukiwania</option><option value="przegladania">przegladania</option><option value="pobierania">pobierania</option><option value="przeksztalcania">przeksztalcania</option><option value="uruchamiania">uruchamiania</option></select><input type="text" name="adres" id="adres" placeholder="Adres wybranej usługi" title="Adres wybranej usługi" value="" style="width: 300px; font-family: 'Encode Sans', sans-serif;"/>&nbsp;<input class="card-button" type="submit" value="Wyszukaj" />&nbsp;<a class="card-button" style="font-weight: normal; padding: 4px 4px; margin: 4px 2px; border: 1px solid #ccc; font-family: 'Encode Sans', sans-serif; box-sizing: border-box; border-radius: 10px; font-size: 14px;" href="/eziudp/index.php">Wyczyść zastosowane filtry</a></form></div></div><div id="topScrollbar"><div id="topScrollbarContent"></div></div><div class="table-container">
+        <table class="table sortable tabela-zbiorow">
+        <thead>
+        <tr class="row header green">
+            <th data-col="idiip" title="Sortuj">Identyfikator zbioru danych</th>
+            <th data-col="numer" title="Sortuj">Numer porządkowy</th>
+            <th data-col="organ" title="Sortuj">Organ zgłaszający</th>
+            <th data-col="zbior" title="Sortuj">Nazwa zbioru danych</th>
+            <th data-col="teryt" title="Sortuj">TERYT</th>
+            <th data-col="dostepne" title="Sortuj">Dostępne usługi</th>
+            <th data-col="data_zgloszenia" title="Sortuj">Data zgłoszenia</th>
+            <th data-col="data_dodania" title="Sortuj">Data ujawnienia</th>
+            <th data-col="regon" title="Sortuj">REGON</th>
+            <th data-col="jednostka" title="Sortuj">Jednostka</th>
+            <th data-col="temat" title="Sortuj">Temat</th>
+            <th data-col="obszar" title="Sortuj">Obszar</th>
+            <th data-col="przepis" title="Sortuj">Przepis prawa</th>
+            <th data-col="uwagi" title="Sortuj">Uwagi</th>
+            <th data-col="wyszukiwania" title="Sortuj">Usługa wyszukiwania (CSW)</th>
+            <th data-col="przegladania" title="Sortuj">Usługa przeglądania (WMS, WMTS)</th>
+            <th data-col="pobierania" title="Sortuj">Usługa pobierania (WFS, WCS, ATOM)</th>
+            <th data-col="geoportal" class="sorttable_nosort" title="Podgląd usługi WMS w Geoportalu">Podgląd usługi WMS w Geoportalu</th>
+            <th data-col="szczegoly" class="sorttable_nosort" title="Treść identyfikatora zbioru" style="border-radius: 0 16px 16px 0;">Treść identyfikatora zbioru</th>
+        </tr>
+        </thead>
+        <tbody><tr class="row"><td data-col="idiip" sorttable_customkey="2651">PL.ZIPIN.2651</td><td data-col="numer">2651</td><td data-col="organ">Burmistrz Gminy i Miasta Grójec</td><td data-col="zbior">Ewidencja Miejscowości, Ulic i Adresów (EMUiA)</td><td data-col="teryt" sorttable_customkey="140605">140605_3</td><td data-col="dostepne">wyszukiwania, przegladania, pobierania</td><td data-col="data_zgloszenia">2013-12-17</td><td data-col="data_dodania">2013-12-18</td><td data-col="regon">670223310</td><td data-col="jednostka">Gmina Grójec</td><td data-col="temat">1.5</td><td data-col="obszar">gmina miejsko-wiejska Grójec</td><td data-col="przepis"><a class="link-isap" href="https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20240001151" target="_blank" rel="noopener">Ustawa z dnia 17 maja 1989 r. - Prawo geodezyjne i kartograficzne (Dz.U. 2024 poz. 1151), art. 47a</a></td><td data-col="uwagi"></td><td data-col="wyszukiwania">CSW: <a href="https://metadane.podgik.pl/geonetwork/srv/pol/csw?service=CSW&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>metadane.<wbr>podgik.<wbr>pl/<wbr>geonetwork/<wbr>srv/<wbr>pol/<wbr>csw</a></td><td data-col="przegladania">WMS: <a href="https://www.punktyadresowe.pl/cgi-bin/emuia/140605?service=WMS&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>www.<wbr>punktyadresowe.<wbr>pl/<wbr>cgi-<wbr>bin/<wbr>emuia/<wbr>140605</a></td><td data-col="pobierania">WFS: <a href="https://www.punktyadresowe.pl/cgi-bin/emuia/140605?service=WFS&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>www.<wbr>punktyadresowe.<wbr>pl/<wbr>cgi-<wbr>bin/<wbr>emuia/<wbr>140605</a></td><td data-col="geoportal"><a title="Podgląd warstw z usługi przeglądania w Geoportalu" href="/eziudp/geoportal_redirect.php?teryt=140605_3&amp;wms=https%3A%2F%2Fwww.punktyadresowe.pl%2Fcgi-bin%2Femuia%2F140605" target="_blank" rel="noopener"><svg class="icon-valid"><use href="#icon-eye"></use></svg></a></td><td data-col="szczegoly"><a class="button" style="display:block; margin:0 auto;" href="/eziudp/index.php?idiip=PL.ZIPIN.2651">Pokaż</a></td></tr>
+<tr class="row"><td data-col="idiip" sorttable_customkey="6409">PL.ZIPPZP.6409</td><td data-col="numer">6409</td><td data-col="organ">Burmistrz Gminy i Miasta Grójec</td><td data-col="zbior">Zbiór danych przestrzennych dla miejscowych planów zagospodarowania przestrzennego (MPZP)</td><td data-col="teryt" sorttable_customkey="140605">140605_3</td><td data-col="dostepne">wyszukiwania, przegladania, pobierania</td><td data-col="data_zgloszenia">2019-05-27</td><td data-col="data_dodania">2019-11-05</td><td data-col="regon">670223310</td><td data-col="jednostka">Gmina Grójec</td><td data-col="temat">3.4</td><td data-col="obszar">gmina miejsko-wiejska Grójec</td><td data-col="przepis"><a class="link-isap" href="https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20260000538" target="_blank" rel="noopener">Ustawa z dnia 27 marca 2003 r. o planowaniu i zagospodarowaniu przestrzennym (Dz.U. 2026 poz. 538), art. 67a</a></td><td data-col="uwagi"></td><td data-col="wyszukiwania">CSW: <a href="https://metadane.podgik.pl/geonetwork/srv/pol/csw?service=CSW&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>metadane.<wbr>podgik.<wbr>pl/<wbr>geonetwork/<wbr>srv/<wbr>pol/<wbr>csw</a></td><td data-col="przegladania">WMS: <a href="https://vmpzp.igeomap.pl/cgi-bin/plany/140605?service=WMS&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>vmpzp.<wbr>igeomap.<wbr>pl/<wbr>cgi-<wbr>bin/<wbr>plany/<wbr>140605</a></td><td data-col="pobierania">WFS: <a href="https://vmpzp.igeomap.pl/cgi-bin/plany/140605?service=WFS&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>vmpzp.<wbr>igeomap.<wbr>pl/<wbr>cgi-<wbr>bin/<wbr>plany/<wbr>140605</a><br/>ATOM: <a href="https://mpzp.igeomap.pl/atom" target="_blank" rel="noopener">https://<wbr>mpzp.<wbr>igeomap.<wbr>pl/<wbr>atom</a></td><td data-col="geoportal"><a title="Podgląd warstw z usługi przeglądania w Geoportalu" href="/eziudp/geoportal_redirect.php?teryt=140605_3&amp;wms=https%3A%2F%2Fvmpzp.igeomap.pl%2Fcgi-bin%2Fplany%2F140605" target="_blank" rel="noopener"><svg class="icon-valid"><use href="#icon-eye"></use></svg></a></td><td data-col="szczegoly"><a class="button" style="display:block; margin:0 auto;" href="/eziudp/index.php?idiip=PL.ZIPPZP.6409">Pokaż</a></td></tr>
+<tr class="row"><td data-col="idiip" sorttable_customkey="6410">PL.ZIPPZP.6410</td><td data-col="numer">6410</td><td data-col="organ">Burmistrz Gminy i Miasta Grójec</td><td data-col="zbior">Zbiór danych przestrzennych dla studium uwarunkowań i kierunków zagospodarowania przestrzennego (SUiKZP)</td><td data-col="teryt" sorttable_customkey="140605">140605_3</td><td data-col="dostepne">wyszukiwania, przegladania, pobierania</td><td data-col="data_zgloszenia">2019-05-27</td><td data-col="data_dodania">2019-11-05</td><td data-col="regon">670223310</td><td data-col="jednostka">Gmina Grójec</td><td data-col="temat">3.4</td><td data-col="obszar">gmina miejsko-wiejska Grójec</td><td data-col="przepis"><a class="link-isap" href="https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20260000538" target="_blank" rel="noopener">Ustawa z dnia 27 marca 2003 r. o planowaniu i zagospodarowaniu przestrzennym (Dz.U. 2026 poz. 538), art. 67a</a></td><td data-col="uwagi"></td><td data-col="wyszukiwania">CSW: <a href="https://metadane.podgik.pl/geonetwork/srv/pol/csw?service=CSW&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>metadane.<wbr>podgik.<wbr>pl/<wbr>geonetwork/<wbr>srv/<wbr>pol/<wbr>csw</a></td><td data-col="przegladania">WMS: <a href="https://mpzp.igeomap.pl/cgi-bin/plany/140605/studium?service=WMS&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>mpzp.<wbr>igeomap.<wbr>pl/<wbr>cgi-<wbr>bin/<wbr>plany/<wbr>140605/<wbr>studium</a></td><td data-col="pobierania">WFS: <a href="https://mpzp.igeomap.pl/cgi-bin/plany/140605/studium?service=WFS&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>mpzp.<wbr>igeomap.<wbr>pl/<wbr>cgi-<wbr>bin/<wbr>plany/<wbr>140605/<wbr>studium</a><br/>ATOM: <a href="https://mpzp.igeomap.pl/atom" target="_blank" rel="noopener">https://<wbr>mpzp.<wbr>igeomap.<wbr>pl/<wbr>atom</a></td><td data-col="geoportal"><a title="Podgląd warstw z usługi przeglądania w Geoportalu" href="/eziudp/geoportal_redirect.php?teryt=140605_3&amp;wms=https%3A%2F%2Fmpzp.igeomap.pl%2Fcgi-bin%2Fplany%2F140605%2Fstudium" target="_blank" rel="noopener"><svg class="icon-valid"><use href="#icon-eye"></use></svg></a></td><td data-col="szczegoly"><a class="button" style="display:block; margin:0 auto;" href="/eziudp/index.php?idiip=PL.ZIPPZP.6410">Pokaż</a></td></tr>
+<tr class="row"><td data-col="idiip" sorttable_customkey="10949">PL.ZIPPZP.10949</td><td data-col="numer">10949</td><td data-col="organ">Burmistrz Gminy i Miasta Grójec</td><td data-col="zbior">Zbiór danych przestrzennych dla planu ogólnego gminy (POG)</td><td data-col="teryt" sorttable_customkey="140605">140605_3</td><td data-col="dostepne">wyszukiwania, przegladania, pobierania</td><td data-col="data_zgloszenia">2024-10-29</td><td data-col="data_dodania">2024-10-31</td><td data-col="regon">670223310</td><td data-col="jednostka">Gmina Grójec</td><td data-col="temat">3.4</td><td data-col="obszar">gmina miejsko-wiejska Grójec</td><td data-col="przepis"><a class="link-isap" href="https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU20260000538" target="_blank" rel="noopener">Ustawa z dnia 27 marca 2003 r. o planowaniu i zagospodarowaniu przestrzennym (Dz.U. 2026 poz. 538), art. 67a</a></td><td data-col="uwagi"></td><td data-col="wyszukiwania">CSW: <a href="https://metadane.podgik.pl/geonetwork/srv/pol/csw?service=CSW&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>metadane.<wbr>podgik.<wbr>pl/<wbr>geonetwork/<wbr>srv/<wbr>pol/<wbr>csw</a></td><td data-col="przegladania">WMS: <a href="https://pog.igeomap.pl/cgi-bin/pog/140605?service=WMS&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>pog.<wbr>igeomap.<wbr>pl/<wbr>cgi-<wbr>bin/<wbr>pog/<wbr>140605</a></td><td data-col="pobierania">WFS: <a href="https://pog.igeomap.pl/cgi-bin/pog/140605?service=WFS&amp;request=GetCapabilities" target="_blank" rel="noopener">https://<wbr>pog.<wbr>igeomap.<wbr>pl/<wbr>cgi-<wbr>bin/<wbr>pog/<wbr>140605</a><br/>ATOM: <a href="https://mpzp.igeomap.pl/atom/pog/140605/" target="_blank" rel="noopener">https://<wbr>mpzp.<wbr>igeomap.<wbr>pl/<wbr>atom/<wbr>pog/<wbr>140605/<wbr></a></td><td data-col="geoportal"><a title="Podgląd warstw z usługi przeglądania w Geoportalu" href="/eziudp/geoportal_redirect.php?teryt=140605_3&amp;wms=https%3A%2F%2Fpog.igeomap.pl%2Fcgi-bin%2Fpog%2F140605" target="_blank" rel="noopener"><svg class="icon-valid"><use href="#icon-eye"></use></svg></a></td><td data-col="szczegoly"><a class="button" style="display:block; margin:0 auto;" href="/eziudp/index.php?idiip=PL.ZIPPZP.10949">Pokaż</a></td></tr></tbody></table></div><div style="width: 100%; margin: 0 auto; min-height: 45px; padding: 0; display: flex; align-items: center; justify-content: center;
+            color: white; background-color: #0052a5; font-family: 'Encode Sans', sans-serif; font-size: 16px; font-weight: bold;">
+    © 2026 Główny Urząd Geodezji i Kartografii
+</div>
+</body>
+</html>

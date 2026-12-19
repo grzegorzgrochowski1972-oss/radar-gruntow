@@ -59,6 +59,44 @@ _AREA_STOPWORDS = {
 }
 
 
+def estimate_subdivision_for_zoning(
+    area_m2: float | None,
+    min_width_m: float | None,
+    max_length_m: float | None,
+    zoning: dict | None = None,
+) -> dict:
+    """Przy znanym podziale stref liczy działki budowlane tylko z części budowlanej."""
+    zoning = zoning or {}
+    if not zoning.get("available") or not zoning.get("split"):
+        result = estimate_subdivision(area_m2, min_width_m, max_length_m)
+        result["scope"] = "cala_dzialka"
+        return result
+    building_area = zoning.get("building_m2")
+    shape = zoning.get("building_shape") or {}
+    width = shape.get("min_width_m") if shape.get("min_width_m") is not None else min_width_m
+    length = shape.get("max_length_m") if shape.get("max_length_m") is not None else max_length_m
+    result = estimate_subdivision(building_area, width, length)
+    farm = zoning.get("agricultural_m2") or 0
+    road = zoning.get("road_m2") or 0
+    result["scope"] = "strefa_budowlana"
+    result["building_area_m2"] = None if building_area is None else round(float(building_area), 1)
+    result["agricultural_area_m2"] = round(float(farm), 1)
+    result["zoning_road_m2"] = round(float(road), 1)
+    result["whole_parcel_area_m2"] = None if area_m2 is None else round(float(area_m2), 1)
+    extra = (
+        f" Podział liczę tylko ze strefy budowlanej ({_pl_number(float(building_area or 0), 0)} m²). "
+        f"Część rolna/niebudowlana ({_pl_number(float(farm), 0)} m²) zostaje osobno. "
+        f"Pas drogowy ze stref ({_pl_number(float(road), 0)} m²) nie wchodzi do działek budowlanych."
+    )
+    result["note"] = ((result.get("note") or "") + extra).strip()
+    assumptions = list(result.get("assumptions") or [])
+    assumptions.append(
+        "Przy mieszanym planie liczba działek 1000–1200 m² dotyczy wyłącznie części budowlanej."
+    )
+    result["assumptions"] = assumptions
+    return result
+
+
 def estimate_subdivision(
     area_m2: float | None,
     min_width_m: float | None,
@@ -168,9 +206,32 @@ def flip_account(
     median_per_m2: float | None,
     valuation_ready: bool,
     costs_pln: float | None = 0,
+    zoning: dict | None = None,
+    building_rate_per_m2: float | None = None,
+    agricultural_rate_per_m2: float | None = None,
+    building_rate_source: str | None = None,
+    agricultural_rate_source: str | None = None,
+    building_rcn: dict | None = None,
+    agricultural_rcn: dict | None = None,
 ) -> dict:
     """Porównanie ceny zakupu z wartością wydzielonych działek liczoną stawką RCN."""
     subdivision = subdivision or {}
+    zoning = zoning or {}
+    if zoning.get("available") and zoning.get("split"):
+        return _mixed_flip_account(
+            purchase_pln=purchase_pln,
+            subdivision=subdivision,
+            costs_pln=costs_pln,
+            zoning=zoning,
+            building_rate_per_m2=building_rate_per_m2,
+            agricultural_rate_per_m2=agricultural_rate_per_m2,
+            building_rate_source=building_rate_source,
+            agricultural_rate_source=agricultural_rate_source,
+            building_rcn=building_rcn,
+            agricultural_rcn=agricultural_rcn,
+            fallback_median=median_per_m2,
+            fallback_ready=valuation_ready,
+        )
     costs = Decimal("0")
     if costs_pln is not None and Decimal(str(costs_pln)) > 0:
         costs = Decimal(str(costs_pln))
@@ -190,6 +251,7 @@ def flip_account(
         "disclaimer": DISCLAIMER,
         "layout_note": _layout_note(subdivision),
         "reason": None,
+        "mixed": False,
     }
     plots = subdivision.get("plots") if subdivision.get("status") == "ok" else None
     result["plots"] = plots
@@ -212,6 +274,199 @@ def flip_account(
         f"× mediana RCN z tej karty ({_pl_number(float(median), 2)} zł/m²). "
         "Ta mediana dotyczy gruntów niezabudowanych w okolicy, nie cen ogłoszeń działek budowlanych. "
         "Nie wymyślam stawek transakcyjnych."
+    )
+    if purchase_pln is None or Decimal(str(purchase_pln)) <= 0:
+        result["purchase_pln"] = None
+        result["reason"] = (
+            "Nie ma ceny zakupu ani zapisanej ceny ofertowej. Marżę w złotych i procentach "
+            "pokażę, gdy obie strony porównania będą znane."
+        )
+        return result
+    purchase = Decimal(str(purchase_pln))
+    margin = gross - costs - purchase
+    percent = (margin / purchase) * Decimal(100)
+    result["purchase_pln"] = _money(purchase)
+    result["margin_pln"] = _whole_zloty(margin)
+    result["margin_pct"] = float(percent.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    result["ready"] = True
+    result["reason"] = None
+    return result
+
+
+def resolve_zone_rates(
+    *,
+    zoning: dict | None,
+    building_rcn: dict | None,
+    agricultural_rcn: dict | None,
+    building_rate_override: float | None = None,
+    agricultural_rate_override: float | None = None,
+) -> dict:
+    """Stawka użytkownika wygrywa. RCN tylko przy >= 3 transakcjach. Nic nie wymyślam."""
+    zoning = zoning or {}
+    building = _rate_choice(building_rate_override, building_rcn, "budowlanej")
+    agricultural = _rate_choice(agricultural_rate_override, agricultural_rcn, "rolnej")
+    return {
+        "building_rate_per_m2": building["rate"],
+        "building_rate_source": building["source"],
+        "building_rate_label": building["label"],
+        "agricultural_rate_per_m2": agricultural["rate"],
+        "agricultural_rate_source": agricultural["source"],
+        "agricultural_rate_label": agricultural["label"],
+        "split": bool(zoning.get("available") and zoning.get("split")),
+    }
+
+
+def _rate_choice(override: float | None, rcn: dict | None, label: str) -> dict:
+    if override is not None and float(override) > 0:
+        return {
+            "rate": float(override),
+            "source": "user",
+            "label": f"stawka części {label} wpisana ręcznie",
+        }
+    rcn = rcn or {}
+    if rcn.get("ready") and rcn.get("median_per_m2"):
+        return {
+            "rate": float(rcn["median_per_m2"]),
+            "source": "rcn",
+            "label": f"mediana RCN części {label} ({int(rcn.get('n') or 0)} {_trans_word(int(rcn.get('n') or 0))})",
+        }
+    return {
+        "rate": None,
+        "source": None,
+        "label": f"brak stawki części {label}: RCN nie ma 3 porównywalnych transakcji i nie wpisano stawki",
+    }
+
+
+def _mixed_flip_account(
+    *,
+    purchase_pln: float | None,
+    subdivision: dict,
+    costs_pln: float | None,
+    zoning: dict,
+    building_rate_per_m2: float | None,
+    agricultural_rate_per_m2: float | None,
+    building_rate_source: str | None,
+    agricultural_rate_source: str | None,
+    building_rcn: dict | None,
+    agricultural_rcn: dict | None,
+    fallback_median: float | None,
+    fallback_ready: bool,
+) -> dict:
+    rates = resolve_zone_rates(
+        zoning=zoning,
+        building_rcn=building_rcn,
+        agricultural_rcn=agricultural_rcn,
+        building_rate_override=building_rate_per_m2,
+        agricultural_rate_override=agricultural_rate_per_m2,
+    )
+    if building_rate_source:
+        rates["building_rate_source"] = building_rate_source
+    if agricultural_rate_source:
+        rates["agricultural_rate_source"] = agricultural_rate_source
+    costs = Decimal("0")
+    if costs_pln is not None and Decimal(str(costs_pln)) > 0:
+        costs = Decimal(str(costs_pln))
+    plots = subdivision.get("plots") if subdivision.get("status") == "ok" else None
+    target = Decimal(str(subdivision.get("target_m2") or TARGET_M2))
+    farm_area = Decimal(str(zoning.get("agricultural_m2") or 0))
+    building_rate = rates["building_rate_per_m2"]
+    farm_rate = rates["agricultural_rate_per_m2"]
+    result = {
+        "purchase_pln": None if purchase_pln is None else _money(Decimal(str(purchase_pln))),
+        "plots": plots,
+        "target_m2": float(target),
+        "median_per_m2": None if building_rate is None else _money(Decimal(str(building_rate))),
+        "gross_value_pln": None,
+        "costs_pln": _money(costs),
+        "costs_included": costs > 0,
+        "margin_pln": None,
+        "margin_pct": None,
+        "ready": False,
+        "basis": None,
+        "costs_note": _costs_note(costs),
+        "disclaimer": DISCLAIMER,
+        "layout_note": _layout_note(subdivision),
+        "reason": None,
+        "mixed": True,
+        "building_area_m2": zoning.get("building_m2"),
+        "agricultural_area_m2": zoning.get("agricultural_m2"),
+        "road_area_m2": zoning.get("road_m2"),
+        "building_rate_per_m2": building_rate,
+        "agricultural_rate_per_m2": farm_rate,
+        "building_rate_source": rates["building_rate_source"],
+        "agricultural_rate_source": rates["agricultural_rate_source"],
+        "building_rate_label": rates["building_rate_label"],
+        "agricultural_rate_label": rates["agricultural_rate_label"],
+        "building_value_pln": None,
+        "agricultural_value_pln": None,
+        "parts": [],
+    }
+    missing = []
+    building_value = None
+    if plots is None or plots < 1:
+        missing.append("symulator nie podał liczby działek budowlanych")
+    elif building_rate is None:
+        missing.append("brak stawki dla części budowlanej")
+    else:
+        building_value = Decimal(str(building_rate)) * Decimal(plots) * target
+        result["building_value_pln"] = _whole_zloty(building_value)
+    farm_value = None
+    if farm_area > 0:
+        if farm_rate is None:
+            missing.append("brak stawki dla części rolnej")
+        else:
+            farm_value = Decimal(str(farm_rate)) * farm_area
+            result["agricultural_value_pln"] = _whole_zloty(farm_value)
+    result["parts"] = [
+        {
+            "id": "building",
+            "label": "część budowlana",
+            "area_m2": zoning.get("building_m2"),
+            "plots": plots,
+            "rate_per_m2": building_rate,
+            "rate_source": rates["building_rate_source"],
+            "rate_label": rates["building_rate_label"],
+            "value_pln": result["building_value_pln"],
+        },
+        {
+            "id": "agricultural",
+            "label": "część rolna / niebudowlana",
+            "area_m2": zoning.get("agricultural_m2"),
+            "plots": None,
+            "rate_per_m2": farm_rate,
+            "rate_source": rates["agricultural_rate_source"],
+            "rate_label": rates["agricultural_rate_label"],
+            "value_pln": result["agricultural_value_pln"],
+        },
+        {
+            "id": "road",
+            "label": "pas drogowy (poza działkami budowlanymi)",
+            "area_m2": zoning.get("road_m2"),
+            "plots": None,
+            "rate_per_m2": None,
+            "rate_source": None,
+            "rate_label": "pasa drogowego nie wyceniam osobno",
+            "value_pln": 0,
+        },
+    ]
+    if missing:
+        result["reason"] = (
+            "Nie liczę łącznej wartości ani marży: " + "; ".join(missing) + ". "
+            "Stawek nie wymyślam — potrzebna jest mediana RCN z co najmniej 3 transakcji albo stawka wpisana ręcznie."
+        )
+        if building_value is not None or farm_value is not None:
+            partial = (building_value or Decimal(0)) + (farm_value or Decimal(0))
+            result["gross_value_pln"] = _whole_zloty(partial)
+            result["basis"] = "Pokazuję tylko wycenione części. Łącznej marży nie liczę, dopóki brakuje stawki."
+        return result
+    gross = (building_value or Decimal(0)) + (farm_value or Decimal(0))
+    result["gross_value_pln"] = _whole_zloty(gross)
+    result["basis"] = (
+        f"Część budowlana: {plots} × {_pl_number(float(target), 0)} m² × "
+        f"{_pl_number(float(building_rate), 2)} zł/m² ({rates['building_rate_label']}). "
+        f"Część rolna: {_pl_number(float(farm_area), 0)} m² × "
+        f"{_pl_number(float(farm_rate or 0), 2)} zł/m² ({rates['agricultural_rate_label']}). "
+        "Pas drogowy nie wchodzi do wartości działek budowlanych. Nie wymyślam stawek."
     )
     if purchase_pln is None or Decimal(str(purchase_pln)) <= 0:
         result["purchase_pln"] = None
@@ -477,6 +732,10 @@ def _row_phrase(count: int) -> str:
 
 def _road_phrase(count: int) -> str:
     return _plural(count, "drogę wewnętrzną", "drogi wewnętrzne", "dróg wewnętrznych")
+
+
+def _trans_word(count: int) -> str:
+    return _plural(count, "transakcja", "transakcje", "transakcji")
 
 
 def _plural(count: int, one: str, few: str, many: str) -> str:
