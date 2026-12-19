@@ -83,10 +83,17 @@
             <label class="layer-row"><input type="checkbox" data-layer="egib" checked /> Ewidencja gruntów i budynków</label>
             <label class="layer-row"><input type="checkbox" data-layer="pog" checked /> Plany ogólne gmin – uchwalone</label>
             <label class="layer-row"><input type="checkbox" data-layer="mpzp" checked /> Plany zagospodarowania</label>
+            <label class="layer-row"><input type="checkbox" id="zone-split-toggle" checked /> Podział strefowy działki</label>
+            <div class="zone-legend" aria-label="Legenda podziału strefowego">
+              <span><i class="zone-swatch building"></i>strefa budowlana</span>
+              <span><i class="zone-swatch farm"></i>strefa rolna / niebudowlana</span>
+              <span><i class="zone-swatch road"></i>droga</span>
+              <span><i class="zone-swatch ouz"></i>OUZ</span>
+            </div>
             <label class="layer-opacity">Przezroczystość planów
               <input id="planning-opacity" type="range" min="15" max="100" value="62" />
             </label>
-            <p id="layer-note" class="note">EGiB widać przy dużym zbliżeniu. Plan ogólny i MPZP biorę z usług gminy, gdy są w EZiUDP.</p>
+            <p id="layer-note" class="note">EGiB widać przy dużym zbliżeniu. Plan ogólny i MPZP biorę z usług gminy, gdy są w EZiUDP. Podział strefowy maluje przecięcie analizowanej działki, nawet gdy warstwy planu są wyłączone.</p>
           </div>
         </aside>
         <p id="status" class="status" role="status" hidden></p>

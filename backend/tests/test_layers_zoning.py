@@ -15,7 +15,14 @@ from app.wms_proxy import (
     warp_2180_image_to_3857_tile,
     TO_2180,
 )
-from app.zoning import parse_wfs_gml, split_parcel_by_zones
+from app.zoning import (
+    geom_2180_to_wgs84_geojson,
+    parse_wfs_gml,
+    serializable_zoning,
+    split_parcel_by_zones,
+    unavailable_zoning,
+    zone_geojson_wgs84,
+)
 from PIL import Image
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -118,6 +125,13 @@ def test_zoning_split_percentages_for_synthetic_and_gml_parcel():
     assert result["ouz_pct"] == 16.7
     codes = {item["code"] for item in result["pog_zones"]}
     assert {"163SJ", "60SR", "61SI"} <= codes
+    geojson = result["zone_geojson"]
+    assert geojson["type"] == "FeatureCollection"
+    classes = {feature["properties"]["class"] for feature in geojson["features"]}
+    assert classes == {"building", "non_building", "road", "ouz"}
+    serial = serializable_zoning(result)
+    assert "features" not in serial
+    assert serial["zone_geojson"]["features"]
 
 
 def test_gml_parser_reads_wfs_coordinates_and_labels():
@@ -282,3 +296,82 @@ def test_single_zone_flip_behavior_stays_when_no_split():
     )
     assert deal["mixed"] is False
     assert deal["gross_value_pln"] == round(12 * 1100 * 11.5)
+
+
+def _walk_coords(node, acc):
+    if not node:
+        return
+    if isinstance(node[0], (int, float)):
+        acc.append(node)
+        return
+    for child in node:
+        _walk_coords(child, acc)
+
+
+def _sample_split_2180():
+    # Okolice Zakrzewskiej Woli w EPSG:2180, nie w stopniach.
+    parcel = box(631520, 449760, 631560, 450060)
+    pog = [
+        {
+            "geom": box(631520, 449925, 631560, 450060),
+            "code": "163SJ",
+            "symbol": "SJ",
+            "description": "strefa wielofunkcyjna z zabudową mieszkaniową jednorodzinną",
+            "class": "building",
+        },
+        {
+            "geom": box(631520, 449760, 631560, 449915),
+            "code": "60SR",
+            "symbol": "SR",
+            "description": "strefa produkcji rolniczej",
+            "class": "agricultural",
+        },
+        {
+            "geom": box(631520, 449915, 631560, 449925),
+            "code": "61SI",
+            "symbol": "SI",
+            "description": "strefa infrastrukturalna",
+            "class": "road",
+        },
+    ]
+    ouz = [
+        {
+            "geom": box(631520, 449960, 631560, 450020),
+            "code": "278OUZ",
+            "symbol": "OUZ",
+            "description": "obszar uzupełnienia zabudowy",
+            "class": None,
+        }
+    ]
+    return split_parcel_by_zones(parcel, pog, [], ouz)
+
+
+def test_zone_geojson_is_wgs84_for_four_categories():
+    result = _sample_split_2180()
+    geojson = result["zone_geojson"]
+    assert geojson["type"] == "FeatureCollection"
+    by_class = {feature["properties"]["class"]: feature for feature in geojson["features"]}
+    assert set(by_class) == {"building", "non_building", "road", "ouz"}
+    for feature in geojson["features"]:
+        assert feature["type"] == "Feature"
+        geometry = feature["geometry"]
+        assert geometry["type"] in {"Polygon", "MultiPolygon"}
+        coords = []
+        _walk_coords(geometry["coordinates"], coords)
+        assert coords
+        for lon, lat in coords:
+            assert 14 <= lon <= 25
+            assert 48 <= lat <= 56
+            assert round(lon, 6) == lon
+            assert round(lat, 6) == lat
+            assert abs(lon) < 180 and abs(lat) < 90
+
+
+def test_unavailable_zoning_returns_empty_zone_geojson():
+    empty = unavailable_zoning("WFS nie odpowiedział.")
+    assert empty["available"] is False
+    assert empty["zone_geojson"] == {"type": "FeatureCollection", "features": []}
+    serial = serializable_zoning(empty)
+    assert serial["zone_geojson"]["features"] == []
+    assert geom_2180_to_wgs84_geojson(None) is None
+    assert zone_geojson_wgs84({})["features"] == []

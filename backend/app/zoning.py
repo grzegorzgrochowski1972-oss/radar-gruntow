@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from xml.etree import ElementTree as ET
 
 import httpx
-from shapely.geometry import MultiPolygon, Polygon
+from pyproj import Transformer
+from shapely.geometry import MultiPolygon, Polygon, mapping
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import unary_union
+from shapely.ops import transform, unary_union
 from shapely.validation import make_valid
 
 from app.config import HTTP_TIMEOUT, USER_AGENT
@@ -17,6 +19,18 @@ from app.eziudp import discover_gmina_services, gmina_teryt_from_parcel
 from app.geometry import as_multipolygon, shape_metrics
 
 log = logging.getLogger(__name__)
+
+TO_4326 = Transformer.from_crs(2180, 4326, always_xy=True)
+ZONE_GEOJSON_DECIMALS = 6
+ZONE_SIMPLIFY_M = 0.35
+ZONE_SIMPLIFY_VERTEX_LIMIT = 280
+
+ZONE_GEOJSON_META = {
+    "building": {"class": "building", "label": "strefa budowlana"},
+    "non_building": {"class": "non_building", "label": "strefa rolna / niebudowlana"},
+    "road": {"class": "road", "label": "droga"},
+    "ouz": {"class": "ouz", "label": "OUZ"},
+}
 
 POG_BUILDING = {"SW", "SJ", "SZ", "SU", "SH", "SP"}
 POG_ROAD = {"SK", "SI"}
@@ -97,6 +111,7 @@ def unavailable_zoning(note: str) -> dict:
         "pog_note": note,
         "mpzp_note": note,
         "features": {"pog": [], "ouz": [], "mpzp": []},
+        "zone_geojson": empty_zone_geojson(),
     }
 
 
@@ -121,6 +136,9 @@ def split_parcel_by_zones(
     ouz_area = float(parcel.intersection(ouz_geom).area) if ouz_geom is not None else 0.0
 
     building_geom = classified["building_geom"]
+    agricultural_geom = classified["agricultural_geom"]
+    road_geom = classified["road_geom"]
+    ouz_clip = parcel.intersection(ouz_geom) if ouz_geom is not None else None
     building_shape = None
     if building_geom is not None and not building_geom.is_empty and building_geom.area > 1:
         try:
@@ -174,6 +192,14 @@ def split_parcel_by_zones(
             "ouz": ouz_features,
             "mpzp": mpzp_features,
         },
+        "zone_geojson": zone_geojson_wgs84(
+            {
+                "building": building_geom,
+                "non_building": agricultural_geom,
+                "road": road_geom,
+                "ouz": ouz_clip,
+            }
+        ),
     }
 
 
@@ -347,10 +373,55 @@ def fetch_zoning_context(
 
 
 def serializable_zoning(zoning: dict) -> dict:
-    """Usuwa geometrie Shapely przed zapisem JSON."""
+    """Usuwa geometrie Shapely przed zapisem JSON. GeoJSON stref zostaje."""
     clean = dict(zoning)
     clean.pop("features", None)
+    if not clean.get("zone_geojson"):
+        clean["zone_geojson"] = empty_zone_geojson()
     return clean
+
+
+def empty_zone_geojson() -> dict:
+    return {"type": "FeatureCollection", "features": []}
+
+
+def zone_geojson_wgs84(geoms: dict) -> dict:
+    """Zamienia przecięcia działki (EPSG:2180) na zwarty GeoJSON w EPSG:4326."""
+    features = []
+    for key in ("building", "non_building", "road", "ouz"):
+        geometry = geom_2180_to_wgs84_geojson(geoms.get(key))
+        if geometry is None:
+            continue
+        meta = ZONE_GEOJSON_META[key]
+        features.append(
+            {
+                "type": "Feature",
+                "properties": {
+                    "class": meta["class"],
+                    "label": meta["label"],
+                },
+                "geometry": geometry,
+            }
+        )
+    return {"type": "FeatureCollection", "features": features}
+
+
+def geom_2180_to_wgs84_geojson(geom: BaseGeometry | None) -> dict | None:
+    polygonal = _as_polygonal(geom)
+    if polygonal is None:
+        return None
+    try:
+        if _vertex_count(polygonal) > ZONE_SIMPLIFY_VERTEX_LIMIT:
+            simplified = polygonal.simplify(ZONE_SIMPLIFY_M, preserve_topology=True)
+            polygonal = _as_polygonal(simplified) or polygonal
+        wgs = transform(TO_4326.transform, polygonal)
+    except Exception:
+        log.info("Nie udało się zamienić geometrii strefy na EPSG:4326")
+        return None
+    if wgs is None or wgs.is_empty:
+        return None
+    mapped = json.loads(json.dumps(mapping(wgs)))
+    return _round_geojson_coords(mapped, ZONE_GEOJSON_DECIMALS)
 
 
 def _classify_parts(pog_parts: list[dict], mpzp_parts: list[dict], parcel_area: float) -> dict:
@@ -359,6 +430,8 @@ def _classify_parts(pog_parts: list[dict], mpzp_parts: list[dict], parcel_area: 
     zones = []
     building = agricultural = road = other = 0.0
     building_geoms = []
+    agricultural_geoms = []
+    road_geoms = []
 
     for item in mpzp_parts:
         area = item["area_m2"]
@@ -369,8 +442,10 @@ def _classify_parts(pog_parts: list[dict], mpzp_parts: list[dict], parcel_area: 
             building_geoms.append(item["geom"])
         elif kind == "road":
             road += area
+            road_geoms.append(item["geom"])
         elif kind == "agricultural":
             agricultural += area
+            agricultural_geoms.append(item["geom"])
         else:
             other += area
         covered = item["geom"] if covered is None else covered.union(item["geom"])
@@ -393,8 +468,10 @@ def _classify_parts(pog_parts: list[dict], mpzp_parts: list[dict], parcel_area: 
             building_geoms.append(geom)
         elif kind == "road":
             road += area
+            road_geoms.append(geom)
         elif kind == "agricultural":
             agricultural += area
+            agricultural_geoms.append(geom)
         else:
             other += area
 
@@ -411,6 +488,8 @@ def _classify_parts(pog_parts: list[dict], mpzp_parts: list[dict], parcel_area: 
         "road_m2": road,
         "other_m2": other,
         "building_geom": _union(building_geoms),
+        "agricultural_geom": _union(agricultural_geoms),
+        "road_geom": _union(road_geoms),
     }
 
 
@@ -699,3 +778,54 @@ def _norm(value: str | None) -> str:
 
 def _local(tag: str) -> str:
     return tag.split("}")[-1]
+
+
+def _as_polygonal(geom: BaseGeometry | None) -> BaseGeometry | None:
+    if geom is None or geom.is_empty:
+        return None
+    if not geom.is_valid:
+        geom = make_valid(geom)
+    if geom is None or geom.is_empty:
+        return None
+    if isinstance(geom, (Polygon, MultiPolygon)):
+        return geom if geom.area > 0.4 else None
+    if geom.geom_type == "GeometryCollection":
+        parts = []
+        for part in geom.geoms:
+            extracted = _as_polygonal(part)
+            if extracted is None:
+                continue
+            if isinstance(extracted, MultiPolygon):
+                parts.extend(list(extracted.geoms))
+            else:
+                parts.append(extracted)
+        return _union(parts)
+    return None
+
+
+def _vertex_count(geom: BaseGeometry) -> int:
+    if geom is None or geom.is_empty:
+        return 0
+    if isinstance(geom, Polygon):
+        count = len(geom.exterior.coords)
+        for ring in geom.interiors:
+            count += len(ring.coords)
+        return count
+    if isinstance(geom, MultiPolygon):
+        return sum(_vertex_count(part) for part in geom.geoms)
+    return 0
+
+
+def _round_geojson_coords(node, decimals: int):
+    if isinstance(node, dict):
+        rounded = dict(node)
+        if "coordinates" in rounded:
+            rounded["coordinates"] = _round_geojson_coords(rounded["coordinates"], decimals)
+        if "geometries" in rounded:
+            rounded["geometries"] = [_round_geojson_coords(item, decimals) for item in rounded["geometries"]]
+        return rounded
+    if isinstance(node, (list, tuple)):
+        if node and isinstance(node[0], (int, float)):
+            return [round(float(value), decimals) for value in node[:2]]
+        return [_round_geojson_coords(child, decimals) for child in node]
+    return node
