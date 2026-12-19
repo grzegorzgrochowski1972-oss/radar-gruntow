@@ -2,7 +2,7 @@
 
 Aplikacja do prześwietlenia działki dla inwestora gruntowego. Na start jest pomyślana o Warszawie i powiatach wokół (piaseczyński, pruszkowski, warszawski zachodni, legionowski, wołomiński, otwocki, grodziski, grójecki), ale wyszukiwanie idzie przez krajową usługę ULDK, więc numer TERYT z innej gminy też da się sprawdzić.
 
-Nie ma kont użytkowników ani płatności. Nie pobieramy ogłoszeń z Otodom, OLX i podobnych portali.
+Nie ma kont użytkowników ani płatności. Nie skanuję Otodom, OLX ani podobnych portali w tle i nie zbieram z nich ofert masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
 
 ## Co widać na karcie
 
@@ -99,7 +99,7 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 - **Plan ogólny w usłudze krajowej.** Krajowy WMS bywa pusty, nawet gdy gmina ma uchwałę. Wtedy karta korzysta z gminnego WFS z EZiUDP. Gdy i tej usługi nie ma, pisze że planu nie sprawdzono, a nie że działka jest poza OUZ.
 - **Natura 2000**, jeśli GDOŚ odetnie zapytanie (przy budowie tej wersji WFS odpowiadał HTTP 403).
 - **Portal ofert KOWR** (`nieruchomoscikowr.gov.pl`). Blokuje automatyczne pobranie, więc lista nie bierze z niego pozycji. Harmonogram OT Warszawa pochodzi z PDF na gov.pl.
-- **Ogłoszenia z portali komercyjnych.** Świadomie ich nie pobieramy. Cenę ofertową wpisuje się ręcznie.
+- **Masowe pobieranie ogłoszeń z portali komercyjnych.** Nie ma crawlera ani harmonogramu Otodom, OLX czy Gratki.
 - **Wysyłka maili i płatności.** Zapis na test trzyma adres w bazie. Nic nie wychodzi na skrzynkę. Nie ma Stripe, Przelewy24 ani karty.
 - **Telegram bez tokena.** Bez zmiennej `TELEGRAM_BOT_TOKEN` powiadomienia nie wychodzą. Reszta aplikacji działa, a w panelu widać, że Telegram nie jest jeszcze podłączony.
 
@@ -107,7 +107,17 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 
 W panelu bocznym jest lista ogłoszeń odczytanych ze stron publicznych oraz linki do biuletynów. Harmonogram KOWR OT Warszawa jest pobierany z pliku PDF podlinkowanego na gov.pl. Na listę wchodzi sprzedaż z ceną w złotych. Dzierżawa i wiersz bez ceny są pomijane. Z HTML BIP gminy Grójec bierzemy tylko tytuł, który mówi o sprzedaży działki albo gruntu. Cena, termin i TERYT pojawiają się wyłącznie wtedy, gdy są w tekście. Numer działki bez pełnego identyfikatora nie łączy ogłoszenia z kartą.
 
-Gdy strony nic nie oddadzą albo nie ma takiej sprzedaży, lista zostaje pusta. Obok są linki do BIP Warszawy, Piaseczna, Pruszkowa, Grodziska Mazowieckiego, Otwocka, Legionowa, Grójca i powiatu grójeckiego oraz do KOWR. Ogłoszeń nie wymyślamy i nie pobieramy ich z Otodom ani OLX.
+Gdy strony nic nie oddadzą albo nie ma takiej sprzedaży, lista zostaje pusta. Obok są linki do BIP Warszawy, Piaseczna, Pruszkowa, Grodziska Mazowieckiego, Otwocka, Legionowa, Grójca i powiatu grójeckiego oraz do KOWR. Ogłoszeń przetargowych nie wymyślamy.
+
+## Ogłoszenia prywatne i alerty
+
+W nagłówku jest panel **Ogłoszenia prywatne i alerty**. Wklejasz link do oferty, którą sam otworzyłeś, albo tekst ogłoszenia czy maila z alertu. Link pobieram raz, z krótkim limitem czasu i limitem rozmiaru. Wolno tylko publiczne adresy `http://` i `https://`. Localhost, sieci prywatne i link-local są odrzucane. Gdy portal zwróci 403, Cloudflare albo inną blokadę, piszę o tym wprost i proszę o wklejenie treści. Danych nie zgaduję.
+
+Z tekstu wyciągam tytuł, cenę w zł (`120 000 zł`, `120 tys. zł`, `85 500 PLN`), powierzchnię (`m²`, ary × 100, hektary × 10 000), stawkę zł/m², lokalizację i TERYT, jeśli jest w treści. Filtr sprzedawcy oznacza `Prywatne`, `Prawdopodobnie biuro` albo `Do potwierdzenia` i pokazuje dopasowane sygnały. Przed zapisem możesz poprawić cenę, powierzchnię, lokalizację i TERYT.
+
+Gdy znam TERYT i działka jest już prześwietlona, porównuję stawkę z medianą RCN tej działki. Przycisk **Prześwietl działkę i zapisz cenę ofertową** otwiera kartę, zapisuje cenę i uruchamia dotychczasową logikę okazji oraz Telegrama. Bez TERYT porównuję z medianami RCN już zapisanymi dla tej gminy albo powiatu. Gdy takich danych nie ma, piszę: „Brak wystarczających danych RCN dla tej lokalizacji — wpisz TERYT działki, żeby porównać”. Okazja to cena co najmniej 30% poniżej mediany.
+
+Na OLX albo Otodom możesz ustawić darmowy alert z filtrem „Prywatne”, a potem wkleić treść maila albo przekazać ją na `POST /api/listings/inbound` (`subject`, `text`, `url`, `source`). To jest wejście dla Twojego własnego przekierowania, nie skaner portalu.
 
 ## Symulator podziału
 
@@ -141,7 +151,7 @@ Cena za metr powstaje z ceny brutto transakcji podzielonej przez powierzchnię n
 
 ## Cena ofertowa
 
-Po prześwietleniu działki można wpisać cenę z oferty, w złotych. Aplikacja dzieli ją przez powierzchnię użytą do widełek RCN i porównuje ze stawką mediany za m². Okazja to cena co najmniej 30% poniżej tej mediany. Porównanie pojawia się tylko wtedy, gdy widełki są gotowe, czyli gdy są co najmniej trzy porównywalne transakcje. Na karcie widać cenę ofertową, cenę za m², medianę RCN, rabat i to, czy próg 30% jest spełniony. To nadal orientacja z RCN, nie operat szacunkowy. Ceny nie pobieramy z Otodom, OLX ani innych portali.
+Po prześwietleniu działki można wpisać cenę z oferty, w złotych. Aplikacja dzieli ją przez powierzchnię użytą do widełek RCN i porównuje ze stawką mediany za m². Okazja to cena co najmniej 30% poniżej tej mediany. Porównanie pojawia się tylko wtedy, gdy widełki są gotowe, czyli gdy są co najmniej trzy porównywalne transakcje. Na karcie widać cenę ofertową, cenę za m², medianę RCN, rabat i to, czy próg 30% jest spełniony. To nadal orientacja z RCN, nie operat szacunkowy. Cenę z oferty wpisujesz ręcznie albo wyciągam ją z wklejonego tekstu lub z jednorazowego pobrania linku, który sam wkleisz. Nie zgaduję kwoty, gdy jej nie ma.
 
 ## Zapis na test i okres próbny
 

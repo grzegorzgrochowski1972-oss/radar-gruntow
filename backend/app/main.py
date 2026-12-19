@@ -21,14 +21,29 @@ from app.wms_proxy import map_layers_for_gmina, render_tile
 from app.config import STATIC_DIR
 from app.db import (
     create_link_code,
+    delete_private_listing,
     get_parcel,
+    get_private_listing,
     get_subscriber_by_token_hash,
     init_db,
     latest_asking_input,
     list_parcels,
+    list_private_listings,
+    parcels_with_rcn_for_location,
     save_asking_price,
+    save_private_listing,
     upsert_parcel,
     upsert_subscriber,
+)
+from app.listings import (
+    ListingFetchError,
+    ListingUrlError,
+    apply_overrides,
+    classify_seller,
+    compare_listing_to_rcn,
+    fetch_listing_page,
+    parse_listings,
+    seller_badge,
 )
 from app.identity import hash_secret, new_access_token
 from app.notify import notify_saved_asking_price
@@ -81,6 +96,43 @@ class SubscriberIn(BaseModel):
     discount_threshold_pct: float = Field(default=OPPORTUNITY_DISCOUNT_PCT, ge=0, le=100)
     area: str | None = Field(default=None, max_length=200)
     filters: dict[str, Any] | None = None
+
+
+class ListingEvaluateIn(BaseModel):
+    url: str | None = Field(default=None, max_length=2000)
+    text: str | None = Field(default=None, max_length=50_000)
+    title: str | None = Field(default=None, max_length=300)
+    teryt: str | None = Field(default=None, max_length=80)
+    price_pln: float | None = Field(default=None, gt=0, le=1_000_000_000_000)
+    area_m2: float | None = Field(default=None, gt=0, le=100_000_000)
+    location_text: str | None = Field(default=None, max_length=300)
+
+
+class ListingSaveIn(BaseModel):
+    source_url: str | None = Field(default=None, max_length=2000)
+    title: str | None = Field(default=None, max_length=300)
+    location_text: str | None = Field(default=None, max_length=300)
+    teryt: str | None = Field(default=None, max_length=80)
+    price_pln: float | None = Field(default=None, gt=0, le=1_000_000_000_000)
+    area_m2: float | None = Field(default=None, gt=0, le=100_000_000)
+    seller_type: str | None = Field(default=None, max_length=40)
+    seller_signals: str | list[str] | None = None
+    raw_excerpt: str | None = Field(default=None, max_length=2000)
+    gmina: str | None = Field(default=None, max_length=120)
+    powiat: str | None = Field(default=None, max_length=120)
+
+
+class ListingInboundIn(BaseModel):
+    subject: str | None = Field(default=None, max_length=500)
+    text: str | None = Field(default=None, max_length=80_000)
+    url: str | None = Field(default=None, max_length=2000)
+    source: str | None = Field(default=None, max_length=120)
+
+
+class ListingApplyIn(BaseModel):
+    teryt: str = Field(min_length=3, max_length=80)
+    asking_price_pln: float = Field(gt=0, le=1_000_000_000_000)
+    listing_id: int | None = Field(default=None, ge=1)
 
 
 @app.on_event("startup")
@@ -303,6 +355,169 @@ def tenders():
     return tender_status()
 
 
+@app.post("/api/listings/evaluate")
+def evaluate_listing(body: ListingEvaluateIn):
+    items, fetch_note = _listings_from_input(body.url, body.text, body.title)
+    if not items:
+        raise HTTPException(
+            status_code=400,
+            detail="Nie znalazłem treści ogłoszenia. Wklej link albo tekst oferty lub alertu.",
+        )
+    overrides = {
+        "title": body.title,
+        "teryt": body.teryt,
+        "price_pln": body.price_pln,
+        "area_m2": body.area_m2,
+        "location_text": body.location_text,
+    }
+    evaluated = [_evaluate_parsed_listing(apply_overrides(item, overrides if len(items) == 1 else {})) for item in items]
+    return {
+        "items": evaluated,
+        "item": evaluated[0],
+        "fetch_note": fetch_note,
+        "message": fetch_note,
+    }
+
+
+@app.post("/api/listings")
+def save_listing(body: ListingSaveIn):
+    parsed = {
+        "source_url": (body.source_url or "").strip() or None,
+        "title": (body.title or "").strip() or None,
+        "location_text": (body.location_text or "").strip() or None,
+        "teryt": (body.teryt or "").strip() or None,
+        "price_pln": body.price_pln,
+        "area_m2": body.area_m2,
+        "seller_type": body.seller_type,
+        "seller_signals": body.seller_signals,
+        "raw_excerpt": body.raw_excerpt,
+        "gmina": body.gmina,
+        "powiat": body.powiat,
+    }
+    if not any((parsed["title"], parsed["price_pln"], parsed["area_m2"], parsed["source_url"], parsed["raw_excerpt"])):
+        raise HTTPException(status_code=400, detail="Brak danych ogłoszenia do zapisania.")
+    evaluated = _evaluate_parsed_listing(parsed)
+    try:
+        saved = save_private_listing(evaluated)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return saved
+
+
+@app.get("/api/listings")
+def listings(
+    only_private: bool = Query(default=True),
+    only_opportunities: bool = Query(default=False),
+):
+    try:
+        rows = list_private_listings(only_private=only_private, only_opportunities=only_opportunities)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    for row in rows:
+        row["seller_badge"] = seller_badge(row.get("seller_type"))
+    return {"items": rows}
+
+
+@app.delete("/api/listings/{listing_id}")
+def remove_listing(listing_id: int):
+    try:
+        deleted = delete_private_listing(listing_id)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Tego ogłoszenia nie ma na liście.")
+    return {"ok": True, "deleted": True, "id": listing_id}
+
+
+@app.post("/api/listings/inbound")
+def inbound_listing(body: ListingInboundIn):
+    subject = (body.subject or "").strip()
+    text = (body.text or "").strip()
+    url = (body.url or "").strip() or None
+    source = (body.source or "").strip() or None
+    if not subject and not text and not url:
+        raise HTTPException(
+            status_code=400,
+            detail="Podaj temat, treść albo adres z alertu.",
+        )
+    combined = "\n".join(part for part in (subject, text, url or "") if part)
+    items, fetch_note = _listings_from_input(url if not text else None, combined, subject or None)
+    if not items:
+        raise HTTPException(
+            status_code=400,
+            detail=fetch_note
+            or "Nie udało się odczytać ogłoszenia z alertu. Wklej treść wiadomości.",
+        )
+    saved_items = []
+    try:
+        for item in items:
+            if source and not item.get("source_url"):
+                item["raw_excerpt"] = ((item.get("raw_excerpt") or "") + f" [{source}]").strip()
+            evaluated = _evaluate_parsed_listing(item)
+            saved_items.append(save_private_listing(evaluated))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return {
+        "ok": True,
+        "saved": len(saved_items),
+        "items": saved_items,
+        "fetch_note": fetch_note,
+        "message": f"Zapisano {len(saved_items)} {_listing_word(len(saved_items))} z alertu.",
+    }
+
+
+@app.post("/api/listings/apply-parcel")
+def apply_listing_parcel(body: ListingApplyIn):
+    teryt = _clean_teryt(body.teryt)
+    report = None
+    try:
+        report = get_parcel(teryt)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if report is None:
+        try:
+            result = lookup(query=teryt)
+        except AnalysisError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        if "candidates" in result:
+            return result
+        wkt = result.pop("wkt")
+        summary = summary_from_report(result)
+        try:
+            upsert_parcel(summary, result, wkt)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Analiza się udała, ale zapis do bazy nie: {exc}",
+            ) from exc
+        report = result
+    comparison = _comparison_for(report, body.asking_price_pln, OPPORTUNITY_DISCOUNT_PCT, 0)
+    if comparison["asking_price_pln"] <= 0:
+        raise HTTPException(status_code=400, detail="Podaj cenę ofertową większą od zera.")
+    try:
+        saved = save_asking_price(teryt, comparison)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    view = dict(saved)
+    view["building_rate_per_m2"] = None
+    view["agricultural_rate_per_m2"] = None
+    saved.update(_deal_view(report, view))
+    try:
+        notify_saved_asking_price(teryt, saved, report)
+    except Exception:
+        log.warning("Powiadomienie o okazji nie zostało wysłane dla działki %s.", teryt)
+    if body.listing_id:
+        try:
+            listing = get_private_listing(body.listing_id)
+        except Exception:
+            listing = None
+        saved["listing_id"] = body.listing_id if listing else None
+    saved["report"] = report
+    return saved
+
+
 def _load_report(teryt: str) -> dict:
     try:
         report = get_parcel(teryt)
@@ -420,6 +635,74 @@ def flip_preview(body: FlipPreviewIn):
         comparison["agricultural_rate_per_m2"] = body.agricultural_rate_per_m2
     deal = _deal_view(report, comparison)
     return {"flip": deal["flip"], "verdict": deal["verdict"]}
+
+
+def _listings_from_input(
+    url: str | None,
+    text: str | None,
+    title: str | None,
+) -> tuple[list[dict], str | None]:
+    pasted = (text or "").strip()
+    link = (url or "").strip() or None
+    fetch_note = None
+    fetched = None
+    if pasted:
+        items = parse_listings(pasted, source_url=link, title=title)
+        return items, fetch_note
+    if link:
+        try:
+            fetched = fetch_listing_page(link)
+        except ListingUrlError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except ListingFetchError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        items = [fetched]
+        if title and not fetched.get("title"):
+            fetched["title"] = title
+        return items, fetch_note
+    return [], fetch_note
+
+
+def _evaluate_parsed_listing(parsed: dict) -> dict:
+    item = dict(parsed)
+    if item.get("price_pln") is not None and item.get("area_m2"):
+        item["price_per_m2"] = round(float(item["price_pln"]) / float(item["area_m2"]), 2)
+    parcel_report = None
+    teryt = (item.get("teryt") or "").strip() or None
+    if teryt:
+        try:
+            parcel_report = get_parcel(teryt)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    location_rows = []
+    if not teryt:
+        try:
+            location_rows = parcels_with_rcn_for_location(
+                gmina=item.get("gmina"),
+                powiat=item.get("powiat"),
+                location_text=item.get("location_text"),
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    comparison = compare_listing_to_rcn(
+        item,
+        parcel_report=parcel_report,
+        location_rows=location_rows,
+    )
+    item.update(comparison)
+    if not item.get("seller_type"):
+        item.update(classify_seller(item.get("raw_excerpt") or item.get("title") or ""))
+    item["seller_badge"] = seller_badge(item.get("seller_type"))
+    item["parcel_in_db"] = bool(parcel_report) if teryt else False
+    return item
+
+
+def _listing_word(count: int) -> str:
+    if count == 1:
+        return "ogłoszenie"
+    if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14:
+        return "ogłoszenia"
+    return "ogłoszeń"
 
 
 def _clean_teryt(value: str) -> str:

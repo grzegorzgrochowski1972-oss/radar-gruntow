@@ -315,6 +315,7 @@ def _wipe_test_rows():
     with connect() as conn:
         conn.execute("DELETE FROM parcels WHERE teryt LIKE 'TEST_%'")
         conn.execute("DELETE FROM subscribers WHERE email LIKE 'test-%@example.com'")
+        conn.execute("DELETE FROM private_listings WHERE title LIKE 'TEST_%' OR raw_excerpt LIKE 'TEST_%'")
         conn.commit()
 
 
