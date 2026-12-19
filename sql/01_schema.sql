@@ -104,3 +104,27 @@ CREATE TABLE IF NOT EXISTS opportunity_notifications (
 
 CREATE INDEX IF NOT EXISTS idx_opportunity_notifications_subscriber
     ON opportunity_notifications (subscriber_id, created_at DESC);
+
+-- Ogłoszenia wklejone albo przekazane przez użytkownika. To nie jest crawler portali.
+CREATE TABLE IF NOT EXISTS private_listings (
+    id BIGSERIAL PRIMARY KEY,
+    source_url TEXT,
+    title TEXT,
+    location_text TEXT,
+    teryt TEXT,
+    price_pln NUMERIC,
+    area_m2 NUMERIC,
+    price_per_m2 NUMERIC,
+    seller_type TEXT,
+    seller_signals TEXT,
+    rcn_median_per_m2 NUMERIC,
+    discount_pct NUMERIC,
+    is_opportunity BOOLEAN NOT NULL DEFAULT FALSE,
+    raw_excerpt TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_private_listings_created
+    ON private_listings (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_private_listings_filters
+    ON private_listings (seller_type, is_opportunity, created_at DESC);

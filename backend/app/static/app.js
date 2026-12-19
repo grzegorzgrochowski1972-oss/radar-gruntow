@@ -59,6 +59,7 @@ map.on("load", () => {
   refreshMapLayers();
   loadList();
   loadTenders();
+  loadListings();
 });
 
 map.on("moveend", () => {
@@ -83,6 +84,7 @@ document.getElementById("filters").addEventListener("submit", (event) => {
 document.getElementById("subscribe-form").addEventListener("submit", submitSubscriber);
 const subscriberTokenKey = "radar-gruntow-token";
 refreshSubscription();
+bindListingsPanel();
 
 async function runAnalyze(body) {
   setBusy(true, "Pobieram działkę z ULDK i usług publicznych. To zwykle kilkanaście sekund.");
@@ -305,7 +307,7 @@ function offerBlock(report) {
   return `
     <section class="section offer" id="offer">
       <h3>Cena ofertowa</h3>
-      <p class="note">${escapeHtml(hint)} Wpisz cenę z oferty. Aplikacja nie pobiera ogłoszeń z portali.</p>
+      <p class="note">${escapeHtml(hint)} Wpisz cenę z oferty albo oceń ogłoszenie w panelu „Ogłoszenia prywatne i alerty”. Nie skanuję portali w tle.</p>
       <form id="offer-form" class="offer-form">
         <label class="field">Cena w zł
           <input name="asking_price_pln" inputmode="decimal" required placeholder="np. 80000" maxlength="18" />
@@ -1200,4 +1202,326 @@ function applyZoneOverlayVisibility() {
     const hideFill = zoneOverlayEnabled() && parcelZoneCount > 0;
     map.setPaintProperty("parcel-fill", "fill-opacity", hideFill ? 0 : 0.35);
   }
+}
+
+let currentListing = null;
+
+function bindListingsPanel() {
+  const openBtn = document.getElementById("listings-open");
+  const closeBtn = document.getElementById("listings-close");
+  const drawer = document.getElementById("listings-drawer");
+  const form = document.getElementById("listing-form");
+  const privateFilter = document.getElementById("filter-private");
+  const opportunityFilter = document.getElementById("filter-opportunities");
+  if (!openBtn || !drawer || !form) return;
+  openBtn.addEventListener("click", () => {
+    drawer.hidden = false;
+    loadListings();
+  });
+  closeBtn.addEventListener("click", () => {
+    drawer.hidden = true;
+  });
+  form.addEventListener("submit", evaluateListing);
+  privateFilter.addEventListener("change", loadListings);
+  opportunityFilter.addEventListener("change", loadListings);
+}
+
+function setListingStatus(message, kind) {
+  const el = document.getElementById("listing-status");
+  if (!el) return;
+  el.hidden = !message;
+  el.textContent = message || "";
+  el.classList.toggle("ok", kind === "ok");
+  el.classList.toggle("err", kind === "err");
+}
+
+async function evaluateListing(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = document.getElementById("listing-eval-btn");
+  const payload = {
+    url: form.url.value.trim() || null,
+    text: form.text.value.trim() || null,
+  };
+  if (!payload.url && !payload.text) {
+    setListingStatus("Wklej link albo treść ogłoszenia lub alertu.", "err");
+    return;
+  }
+  button.disabled = true;
+  setListingStatus("Odczytuję ogłoszenie. Przy linku pobieram stronę tylko raz.", null);
+  try {
+    const response = await fetch("/api/listings/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = await response.json();
+    if (!response.ok) {
+      throw new Error(detailText(body.detail) || "Nie udało się ocenić ogłoszenia.");
+    }
+    const items = body.items || (body.item ? [body.item] : []);
+    if (!items.length) {
+      throw new Error("Nie znalazłem danych ogłoszenia w wklejonym tekście.");
+    }
+    currentListing = items[0];
+    renderListingReview(currentListing, items.length);
+    const extra = items.length > 1
+      ? ` Alert zawiera ${items.length} ${plural(items.length, "ofertę", "oferty", "ofert")}. Pokazuję pierwszą; pozostałe możesz ocenić po kolei, wklejając je osobno albo zapisując z alertu.`
+      : "";
+    setListingStatus((body.fetch_note || "Odczytałem ogłoszenie. Sprawdź liczby przed zapisem.") + extra, "ok");
+  } catch (error) {
+    currentListing = null;
+    document.getElementById("listing-review").hidden = true;
+    setListingStatus(error.message, "err");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function renderListingReview(item, totalCount) {
+  const box = document.getElementById("listing-review");
+  box.hidden = false;
+  const badgeClass = item.seller_type === "prywatne" ? "private" : item.seller_type === "biuro" ? "agency" : "unknown";
+  const price = item.price_pln != null ? formatMoney(item.price_pln) : "brak ceny w tekście";
+  const area = item.area_m2 != null ? `${areaFmt.format(item.area_m2)} m²` : "brak powierzchni w tekście";
+  const rate = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)} zł/m²` : "brak zł/m²";
+  const rcn = item.rcn_median_per_m2 != null ? `${rateFmt.format(item.rcn_median_per_m2)} zł/m²` : "brak danych";
+  const discount = item.discount_pct != null ? `${pctFmt.format(item.discount_pct)}%` : "brak porównania";
+  let flagClass = "wait";
+  let flagText = item.rcn_note || "Brak porównania z RCN.";
+  if (item.comparable && item.is_opportunity) {
+    flagClass = "yes";
+    flagText = `Okazja: cena jest co najmniej 30% poniżej mediany RCN. ${item.rcn_note || ""}`;
+  } else if (item.comparable) {
+    flagClass = "no";
+    flagText = `Cena nie spełnia progu 30% poniżej mediany RCN. ${item.rcn_note || ""}`;
+  }
+  const extra = totalCount > 1 ? `<p class="note">W alercie jest ${totalCount} ${plural(totalCount, "oferta", "oferty", "ofert")}.</p>` : "";
+  box.innerHTML = `
+    <div class="chips">
+      <span class="chip ${badgeClass}">${escapeHtml(item.seller_badge || "Do potwierdzenia")}</span>
+      ${item.is_opportunity ? `<span class="chip opportunity">okazja ≥30%</span>` : ""}
+    </div>
+    <h3>${escapeHtml(item.title || "Ogłoszenie bez tytułu")}</h3>
+    <p class="seller-reason">${escapeHtml(item.seller_explanation || "")}</p>
+    ${extra}
+    <div class="listing-metrics">
+      <div class="metric"><b>${escapeHtml(price)}</b><span>cena</span></div>
+      <div class="metric"><b>${escapeHtml(area)}</b><span>powierzchnia</span></div>
+      <div class="metric"><b>${escapeHtml(rate)}</b><span>stawka z ogłoszenia</span></div>
+      <div class="metric"><b>${escapeHtml(rcn)}</b><span>mediana RCN</span></div>
+    </div>
+    <div class="offer-row"><span>Lokalizacja</span><b>${escapeHtml(item.location_text || "brak w tekście")}</b></div>
+    <div class="offer-row"><span>TERYT</span><b>${escapeHtml(item.teryt || "brak w tekście")}</b></div>
+    <div class="offer-row"><span>Rabat względem RCN</span><b>${escapeHtml(discount)}</b></div>
+    <p class="offer-flag ${flagClass}">${escapeHtml(flagText)}</p>
+    <form id="listing-review-form" class="listing-review-form">
+      <label class="field">Cena w zł<input name="price_pln" inputmode="decimal" value="${item.price_pln != null ? escapeAttr(String(item.price_pln)) : ""}" /></label>
+      <label class="field">Powierzchnia m²<input name="area_m2" inputmode="decimal" value="${item.area_m2 != null ? escapeAttr(String(item.area_m2)) : ""}" /></label>
+      <label class="field">Lokalizacja<input name="location_text" maxlength="300" value="${escapeAttr(item.location_text || "")}" /></label>
+      <label class="field">TERYT działki<input name="teryt" maxlength="80" value="${escapeAttr(item.teryt || "")}" placeholder="np. 140605_5.0041.26" /></label>
+      <button type="submit" class="filterbtn">Przelicz po poprawkach</button>
+    </form>
+    <div class="listing-actions">
+      <button type="button" class="offerbtn" id="listing-save-btn">Zapisz ogłoszenie</button>
+      <button type="button" class="filterbtn accent" id="listing-apply-btn">Prześwietl działkę i zapisz cenę ofertową</button>
+    </div>
+  `;
+  document.getElementById("listing-review-form").addEventListener("submit", recomputeListing);
+  document.getElementById("listing-save-btn").addEventListener("click", saveCurrentListing);
+  document.getElementById("listing-apply-btn").addEventListener("click", applyCurrentListing);
+}
+
+async function recomputeListing(event) {
+  event.preventDefault();
+  if (!currentListing) return;
+  const form = event.currentTarget;
+  const payload = {
+    text: currentListing.raw_excerpt || currentListing.title || "ogłoszenie",
+    url: currentListing.source_url,
+    title: currentListing.title,
+    price_pln: optionalNumber(form.price_pln.value),
+    area_m2: optionalNumber(form.area_m2.value),
+    location_text: form.location_text.value.trim() || null,
+    teryt: form.teryt.value.trim() || null,
+  };
+  setListingStatus("Przeliczam poprawione liczby.", null);
+  try {
+    const response = await fetch("/api/listings/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(detailText(body.detail) || "Nie udało się przeliczyć ogłoszenia.");
+    currentListing = { ...currentListing, ...(body.item || {}) };
+    renderListingReview(currentListing, 1);
+    setListingStatus("Zaktualizowałem porównanie po poprawkach.", "ok");
+  } catch (error) {
+    setListingStatus(error.message, "err");
+  }
+}
+
+async function saveCurrentListing() {
+  if (!currentListing) return;
+  const payload = listingSavePayload(currentListing);
+  setListingStatus("Zapisuję ogłoszenie.", null);
+  try {
+    const response = await fetch("/api/listings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(detailText(body.detail) || "Nie udało się zapisać ogłoszenia.");
+    currentListing = { ...currentListing, ...body };
+    setListingStatus("Ogłoszenie jest na liście zapisanych.", "ok");
+    loadListings();
+  } catch (error) {
+    setListingStatus(error.message, "err");
+  }
+}
+
+async function applyCurrentListing() {
+  if (!currentListing) return;
+  const teryt = (currentListing.teryt || "").trim();
+  const price = currentListing.price_pln;
+  if (!teryt) {
+    setListingStatus("Wpisz TERYT działki, żeby ją prześwietlić i zapisać cenę ofertową.", "err");
+    return;
+  }
+  if (price == null || Number(price) <= 0) {
+    setListingStatus("Brak ceny ofertowej, więc nie zapisuję jej przy działce.", "err");
+    return;
+  }
+  setListingStatus("Prześwietlam działkę i zapisuję cenę ofertową.", null);
+  try {
+    const response = await fetch("/api/listings/apply-parcel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        teryt,
+        asking_price_pln: Number(price),
+        listing_id: currentListing.id || null,
+      }),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(detailText(body.detail) || "Nie udało się prześwietlić działki.");
+    if (body.candidates) {
+      showCandidates(body.candidates);
+      setListingStatus("Jest więcej niż jedna działka o tym numerze. Wybierz właściwą na karcie.", "err");
+      return;
+    }
+    if (body.report) {
+      showReport(body.report);
+      loadList(body.report.teryt);
+    } else {
+      await openSaved(teryt);
+    }
+    document.getElementById("listings-drawer").hidden = true;
+    setBusy(false, `Zapisano cenę ofertową dla ${teryt}.`);
+  } catch (error) {
+    setListingStatus(error.message, "err");
+  }
+}
+
+async function loadListings() {
+  const list = document.getElementById("listing-list");
+  const countEl = document.getElementById("listing-count");
+  if (!list || !countEl) return;
+  const params = new URLSearchParams();
+  params.set("only_private", document.getElementById("filter-private").checked ? "true" : "false");
+  params.set("only_opportunities", document.getElementById("filter-opportunities").checked ? "true" : "false");
+  try {
+    const response = await fetch("/api/listings?" + params.toString());
+    const payload = await response.json();
+    if (!response.ok) {
+      countEl.textContent = "0";
+      list.innerHTML = `<li class="note">${escapeHtml(detailText(payload.detail) || "Nie udało się odczytać listy ogłoszeń.")}</li>`;
+      return;
+    }
+    const items = payload.items || [];
+    countEl.textContent = String(items.length);
+    if (!items.length) {
+      list.innerHTML = `<li class="note">Brak zapisanych ogłoszeń dla tego filtra.</li>`;
+      return;
+    }
+    list.innerHTML = "";
+    items.forEach((item) => {
+      const li = document.createElement("li");
+      li.className = "listing-item";
+      const badgeClass = item.seller_type === "prywatne" ? "private" : item.seller_type === "biuro" ? "agency" : "unknown";
+      const price = item.price_pln != null ? formatMoney(item.price_pln) : "brak ceny";
+      const rate = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)} zł/m²` : "brak zł/m²";
+      const discount = item.discount_pct != null ? ` · rabat ${pctFmt.format(item.discount_pct)}%` : "";
+      li.innerHTML = `
+        <div class="chips">
+          <span class="chip ${badgeClass}">${escapeHtml(item.seller_badge || "Do potwierdzenia")}</span>
+          ${item.is_opportunity ? `<span class="chip opportunity">okazja ≥30%</span>` : ""}
+        </div>
+        <strong>${escapeHtml(item.title || "Ogłoszenie bez tytułu")}</strong>
+        <span class="meta">${escapeHtml(item.location_text || "brak lokalizacji")}${item.teryt ? " · TERYT " + escapeHtml(item.teryt) : ""}</span>
+        <span class="price">${escapeHtml(price)} · ${escapeHtml(rate)}${escapeHtml(discount)}</span>
+        <div class="listing-item-actions">
+          ${item.teryt ? `<button type="button" data-apply="${item.id}">Prześwietl działkę</button>` : ""}
+          <button type="button" class="danger" data-delete="${item.id}">Usuń</button>
+        </div>
+      `;
+      const applyBtn = li.querySelector("[data-apply]");
+      if (applyBtn) {
+        applyBtn.addEventListener("click", () => {
+          currentListing = item;
+          applyCurrentListing();
+        });
+      }
+      li.querySelector("[data-delete]").addEventListener("click", () => deleteListing(item.id));
+      list.appendChild(li);
+    });
+  } catch (error) {
+    countEl.textContent = "0";
+    list.innerHTML = `<li class="note">${escapeHtml(error.message || "Nie udało się odczytać listy ogłoszeń.")}</li>`;
+  }
+}
+
+async function deleteListing(listingId) {
+  try {
+    const response = await fetch("/api/listings/" + encodeURIComponent(listingId), { method: "DELETE" });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(detailText(payload.detail) || "Nie udało się usunąć ogłoszenia.");
+    loadListings();
+  } catch (error) {
+    setListingStatus(error.message, "err");
+  }
+}
+
+function listingSavePayload(item) {
+  return {
+    source_url: item.source_url || null,
+    title: item.title || null,
+    location_text: item.location_text || null,
+    teryt: item.teryt || null,
+    price_pln: item.price_pln,
+    area_m2: item.area_m2,
+    seller_type: item.seller_type || null,
+    seller_signals: item.seller_signals || null,
+    raw_excerpt: item.raw_excerpt || null,
+    gmina: item.gmina || null,
+    powiat: item.powiat || null,
+  };
+}
+
+function optionalNumber(value) {
+  const text = String(value || "").trim().replace(",", ".");
+  if (!text) return null;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : null;
+}
+
+function detailText(detail) {
+  if (!detail) return "";
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((item) => item.msg || item.detail || JSON.stringify(item)).join(" ");
+  }
+  return String(detail);
 }

@@ -424,6 +424,173 @@ def release_opportunity(claim_id: int) -> None:
         conn.commit()
 
 
+def save_private_listing(item: dict) -> dict:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO private_listings (
+                source_url, title, location_text, teryt, price_pln, area_m2,
+                price_per_m2, seller_type, seller_signals, rcn_median_per_m2,
+                discount_pct, is_opportunity, raw_excerpt
+            )
+            VALUES (
+                %(source_url)s, %(title)s, %(location_text)s, %(teryt)s, %(price_pln)s, %(area_m2)s,
+                %(price_per_m2)s, %(seller_type)s, %(seller_signals)s, %(rcn_median_per_m2)s,
+                %(discount_pct)s, %(is_opportunity)s, %(raw_excerpt)s
+            )
+            RETURNING id, created_at
+            """,
+            {
+                "source_url": item.get("source_url"),
+                "title": item.get("title"),
+                "location_text": item.get("location_text"),
+                "teryt": item.get("teryt"),
+                "price_pln": item.get("price_pln"),
+                "area_m2": item.get("area_m2"),
+                "price_per_m2": item.get("price_per_m2"),
+                "seller_type": item.get("seller_type"),
+                "seller_signals": item.get("seller_signals")
+                if isinstance(item.get("seller_signals"), str)
+                else ", ".join(item.get("seller_signals") or []),
+                "rcn_median_per_m2": item.get("rcn_median_per_m2"),
+                "discount_pct": item.get("discount_pct"),
+                "is_opportunity": bool(item.get("is_opportunity")),
+                "raw_excerpt": item.get("raw_excerpt"),
+            },
+        ).fetchone()
+        conn.commit()
+    saved = dict(item)
+    saved["id"] = row["id"]
+    saved["created_at"] = row["created_at"].isoformat()
+    saved["saved"] = True
+    return saved
+
+
+def list_private_listings(*, only_private: bool = False, only_opportunities: bool = False) -> list[dict]:
+    ensure_db()
+    clauses = ["TRUE"]
+    if only_private:
+        clauses.append("seller_type = 'prywatne'")
+    if only_opportunities:
+        clauses.append("is_opportunity = TRUE")
+    query = f"""
+        SELECT
+            id, source_url, title, location_text, teryt, price_pln, area_m2,
+            price_per_m2, seller_type, seller_signals, rcn_median_per_m2,
+            discount_pct, is_opportunity, raw_excerpt, created_at
+        FROM private_listings
+        WHERE {" AND ".join(clauses)}
+        ORDER BY created_at DESC, id DESC
+        LIMIT 200
+    """
+    with connect() as conn:
+        rows = conn.execute(query).fetchall()
+    return [_listing_row(row) for row in rows]
+
+
+def get_private_listing(listing_id: int) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                id, source_url, title, location_text, teryt, price_pln, area_m2,
+                price_per_m2, seller_type, seller_signals, rcn_median_per_m2,
+                discount_pct, is_opportunity, raw_excerpt, created_at
+            FROM private_listings
+            WHERE id = %s
+            """,
+            (listing_id,),
+        ).fetchone()
+    if not row:
+        return None
+    return _listing_row(row)
+
+
+def delete_private_listing(listing_id: int) -> bool:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            "DELETE FROM private_listings WHERE id = %s RETURNING id",
+            (listing_id,),
+        ).fetchone()
+        conn.commit()
+    return row is not None
+
+
+def parcels_with_rcn_for_location(
+    *,
+    gmina: str | None = None,
+    powiat: str | None = None,
+    location_text: str | None = None,
+) -> list[dict]:
+    """Zapisane mediany RCN dla gminy albo powiatu. Pusta lista, gdy nic nie pasuje."""
+    ensure_db()
+    commune = _place_key(gmina)
+    county = _place_key(powiat)
+    blob = _place_key(location_text)
+    if not commune and not county and not blob:
+        return []
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT teryt, commune, county, rcn_median_per_m2
+            FROM parcels
+            WHERE rcn_median_per_m2 IS NOT NULL
+            ORDER BY analyzed_at DESC
+            LIMIT 500
+            """
+        ).fetchall()
+    matched = []
+    for row in rows:
+        row_commune = _place_key(row.get("commune"))
+        row_county = _place_key(row.get("county"))
+        hit = False
+        if commune and row_commune and (commune == row_commune or commune in row_commune or row_commune in commune):
+            hit = True
+        elif county and row_county and (county in row_county or row_county in county):
+            hit = True
+        elif blob:
+            if row_commune and row_commune in blob:
+                hit = True
+            elif row_county and row_county in blob:
+                hit = True
+        if hit:
+            matched.append(
+                {
+                    "teryt": row["teryt"],
+                    "commune": row["commune"],
+                    "county": row["county"],
+                    "rcn_median_per_m2": _num(row["rcn_median_per_m2"]),
+                }
+            )
+    return matched
+
+
+def _listing_row(row: dict) -> dict:
+    item = dict(row)
+    for key in ("price_pln", "area_m2", "price_per_m2", "rcn_median_per_m2", "discount_pct"):
+        if item.get(key) is not None:
+            item[key] = float(item[key])
+    if item.get("created_at") is not None:
+        item["created_at"] = item["created_at"].isoformat()
+    item["is_opportunity"] = bool(item.get("is_opportunity"))
+    return item
+
+
+def _place_key(value: str | None) -> str:
+    text = (value or "").strip().lower()
+    for prefix in ("gmina ", "gm. ", "gm ", "powiat ", "pow. ", "pow "):
+        if text.startswith(prefix):
+            text = text[len(prefix) :]
+    return re_sub_spaces(text)
+
+
+def re_sub_spaces(value: str) -> str:
+    return " ".join(value.split())
+
+
 def _subscriber_dict(row: dict, *, inserted: bool) -> dict:
     return {
         "id": row["id"],

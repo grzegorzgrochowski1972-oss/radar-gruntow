@@ -31,7 +31,10 @@
         <input id="query" name="query" autocomplete="off" placeholder="TERYT, np. 140605_5.0041.26, albo obręb i numer" />
         <button type="submit" id="search-btn">Prześwietl</button>
       </form>
-      <p class="ghostlink">Wersja testowa</p>
+      <div class="top-actions">
+        <button type="button" id="listings-open" class="listings-open">Ogłoszenia prywatne i alerty</button>
+        <p class="ghostlink">Wersja testowa</p>
+      </div>
     </header>
     <div class="workspace">
       <aside class="side">
@@ -110,6 +113,38 @@
         <article id="card" class="card" hidden></article>
       </div>
     </div>
+    <aside id="listings-drawer" class="listings-drawer" hidden aria-label="Ogłoszenia prywatne i alerty">
+      <div class="listings-drawer-head">
+        <div>
+          <h2>Ogłoszenia prywatne i alerty</h2>
+          <p class="note">Wklej link albo treść oferty, którą sam otworzyłeś. Nie skanuję portali w tle i nie zgaduję ceny, powierzchni ani TERYT.</p>
+        </div>
+        <button type="button" id="listings-close" class="layer-toggle">Zamknij</button>
+      </div>
+      <p class="note listings-help">Na OLX albo Otodom ustaw darmowy alert z filtrem „Prywatne”. Wklej treść maila tutaj albo przekaż go webhookiem na <code>POST /api/listings/inbound</code>.</p>
+      <form id="listing-form" class="listing-form">
+        <label class="field">Link do ogłoszenia
+          <input name="url" maxlength="2000" placeholder="https://www.olx.pl/…" />
+        </label>
+        <label class="field">Tekst ogłoszenia albo treść alertu
+          <textarea name="text" rows="6" maxlength="50000" placeholder="Wklej opis, cenę, powierzchnię i ewentualny TERYT"></textarea>
+        </label>
+        <button type="submit" class="filterbtn accent" id="listing-eval-btn">Oceń ogłoszenie</button>
+      </form>
+      <p id="listing-status" class="note" hidden></p>
+      <div id="listing-review" hidden></div>
+      <section class="saved-listings">
+        <div class="sidehead">
+          <h2>Zapisane ogłoszenia</h2>
+          <span id="listing-count" class="count">0</span>
+        </div>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="filter-private" checked /> Tylko prywatne</label>
+          <label class="toggle"><input type="checkbox" id="filter-opportunities" /> Tylko okazje (≥30%)</label>
+        </div>
+        <ul id="listing-list" class="listing-list"></ul>
+      </section>
+    </aside>
   </div>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="/static/app.js"></script>
