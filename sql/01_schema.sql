@@ -64,6 +64,10 @@ CREATE TABLE IF NOT EXISTS subscribers (
     telegram_chat_id BIGINT,
     telegram_linked_at TIMESTAMPTZ,
     access_token_hash TEXT,
+    plan_code TEXT DEFAULT 'trial',
+    paid_started_at TIMESTAMPTZ,
+    paid_ends_at TIMESTAMPTZ,
+    promo_used BOOLEAN DEFAULT FALSE,
     CONSTRAINT subscribers_email_unique UNIQUE (email)
 );
 
@@ -72,6 +76,22 @@ ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMPTZ;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_chat_id BIGINT;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_linked_at TIMESTAMPTZ;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS access_token_hash TEXT;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS plan_code TEXT;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS paid_started_at TIMESTAMPTZ;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS paid_ends_at TIMESTAMPTZ;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS promo_used BOOLEAN;
+
+-- Istniejący zapis bez etapu zostaje na trialu. Promocja 199 zł jest jeszcze dostępna.
+UPDATE subscribers
+SET plan_code = 'trial'
+WHERE plan_code IS NULL OR BTRIM(plan_code) = '';
+
+UPDATE subscribers
+SET promo_used = FALSE
+WHERE promo_used IS NULL;
+
+ALTER TABLE subscribers ALTER COLUMN plan_code SET DEFAULT 'trial';
+ALTER TABLE subscribers ALTER COLUMN promo_used SET DEFAULT FALSE;
 
 CREATE INDEX IF NOT EXISTS idx_subscribers_created
     ON subscribers (created_at DESC);

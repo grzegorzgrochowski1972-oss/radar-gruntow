@@ -85,6 +85,8 @@ document.getElementById("subscribe-form").addEventListener("submit", submitSubsc
 const subscriberTokenKey = "radar-gruntow-token";
 refreshSubscription();
 bindListingsPanel();
+bindPlansPanel();
+loadPlansCatalog();
 
 async function runAnalyze(body) {
   setBusy(true, "Pobieram działkę z ULDK i usług publicznych. To zwykle kilkanaście sekund.");
@@ -646,7 +648,8 @@ async function submitSubscriber(event) {
     if (!response.ok) throw new Error(errorDetail(payload));
     if (payload.access_token) localStorage.setItem(subscriberTokenKey, payload.access_token);
     showSubscribe(payload.message || "Adres został zapisany.", false);
-    if (payload.trial) renderTrial(payload.trial);
+    if (payload.plan) renderPlan(payload.plan);
+    else if (payload.trial) renderTrial(payload.trial);
     if (payload.telegram) renderTelegram(payload.telegram);
   } catch (error) {
     showSubscribe(error.message || "Nie udało się zapisać adresu.", true);
@@ -680,6 +683,7 @@ async function refreshSubscription() {
   const token = localStorage.getItem(subscriberTokenKey);
   if (!token) {
     document.getElementById("trial-panel").hidden = true;
+    document.getElementById("plan-panel").hidden = true;
     if (configured) {
       telegramPanel.innerHTML = `<p class="note">Zapisz adres, a potem pokażę jednorazowy kod. Otworzysz nim bota i naciśniesz Start.</p>`;
     }
@@ -691,13 +695,15 @@ async function refreshSubscription() {
     if (response.status === 401) {
       localStorage.removeItem(subscriberTokenKey);
       document.getElementById("trial-panel").hidden = true;
+      document.getElementById("plan-panel").hidden = true;
       if (!configured) {
         telegramPanel.innerHTML = `<p class="trial-flag wait">Telegram nie jest jeszcze podłączony.</p>`;
       }
       return;
     }
     if (!response.ok) return;
-    renderTrial(payload.trial);
+    if (payload.plan) renderPlan(payload.plan);
+    else renderTrial(payload.trial);
     renderTelegram(payload.telegram);
   } catch {
     /* Zostaw ostatni komunikat. Zapis ceny i karta działki działają dalej. */
@@ -715,6 +721,143 @@ function renderTrial(trial) {
   panel.innerHTML = `<p class="trial-flag ${kind}">${escapeHtml(trial.message)}</p>`;
 }
 
+function renderPlan(plan) {
+  const panel = document.getElementById("plan-panel");
+  const trialPanel = document.getElementById("trial-panel");
+  if (!plan || !plan.message) {
+    panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+  trialPanel.hidden = true;
+  const kind = plan.active ? "yes" : "no";
+  const promo = plan.promo_available
+    ? "Rabat 100 zł na pierwszy miesiąc jeszcze przysługuje."
+    : "Rabat 100 zł na pierwszy miesiąc został już wykorzystany.";
+  const nextAmount = plan.next_charge_pln == null ? "—" : `${plan.next_charge_pln} zł`;
+  const nextWhen = plan.next_charge_at ? formatPlanDate(plan.next_charge_at) : "po zakończeniu bieżącego etapu";
+  const actions = [];
+  if (plan.can_activate_promo) {
+    actions.push(`<button type="button" class="filterbtn accent" data-plan="promo">Aktywuj 1. miesiąc za 199 zł</button>`);
+  }
+  if (plan.can_activate_regular) {
+    const label = plan.plan_code === "regular"
+      ? "Odnów plan regularny 299 zł/mies."
+      : "Przejdź na plan regularny 299 zł/mies.";
+    actions.push(`<button type="button" class="filterbtn accent" data-plan="regular">${label}</button>`);
+  }
+  panel.innerHTML = `
+    <h3>Aktualny abonament</h3>
+    <p class="trial-flag ${kind}">${escapeHtml(plan.message)}</p>
+    <div class="plan-meta">
+      <div><span>Plan</span><b>${escapeHtml(plan.plan_name || "")}</b></div>
+      <div><span>Status</span><b>${plan.active ? "aktywny" : "wygasły"}</b></div>
+      <div><span>Pozostało</span><b>${escapeHtml(String(plan.days_remaining ?? 0))} dni</b></div>
+      <div><span>Kolejne odnowienie</span><b>${escapeHtml(nextAmount)} · ${escapeHtml(nextWhen)}</b></div>
+      <div><span>Rabat na 1. miesiąc</span><b>${plan.promo_available ? "przysługuje" : "wykorzystany"}</b></div>
+    </div>
+    <p class="note">${escapeHtml(promo)}</p>
+    <p class="note">${escapeHtml(plan.payments_note || "Płatności online są w trybie testowym i nie pobierają realnych środków.")}</p>
+    <div class="plan-actions">${actions.join("")}</div>`;
+  panel.querySelectorAll("[data-plan]").forEach((button) => {
+    button.addEventListener("click", () => activateTestPlan(button.getAttribute("data-plan"), button));
+  });
+}
+
+function formatPlanDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString("pl-PL");
+}
+
+async function activateTestPlan(plan, button) {
+  if (!plan) return;
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/subscription/test-plan", {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ plan }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(errorDetail(payload));
+    showSubscribe(payload.message || "Etap abonamentu został zmieniony w trybie testowym.", false);
+    if (payload.plan) renderPlan(payload.plan);
+    if (payload.telegram) renderTelegram(payload.telegram);
+  } catch (error) {
+    showSubscribe(error.message || "Nie udało się przełączyć etapu abonamentu.", true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+let plansCatalog = null;
+
+function bindPlansPanel() {
+  const modal = document.getElementById("plans-modal");
+  const openers = [document.getElementById("plans-open"), document.getElementById("plans-open-panel")];
+  const closeBtn = document.getElementById("plans-close");
+  if (!modal) return;
+  openers.forEach((button) => {
+    if (button) button.addEventListener("click", () => openPlansModal());
+  });
+  if (closeBtn) closeBtn.addEventListener("click", closePlansModal);
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) closePlansModal();
+  });
+}
+
+async function loadPlansCatalog() {
+  try {
+    const response = await fetch("/api/plans");
+    if (!response.ok) return;
+    plansCatalog = await response.json();
+    renderPlansCatalog(plansCatalog);
+  } catch {
+    /* Cennik pojawi się przy kolejnym otwarciu, gdy API odpowie. */
+  }
+}
+
+function renderPlansCatalog(catalog) {
+  const cards = document.getElementById("plans-cards");
+  const note = document.getElementById("plans-test-note");
+  if (!cards || !catalog) return;
+  if (note && catalog.payments_note) note.textContent = catalog.payments_note;
+  cards.innerHTML = (catalog.items || []).map((item) => {
+    const featured = item.code === "promo" ? " featured" : "";
+    const was = item.compare_at_pln
+      ? `<span class="was">${escapeHtml(String(item.compare_at_pln))} zł</span>`
+      : "";
+    const badge = item.discount_pln
+      ? `<span class="plan-badge">-${escapeHtml(String(item.discount_pln))} zł na pierwszy miesiąc</span>`
+      : "";
+    const price = item.price_pln === 0 ? "0 zł" : `${item.price_pln} zł`;
+    const period = item.code === "regular" ? "/ mies." : item.code === "trial" ? "/ 7 dni" : "/ 30 dni";
+    const features = (item.features || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+    return `
+      <article class="plan-card${featured}">
+        <span class="step">Etap ${escapeHtml(String(item.step))}</span>
+        <h3>${escapeHtml(item.short_name || item.name)}</h3>
+        <div class="plan-price">${was}<span class="now">${escapeHtml(price)} ${escapeHtml(period)}</span>${badge}</div>
+        <p class="note">${escapeHtml(item.summary || "")}</p>
+        <ul>${features}</ul>
+      </article>`;
+  }).join("");
+}
+
+function openPlansModal() {
+  const modal = document.getElementById("plans-modal");
+  if (!modal) return;
+  if (!plansCatalog) loadPlansCatalog();
+  else renderPlansCatalog(plansCatalog);
+  modal.hidden = false;
+}
+
+function closePlansModal() {
+  const modal = document.getElementById("plans-modal");
+  if (modal) modal.hidden = true;
+}
+
 function renderTelegram(telegram) {
   const panel = document.getElementById("telegram-panel");
   if (!telegram || !telegram.configured) {
@@ -722,7 +865,7 @@ function renderTelegram(telegram) {
     return;
   }
   if (telegram.linked) {
-    panel.innerHTML = `<p class="trial-flag yes">${escapeHtml(telegram.message || "Telegram jest powiązany z tym zapisem.")} Wiadomość o okazji pójdzie tylko w trakcie aktywnego okresu próbnego i tylko raz dla tej samej ceny.</p>`;
+    panel.innerHTML = `<p class="trial-flag yes">${escapeHtml(telegram.message || "Telegram jest powiązany z tym zapisem.")} Wiadomość o okazji pójdzie tylko przy aktywnym abonamencie (trial, pierwszy miesiąc 199 zł albo plan 299 zł/mies.) i tylko raz dla tej samej ceny.</p>`;
     return;
   }
   panel.innerHTML = `

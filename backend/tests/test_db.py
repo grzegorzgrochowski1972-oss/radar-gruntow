@@ -27,7 +27,8 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
             FROM information_schema.columns
             WHERE table_name = 'subscribers'
               AND column_name IN (
-                'trial_started_at', 'trial_ends_at', 'telegram_chat_id', 'access_token_hash'
+                'trial_started_at', 'trial_ends_at', 'telegram_chat_id', 'access_token_hash',
+                'plan_code', 'paid_started_at', 'paid_ends_at', 'promo_used'
               )
             """
         ).fetchall()
@@ -45,6 +46,10 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
         "trial_ends_at",
         "telegram_chat_id",
         "access_token_hash",
+        "plan_code",
+        "paid_started_at",
+        "paid_ends_at",
+        "promo_used",
     }
 
 

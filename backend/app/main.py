@@ -20,6 +20,7 @@ from app.services import client, fetch_parcel
 from app.wms_proxy import map_layers_for_gmina, render_tile
 from app.config import STATIC_DIR
 from app.db import (
+    activate_subscriber_plan,
     create_link_code,
     delete_private_listing,
     get_parcel,
@@ -55,6 +56,14 @@ from app.telegram import (
     new_link_code,
     start_polling,
     telegram_configured,
+)
+from app.plans import (
+    PAYMENTS_NOTE,
+    PlanError,
+    assert_can_activate,
+    catalog_payload,
+    paid_window,
+    plan_status,
 )
 from app.tenders import tender_status
 from app.trial import trial_status, trial_window
@@ -96,6 +105,10 @@ class SubscriberIn(BaseModel):
     discount_threshold_pct: float = Field(default=OPPORTUNITY_DISCOUNT_PCT, ge=0, le=100)
     area: str | None = Field(default=None, max_length=200)
     filters: dict[str, Any] | None = None
+
+
+class TestPlanIn(BaseModel):
+    plan: str = Field(min_length=3, max_length=40)
 
 
 class ListingEvaluateIn(BaseModel):
@@ -285,33 +298,67 @@ def post_subscriber(body: SubscriberIn):
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
     trial = trial_status(saved["trial_started_at"], saved["trial_ends_at"])
+    plan = plan_status(saved)
     threshold = _format_threshold(saved["discount_threshold_pct"])
     if saved["inserted"]:
         message = (
             f"Adres został zapisany. Uruchomiono 7-dniowy okres próbny. {trial['message']} "
-            f"Próg rabatu to {threshold}%."
+            f"Próg rabatu to {threshold}%. Po trialu pierwszy miesiąc kosztuje 199 zł, potem 299 zł/mies."
         )
     else:
         message = (
-            f"Ten adres był już zapisany. Zaktualizowano próg rabatu do {threshold}%. {trial['message']}"
+            f"Ten adres był już zapisany. Zaktualizowano próg rabatu do {threshold}%. {plan['message']}"
         )
-    return {
-        "ok": True,
-        "saved": True,
-        "updated": not saved["inserted"],
-        "discount_threshold_pct": saved["discount_threshold_pct"],
-        "area": saved["area"],
-        "message": message,
-        "access_token": raw_token,
-        "trial": trial,
-        "telegram": _telegram_view(saved),
-    }
+    payload = _subscription_payload(saved)
+    payload.update(
+        {
+            "ok": True,
+            "saved": True,
+            "updated": not saved["inserted"],
+            "message": message,
+            "access_token": raw_token,
+        }
+    )
+    return payload
+
+
+@app.get("/api/plans")
+def plans_catalog():
+    return catalog_payload()
 
 
 @app.get("/api/subscription")
 def subscription(authorization: str | None = Header(default=None)):
     saved = _subscriber_from_authorization(authorization)
     return _subscription_payload(saved)
+
+
+@app.post("/api/subscription/test-plan")
+def subscription_test_plan(body: TestPlanIn, authorization: str | None = Header(default=None)):
+    saved = _subscriber_from_authorization(authorization)
+    try:
+        target = assert_can_activate(saved, body.plan)
+    except PlanError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    started_at, ends_at = paid_window()
+    promo_used = True
+    try:
+        updated = activate_subscriber_plan(
+            saved["id"],
+            target,
+            started_at,
+            ends_at,
+            promo_used=promo_used,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    payload = _subscription_payload(updated)
+    payload["ok"] = True
+    payload["test_mode"] = True
+    payload["message"] = (
+        f"W trybie testowym aktywowano: {payload['plan']['plan_name']}. {PAYMENTS_NOTE}"
+    )
+    return payload
 
 
 @app.get("/api/telegram")
@@ -774,10 +821,16 @@ def _bearer(authorization: str | None) -> str:
 
 
 def _subscription_payload(saved: dict) -> dict:
+    plan = plan_status(saved)
     return {
         "discount_threshold_pct": saved["discount_threshold_pct"],
         "area": saved["area"],
         "trial": trial_status(saved["trial_started_at"], saved["trial_ends_at"]),
+        "plan": plan,
+        "payments": {
+            "mode": "test",
+            "note": PAYMENTS_NOTE,
+        },
         "telegram": _telegram_view(saved),
     }
 
