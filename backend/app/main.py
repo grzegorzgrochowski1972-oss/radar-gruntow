@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import re
@@ -28,9 +29,17 @@ from app.auth import (
     session_token_from_request,
     set_session_cookie,
 )
-from app.config import PASSWORD_MIN_LENGTH, STATIC_DIR, legal_settings
+from app.billing import (
+    BillingError,
+    billing_config_for_user,
+    handle_paynow_notification,
+    order_status_for_user,
+    start_checkout,
+)
+from app.config import PASSWORD_MIN_LENGTH, STATIC_DIR, legal_settings, paynow_enabled
 from app.email_service import send_password_reset_email, send_welcome_email
-from app.legal import privacy_html, regulamin_html
+from app.legal import privacy_html, provider_identity_html, regulamin_html
+from app.paynow_service import verify_webhook_signature
 from app.seo import (
     ROBOTS_TXT,
     SITEMAP_XML,
@@ -93,6 +102,7 @@ from app.telegram import (
 )
 from app.plans import (
     PAYMENTS_NOTE,
+    PAYMENTS_PENDING_NOTE,
     PlanError,
     assert_can_activate,
     catalog_payload,
@@ -567,12 +577,74 @@ def subscription(request: Request, authorization: str | None = Header(default=No
     return _subscription_payload(saved)
 
 
+@app.get("/api/billing/config")
+def billing_config(request: Request):
+    user = current_user(request)
+    try:
+        return billing_config_for_user(user)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+
+
+@app.post("/api/billing/checkout")
+def billing_checkout(request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Aby opłacić dostęp, należy się zalogować lub założyć konto.")
+    try:
+        return start_checkout(user)
+    except BillingError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+
+
+@app.get("/api/billing/orders/{order_id}")
+def billing_order(order_id: str, request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Aby sprawdzić płatność, należy się zalogować.")
+    try:
+        return order_status_for_user(user, order_id)
+    except BillingError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+
+
+@app.post("/api/billing/paynow/webhook")
+async def billing_paynow_webhook(request: Request):
+    raw = await request.body()
+    signature = request.headers.get("Signature") or request.headers.get("signature")
+    if not verify_webhook_signature(raw, signature):
+        raise HTTPException(status_code=400, detail="Nieprawidłowy podpis powiadomienia Paynow.")
+    try:
+        payload = json.loads(raw.decode("utf-8") or "{}")
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Nie udało się odczytać powiadomienia Paynow.") from exc
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Nie udało się odczytać powiadomienia Paynow.")
+    try:
+        return handle_paynow_notification(payload)
+    except BillingError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+
+
 @app.post("/api/subscription/test-plan")
 def subscription_test_plan(
     body: TestPlanIn,
     request: Request,
     authorization: str | None = Header(default=None),
 ):
+    if paynow_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail="Testowe przełączenie planu jest wyłączone. Dostęp opłaca się przez Paynow.",
+        )
     saved = _subscriber_from_request(request, authorization)
     try:
         target = assert_can_activate(saved, body.plan)
@@ -1142,8 +1214,8 @@ def _subscription_payload(saved: dict) -> dict:
         "trial": trial_status(saved["trial_started_at"], saved["trial_ends_at"]),
         "plan": plan,
         "payments": {
-            "mode": "test",
-            "note": PAYMENTS_NOTE,
+            "mode": "paynow" if paynow_enabled() else "pending",
+            "note": PAYMENTS_NOTE if paynow_enabled() else PAYMENTS_PENDING_NOTE,
         },
         "telegram": _telegram_view(saved),
     }
@@ -1173,8 +1245,9 @@ def _format_threshold(value: float | None) -> str:
 def index():
     page = Path(STATIC_DIR) / "index.html"
     html = page.read_text(encoding="utf-8")
-    email = legal_settings()["email"]
-    html = html.replace("{{LEGAL_EMAIL}}", email)
+    legal = legal_settings()
+    html = html.replace("{{LEGAL_EMAIL}}", legal["email"])
+    html = html.replace("{{LEGAL_IDENTITY}}", provider_identity_html(legal))
     return HTMLResponse(html)
 
 

@@ -29,8 +29,24 @@ def privacy_html() -> str:
     )
 
 
+def provider_identity_html(legal: dict[str, str]) -> str:
+    name = escape(legal["company_name"])
+    nip = escape(legal["nip"])
+    address = escape(legal["address"])
+    email = escape(legal["email"])
+    phone = escape(legal["phone"])
+    ids = f"NIP: {nip}"
+    if legal.get("regon"):
+        ids += f", REGON: {escape(legal['regon'])}"
+    return (
+        f"{name}, {ids}, adres: {address}, "
+        f"e-mail: <a href=\"mailto:{email}\">{email}</a>, telefon: {phone}"
+    )
+
+
 def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
     email = escape(legal["email"])
+    identity = provider_identity_html(legal)
     return f"""<!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -77,6 +93,7 @@ def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
       {body}
     </article>
     <footer>
+      <div>{identity}</div>
       <a href="/regulamin">Regulamin</a>
       ·
       <a href="/polityka-prywatnosci">Polityka prywatności</a>
@@ -90,14 +107,11 @@ def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
 
 
 def _regulamin_body(legal: dict[str, str]) -> str:
-    name = escape(legal["company_name"])
-    nip = escape(legal["nip"])
-    address = escape(legal["address"])
     email = escape(legal["email"])
-    phone = escape(legal["phone"])
+    identity = provider_identity_html(legal)
     return f"""
       <h2>1. Dane usługodawcy i definicje</h2>
-      <p>Usługodawcą jest {name}, prowadząca działalność gospodarczą, NIP: {nip}, adres: {address}, e-mail: <a href="mailto:{email}">{email}</a>, telefon: {phone}.</p>
+      <p>Usługodawcą jest {identity}.</p>
       <p>Użyte w Regulaminie określenia oznaczają:</p>
       <ul>
         <li><strong>Serwis</strong> — serwis internetowy Ar — Radar gruntów dostępny pod adresem https://radargruntow.pl.</li>
@@ -116,21 +130,23 @@ def _regulamin_body(legal: dict[str, str]) -> str:
       <p>Rejestracja Konta wymaga podania adresu e-mail, hasła o długości co najmniej 8 znaków oraz akceptacji Regulaminu i Polityki prywatności. Konto jest aktywowane po poprawnym utworzeniu. Zakazane jest korzystanie z Serwisu w sposób sprzeczny z prawem, próba nieuprawnionego dostępu do Kont innych osób oraz zakłócanie działania Serwisu.</p>
       <p>Hasło jest przechowywane wyłącznie w postaci skrótu. Link do zmiany hasła jest ważny przez 60 minut.</p>
 
-      <h2>4. Plany i płatności</h2>
-      <p>Abonament obejmuje trzy etapy:</p>
+      <h2>4. Plany, ceny i płatności</h2>
+      <p>Abonament obejmuje trzy etapy. Ceny są podane w złotych polskich (PLN):</p>
       <ul>
         <li>7-dniowy bezpłatny okres próbny — 0 zł, bez podawania karty;</li>
-        <li>plan promocyjny — 199 zł za pierwszy miesiąc;</li>
-        <li>plan standardowy — 299 zł miesięcznie.</li>
+        <li>pierwszy płatny okres 30 dni — 199 zł (jednorazowa promocja);</li>
+        <li>kolejne okresy 30 dni — 299 zł.</li>
       </ul>
-      <p>Z płatnego planu można zrezygnować w dowolnym momencie przed rozpoczęciem kolejnego okresu rozliczeniowego. Rezygnacja zachowuje dostęp do końca już opłaconego okresu. Do czasu uruchomienia płatności online zmiana etapu działa w trybie testowym i nie pobiera realnych środków.</p>
+      <p>Płatności online (BLIK, szybkie przelewy, karty Visa i Mastercard, Apple Pay, Google Pay) są przetwarzane przez Paynow (mElements S.A., Grupa mBank). Po wyborze płatności następuje przekierowanie do operatora. Dane karty nie są przechowywane w Serwisie.</p>
+      <p>Dostęp do usługi cyfrowej jest aktywowany automatycznie i niezwłocznie po potwierdzeniu płatności przez operatora. Okres dostępu trwa 30 dni od przedłużenia, z uwzględnieniem niewykorzystanego, już opłaconego czasu.</p>
+      <p>Z płatnego planu można zrezygnować w dowolnym momencie przed rozpoczęciem kolejnego okresu rozliczeniowego. Rezygnacja zachowuje dostęp do końca już opłaconego okresu.</p>
 
       <h2>5. Charakter informacyjny danych</h2>
       <p>Dane pochodzące z rejestrów publicznych (EGiB, RCN, MPZP, Plan Ogólny, GUGiK) oraz szacunki marży mają wyłącznie charakter poglądowy i informacyjny. Nie stanowią operatu szacunkowego, wyceny rzeczoznawcy majątkowego ani porady prawnej lub inwestycyjnej. Przed decyzją inwestycyjną dokumenty źródłowe i stan prawny działki wymagają samodzielnej weryfikacji.</p>
 
-      <h2>6. Prawo odstąpienia od umowy i reklamacje</h2>
+      <h2>6. Prawo odstąpienia od umowy, reklamacje i zwroty</h2>
       <p>Konsument oraz osoba fizyczna prowadząca działalność gospodarczą, gdy umowa nie ma dla niej charakteru zawodowego, może odstąpić od umowy zawartej na odległość w terminie 14 dni bez podawania przyczyny, z zastrzeżeniem przepisów o świadczeniu usług cyfrowych i rozpoczęciu spełniania świadczenia za wyraźną zgodą.</p>
-      <p>Reklamacje dotyczące działania Serwisu składa się na adres <a href="mailto:{email}">{email}</a>. Reklamacja zostanie rozpatrzona w ciągu 14 dni od jej otrzymania. W zgłoszeniu warto podać adres e-mail Konta oraz opis problemu.</p>
+      <p>Reklamacje i wnioski o zwrot składa się na adres <a href="mailto:{email}">{email}</a>. Reklamacja zostanie rozpatrzona w ciągu 14 dni od jej otrzymania. W zgłoszeniu warto podać adres e-mail Konta, datę płatności oraz opis problemu. Uznany zwrot jest realizowany tą samą drogą płatności, o ile operator płatności na to pozwala.</p>
 
       <h2>7. Postanowienia końcowe</h2>
       <p>Regulamin obowiązuje od {EFFECTIVE_DATE} Usługodawca może zmienić Regulamin z ważnych przyczyn, w szczególności przy zmianie zakresu usług albo przepisów prawa. O zmianie posiadacze Konta zostaną poinformowani w Serwisie albo na adres e-mail Konta. W sprawach nieuregulowanych stosuje się prawo polskie.</p>
@@ -138,14 +154,11 @@ def _regulamin_body(legal: dict[str, str]) -> str:
 
 
 def _privacy_body(legal: dict[str, str]) -> str:
-    name = escape(legal["company_name"])
-    nip = escape(legal["nip"])
-    address = escape(legal["address"])
     email = escape(legal["email"])
-    phone = escape(legal["phone"])
+    identity = provider_identity_html(legal)
     return f"""
       <h2>1. Administrator danych osobowych</h2>
-      <p>Administratorem danych osobowych jest {name}, NIP: {nip}, adres: {address}, e-mail: <a href="mailto:{email}">{email}</a>, telefon: {phone}.</p>
+      <p>Administratorem danych osobowych jest {identity}.</p>
       <p>W sprawach dotyczących ochrony danych osobowych kontakt odbywa się pod adresem <a href="mailto:{email}">{email}</a>.</p>
 
       <h2>2. Zakres przetwarzanych danych</h2>
@@ -154,6 +167,7 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>adres e-mail;</li>
         <li>hasło przechowywane wyłącznie w postaci skrótu (zaszyfrowane / zahaszowane);</li>
         <li>status subskrypcji, etap planu i daty okresu próbnego albo płatnego;</li>
+        <li>identyfikatory płatności, kwota, waluta i status transakcji Paynow;</li>
         <li>powiązany identyfikator czatu Telegram, jeśli powiadomienia zostaną włączone;</li>
         <li>zapisane filtry, alerty i ogłoszenia prywatne przekazane przez Usługobiorcę;</li>
         <li>logi techniczne niezbędne do działania i bezpieczeństwa Serwisu.</li>
@@ -162,7 +176,8 @@ def _privacy_body(legal: dict[str, str]) -> str:
       <h2>3. Cele i podstawy prawne przetwarzania</h2>
       <ul>
         <li>założenie i obsługa Konta, okresu próbnego i abonamentu — art. 6 ust. 1 lit. b RODO (wykonanie umowy);</li>
-        <li>wysyłka wiadomości transakcyjnych, w tym potwierdzenia rejestracji i linku do zmiany hasła — art. 6 ust. 1 lit. b RODO;</li>
+        <li>obsługa płatności i rozliczeń — art. 6 ust. 1 lit. b oraz lit. c RODO;</li>
+        <li>wysyłka wiadomości transakcyjnych, w tym potwierdzenia rejestracji, płatności i linku do zmiany hasła — art. 6 ust. 1 lit. b RODO;</li>
         <li>obowiązki prawne, w tym rozliczenia i reklamacje — art. 6 ust. 1 lit. c RODO;</li>
         <li>zapewnienie bezpieczeństwa Serwisu, dochodzenie roszczeń i zapobieganie nadużyciom — art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes administratora).</li>
       </ul>
@@ -174,12 +189,12 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>Neon — baza danych;</li>
         <li>Resend — dostawca poczty transakcyjnej;</li>
         <li>Telegram — opcjonalne powiadomienia, wyłącznie po powiązaniu czatu;</li>
-        <li>Stripe — obsługa płatności po uruchomieniu płatności online.</li>
+        <li>Paynow (mElements S.A., Grupa mBank) — obsługa płatności online (BLIK, szybkie przelewy, karty Visa i Mastercard, Apple Pay, Google Pay).</li>
       </ul>
       <p>Dane nie są sprzedawane. Przekazanie poza Europejski Obszar Gospodarczy następuje wyłącznie wtedy, gdy dany dostawca stosuje mechanizm zgodny z RODO.</p>
 
       <h2>5. Okres przechowywania i prawa osoby, której dane dotyczą</h2>
-      <p>Dane Konta są przechowywane przez czas posiadania Konta, a po jego usunięciu przez okres przedawnienia ewentualnych roszczeń. Logi techniczne są przechowywane przez okres niezbędny do bezpieczeństwa Serwisu. Token sesji i token zmiany hasła wygasają zgodnie z czasem ważności zapisanym w Serwisie.</p>
+      <p>Dane Konta są przechowywane przez czas posiadania Konta, a po jego usunięciu przez okres przedawnienia ewentualnych roszczeń. Dane płatności są przechowywane przez okres wymagany przepisami o rachunkowości i przedawnieniu roszczeń. Logi techniczne są przechowywane przez okres niezbędny do bezpieczeństwa Serwisu. Token sesji i token zmiany hasła wygasają zgodnie z czasem ważności zapisanym w Serwisie.</p>
       <p>Przysługuje prawo dostępu do danych, sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia danych, sprzeciwu wobec przetwarzania opartego na prawnie uzasadnionym interesie oraz wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych. Żądanie można złożyć na adres <a href="mailto:{email}">{email}</a>.</p>
 
       <h2>6. Pliki cookies</h2>

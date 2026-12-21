@@ -87,7 +87,8 @@
         <p class="hint">Filtr ceny używa mediany z RCN dopiero wtedy, gdy są co najmniej 3 porównywalne transakcje. Działka bez rozstrzygnięcia MPZP nie wpada w filtr „bez MPZP”.</p>
         <section class="subscribe" id="subscribe">
           <h2>Abonament i Telegram</h2>
-          <p class="note">Zapis adresu albo założenie konta uruchamia 7-dniowy trial za 0 zł. Potem pierwszy miesiąc kosztuje 199 zł (rabat 100 zł od 299 zł), a kolejne miesiące 299 zł. Po zalogowaniu adres, trial, Telegram i alerty są powiązane z kontem. Płatności online są w trybie testowym.</p>
+          <p class="note">Zapis adresu albo założenie konta uruchamia 7-dniowy trial za 0 zł. Potem pierwszy miesiąc kosztuje 199 zł (rabat 100 zł od 299 zł), a kolejne miesiące 299 zł. Po zalogowaniu adres, trial, Telegram i alerty są powiązane z kontem. Płatności online obsługuje Paynow (mBank).</p>
+          <div id="payment-banner" class="payment-banner" hidden></div>
           <button type="button" id="plans-open-panel" class="filterbtn">Zobacz 3 etapy abonamentu</button>
           <form id="subscribe-form">
             <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
@@ -132,7 +133,7 @@
         <p class="map-hint">Kliknij mapę, żeby pobrać działkę z ULDK.</p>
         <div id="empty" class="empty">
           <h2>Wpisz działkę albo kliknij mapę</h2>
-          <p>Dostaniesz kartę z powierzchnią, kształtem, glebą, planowaniem, drogą i orientacyjną ceną z RCN.</p>
+          <p>Karta zawiera powierzchnię, kształt, glebę, planowanie, drogę i orientacyjną cenę z RCN.</p>
           <div class="steps">
             <div class="step"><b>1. Szukaj</b><span>TERYT albo kliknięcie w mapę</span></div>
             <div class="step"><b>2. Oceń</b><span>Warunki działki w jednym widoku</span></div>
@@ -143,6 +144,7 @@
       </div>
     </div>
     <footer class="site-footer">
+      <div class="site-footer-identity">{{LEGAL_IDENTITY}}</div>
       <a href="/regulamin">Regulamin</a>
       <a href="/polityka-prywatnosci">Polityka prywatności</a>
       <a href="mailto:{{LEGAL_EMAIL}}">{{LEGAL_EMAIL}}</a>
@@ -156,8 +158,12 @@
           </div>
           <button type="button" id="plans-close" class="layer-toggle">Zamknij</button>
         </div>
-        <p class="trial-flag wait" id="plans-test-note">Płatności online (Stripe, Przelewy24, BLIK) są w trybie testowym i nie pobierają realnych środków.</p>
+        <p class="trial-flag wait" id="plans-test-note">Płatności online Paynow są w trakcie aktywacji.</p>
         <div id="plans-cards" class="plans-cards"></div>
+        <div class="plan-actions" id="plans-pay-actions">
+          <button type="button" id="plans-pay-btn" class="filterbtn accent">Opłać 30 dni — 199 zł (BLIK / przelew / karta)</button>
+          <p class="note" id="plans-pay-note">Paynow (mBank): BLIK, szybki przelew, karta, Apple Pay, Google Pay.</p>
+        </div>
       </div>
     </div>
     <div id="auth-modal" class="plans-modal" hidden>
@@ -177,14 +183,14 @@
           <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
           <label class="field">Hasło<input type="password" name="password" autocomplete="current-password" required maxlength="200" /></label>
           <button type="submit" class="filterbtn accent">Zaloguj się</button>
-          <button type="button" id="forgot-open" class="auth-link">Nie pamiętasz hasła?</button>
+          <button type="button" id="forgot-open" class="auth-link">Reset hasła</button>
         </form>
         <form id="register-form" class="auth-form" hidden>
           <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
           <label class="field">Hasło (min. 8 znaków)<input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="200" /></label>
           <label class="auth-terms">
             <input type="checkbox" name="accepted_terms" required />
-            <span>Akceptuję <a href="/regulamin" target="_blank" rel="noopener">Regulamin</a> i <a href="/polityka-prywatnosci" target="_blank" rel="noopener">Politykę prywatności</a>.</span>
+            <span>Akceptacja <a href="/regulamin" target="_blank" rel="noopener">Regulaminu</a> i <a href="/polityka-prywatnosci" target="_blank" rel="noopener">Polityki prywatności</a> jest wymagana.</span>
           </label>
           <button type="submit" class="filterbtn accent">Załóż konto i uruchom trial 7 dni</button>
         </form>

@@ -1,7 +1,8 @@
 """3-etapowy model abonamentu: trial, pierwszy miesiąc 199 zł, potem 299 zł/mies.
 
-Płatności są w trybie testowym. Przełączenie etapu nie woła Stripe, Przelewy24
-ani BLIK i nie pobiera realnych środków.
+Płatności online obsługuje Paynow (mBank): BLIK, szybki przelew, karta,
+Apple Pay i Google Pay. Testowe przełączenie etapu zostaje tylko wtedy,
+gdy klucze Paynow nie są jeszcze ustawione.
 """
 
 from __future__ import annotations
@@ -20,11 +21,12 @@ REGULAR_PRICE_PLN = 299
 PROMO_DISCOUNT_PLN = REGULAR_PRICE_PLN - PROMO_PRICE_PLN
 PAID_PERIOD_DAYS = 30
 
-PAYMENTS_MODE = "test"
+PAYMENTS_MODE = "paynow"
 PAYMENTS_NOTE = (
-    "Płatności online (Stripe, Przelewy24, BLIK) są w trybie testowym "
-    "i nie pobierają realnych środków."
+    "Płatności online (BLIK, szybki przelew, karta Visa i Mastercard, Apple Pay, Google Pay) "
+    "obsługuje Paynow (mBank)."
 )
+PAYMENTS_PENDING_NOTE = "Płatności online Paynow są w trakcie aktywacji."
 
 PLAN_CATALOG = (
     {
@@ -91,9 +93,13 @@ class PlanError(ValueError):
 
 
 def catalog_payload() -> dict:
+    from app.config import paynow_enabled
+
+    enabled = paynow_enabled()
     return {
-        "payments_mode": PAYMENTS_MODE,
-        "payments_note": PAYMENTS_NOTE,
+        "payments_mode": PAYMENTS_MODE if enabled else "pending",
+        "payments_note": PAYMENTS_NOTE if enabled else PAYMENTS_PENDING_NOTE,
+        "paynow_enabled": enabled,
         "path": [PLAN_TRIAL, PLAN_PROMO, PLAN_REGULAR],
         "path_label": "0 zł → 199 zł → 299 zł/mies.",
         "items": [dict(item) for item in PLAN_CATALOG],
@@ -143,8 +149,8 @@ def plan_status(subscriber: dict, now: datetime | None = None) -> dict:
             "can_activate_promo": can_activate_promo,
             "can_activate_regular": can_activate_regular,
             "alerts_enabled": view["active"],
-            "payments_mode": PAYMENTS_MODE,
-            "payments_note": PAYMENTS_NOTE,
+            "payments_mode": catalog_payload()["payments_mode"],
+            "payments_note": catalog_payload()["payments_note"],
             "trial": trial,
         }
     )
@@ -318,6 +324,7 @@ __all__ = [
     "PLAN_REGULAR",
     "PLAN_TRIAL",
     "PAYMENTS_NOTE",
+    "PAYMENTS_PENDING_NOTE",
     "PlanError",
     "alerts_allowed",
     "assert_can_activate",

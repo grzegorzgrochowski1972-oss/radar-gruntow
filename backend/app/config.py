@@ -102,10 +102,30 @@ def legal_settings() -> dict[str, str]:
     return {
         "company_name": os.environ.get("LEGAL_COMPANY_NAME") or "Ewa Grochowska",
         "nip": os.environ.get("LEGAL_NIP") or "[NIP do uzupełnienia]",
+        "regon": (os.environ.get("LEGAL_REGON") or "").strip(),
         "address": os.environ.get("LEGAL_ADDRESS") or "ul. Brzozowa 4, 05-503 Baszkówka",
         "email": os.environ.get("LEGAL_EMAIL") or "kontakt@radargruntow.pl",
         "phone": os.environ.get("LEGAL_PHONE") or "+48 603 621 735",
     }
+
+
+def paynow_api_key() -> str:
+    return (os.environ.get("PAYNOW_API_KEY") or "").strip()
+
+
+def paynow_signature_key() -> str:
+    return (os.environ.get("PAYNOW_SIGNATURE_KEY") or "").strip()
+
+
+def paynow_env() -> str:
+    value = (os.environ.get("PAYNOW_ENV") or "production").strip().lower()
+    if value == "sandbox":
+        return "sandbox"
+    return "production"
+
+
+def paynow_enabled() -> bool:
+    return bool(paynow_api_key() and paynow_signature_key())
 
 
 def email_from() -> str:

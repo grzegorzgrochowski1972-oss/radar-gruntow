@@ -739,14 +739,23 @@ def _subscriber_dict(row: dict, *, inserted: bool) -> dict:
     }
 
 
+_USER_COLUMNS = """
+    id, email, password_hash, created_at, accepted_terms_at, is_active,
+    billing_status, paid_until, has_used_first_month_promo
+"""
+
+
 def create_user(email: str, password_hash: str, accepted_terms_at) -> dict:
     ensure_db()
     with connect() as conn:
         row = conn.execute(
-            """
-            INSERT INTO users (email, password_hash, accepted_terms_at, is_active)
-            VALUES (%s, %s, %s, TRUE)
-            RETURNING id, email, created_at, accepted_terms_at, is_active
+            f"""
+            INSERT INTO users (
+                email, password_hash, accepted_terms_at, is_active,
+                billing_status, has_used_first_month_promo
+            )
+            VALUES (%s, %s, %s, TRUE, 'trial', FALSE)
+            RETURNING {_USER_COLUMNS}
             """,
             (email, password_hash, accepted_terms_at),
         ).fetchone()
@@ -758,8 +767,8 @@ def get_user_by_email(email: str) -> dict | None:
     ensure_db()
     with connect() as conn:
         row = conn.execute(
-            """
-            SELECT id, email, password_hash, created_at, accepted_terms_at, is_active
+            f"""
+            SELECT {_USER_COLUMNS}
             FROM users
             WHERE LOWER(email) = LOWER(%s)
             """,
@@ -774,8 +783,8 @@ def get_user_by_id(user_id: int) -> dict | None:
     ensure_db()
     with connect() as conn:
         row = conn.execute(
-            """
-            SELECT id, email, password_hash, created_at, accepted_terms_at, is_active
+            f"""
+            SELECT {_USER_COLUMNS}
             FROM users
             WHERE id = %s
             """,
@@ -818,7 +827,9 @@ def get_session_user(token_hash: str) -> dict | None:
     with connect() as conn:
         row = conn.execute(
             """
-            SELECT u.id, u.email, u.created_at, u.accepted_terms_at, u.is_active, s.expires_at
+            SELECT
+                u.id, u.email, u.password_hash, u.created_at, u.accepted_terms_at, u.is_active,
+                u.billing_status, u.paid_until, u.has_used_first_month_promo, s.expires_at
             FROM user_sessions s
             JOIN users u ON u.id = s.user_id
             WHERE s.token_hash = %s
@@ -909,6 +920,7 @@ def mark_password_reset_used(token_hash: str, used_at) -> None:
 
 
 def _user_dict(row: dict, *, include_hash: bool = False) -> dict:
+    paid_until = row.get("paid_until")
     item = {
         "id": int(row["id"]),
         "email": row["email"],
@@ -917,7 +929,331 @@ def _user_dict(row: dict, *, include_hash: bool = False) -> dict:
             row["accepted_terms_at"].isoformat() if row.get("accepted_terms_at") is not None else None
         ),
         "is_active": bool(row.get("is_active", True)),
+        "billing_status": (row.get("billing_status") or "trial").strip() or "trial",
+        "paid_until": paid_until,
+        "has_used_first_month_promo": bool(row.get("has_used_first_month_promo")),
     }
     if include_hash:
         item["password_hash"] = row.get("password_hash")
     return item
+
+
+_PAYMENT_COLUMNS = """
+    external_id, user_id, paynow_payment_id, amount_grosze, currency,
+    is_first_month_promo, status, credited_at, created_at, updated_at
+"""
+
+
+def insert_paynow_payment(
+    *,
+    external_id: str,
+    user_id: int,
+    amount_grosze: int,
+    is_first_month_promo: bool,
+    status: str = "NEW",
+) -> dict:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            INSERT INTO paynow_payments (
+                external_id, user_id, amount_grosze, currency,
+                is_first_month_promo, status
+            )
+            VALUES (%s, %s, %s, 'PLN', %s, %s)
+            RETURNING {_PAYMENT_COLUMNS}
+            """,
+            (external_id, user_id, amount_grosze, is_first_month_promo, status),
+        ).fetchone()
+        conn.commit()
+    return _payment_dict(row)
+
+
+def mark_paynow_payment_created(external_id: str, paynow_payment_id: str, status: str) -> dict:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            UPDATE paynow_payments
+            SET paynow_payment_id = %s,
+                status = %s,
+                updated_at = NOW()
+            WHERE external_id = %s
+            RETURNING {_PAYMENT_COLUMNS}
+            """,
+            (paynow_payment_id, status, external_id),
+        ).fetchone()
+        conn.commit()
+    if not row:
+        raise RuntimeError("Nie znaleziono płatności.")
+    return _payment_dict(row)
+
+
+def mark_paynow_payment_error(external_id: str) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE paynow_payments
+            SET status = 'ERROR', updated_at = NOW()
+            WHERE external_id = %s AND credited_at IS NULL AND status <> 'CONFIRMED'
+            """,
+            (external_id,),
+        )
+        conn.commit()
+
+
+def get_paynow_payment(external_id: str) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            SELECT {_PAYMENT_COLUMNS}
+            FROM paynow_payments
+            WHERE external_id = %s
+            """,
+            (external_id,),
+        ).fetchone()
+    if not row:
+        return None
+    return _payment_dict(row)
+
+
+def get_paynow_payment_by_paynow_id(paynow_payment_id: str) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            SELECT {_PAYMENT_COLUMNS}
+            FROM paynow_payments
+            WHERE paynow_payment_id = %s
+            """,
+            (paynow_payment_id,),
+        ).fetchone()
+    if not row:
+        return None
+    return _payment_dict(row)
+
+
+def list_paynow_payments_for_user(user_id: int, limit: int = 20) -> list[dict]:
+    ensure_db()
+    with connect() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT {_PAYMENT_COLUMNS}
+            FROM paynow_payments
+            WHERE user_id = %s
+            ORDER BY created_at DESC, external_id DESC
+            LIMIT %s
+            """,
+            (user_id, limit),
+        ).fetchall()
+    return [_payment_dict(row) for row in rows]
+
+
+def update_paynow_payment_status(
+    external_id: str,
+    status: str,
+    *,
+    paynow_payment_id: str | None = None,
+) -> dict | None:
+    """Aktualizuje status. CONFIRMED nie jest nadpisywany późniejszym, słabszym statusem."""
+    ensure_db()
+    with connect() as conn:
+        current = conn.execute(
+            f"""
+            SELECT {_PAYMENT_COLUMNS}
+            FROM paynow_payments
+            WHERE external_id = %s
+            FOR UPDATE
+            """,
+            (external_id,),
+        ).fetchone()
+        if not current:
+            conn.rollback()
+            return None
+        current_status = (current.get("status") or "").upper()
+        next_status = (status or "").upper()
+        if current_status == "CONFIRMED" and next_status != "CONFIRMED":
+            conn.commit()
+            return _payment_dict(current)
+        row = conn.execute(
+            f"""
+            UPDATE paynow_payments
+            SET status = %s,
+                paynow_payment_id = COALESCE(%s, paynow_payment_id),
+                updated_at = NOW()
+            WHERE external_id = %s
+            RETURNING {_PAYMENT_COLUMNS}
+            """,
+            (next_status, paynow_payment_id, external_id),
+        ).fetchone()
+        conn.commit()
+    return _payment_dict(row) if row else None
+
+
+def credit_confirmed_paynow_payment(external_id: str, period_days: int = 30) -> dict | None:
+    """Atomowo księguje CONFIRMED. None, gdy płatność już została zaksięgowana."""
+    ensure_db()
+    with connect() as conn:
+        payment = conn.execute(
+            f"""
+            SELECT {_PAYMENT_COLUMNS}
+            FROM paynow_payments
+            WHERE external_id = %s
+            FOR UPDATE
+            """,
+            (external_id,),
+        ).fetchone()
+        if not payment:
+            conn.rollback()
+            return None
+        if payment.get("credited_at") is not None:
+            conn.commit()
+            user = conn.execute(
+                f"SELECT {_USER_COLUMNS} FROM users WHERE id = %s",
+                (payment["user_id"],),
+            ).fetchone()
+            result = {
+                "credited": False,
+                "payment": _payment_dict(payment),
+                "user": _user_dict(user) if user else None,
+            }
+            return result
+        user = conn.execute(
+            f"""
+            SELECT {_USER_COLUMNS}
+            FROM users
+            WHERE id = %s
+            FOR UPDATE
+            """,
+            (payment["user_id"],),
+        ).fetchone()
+        if not user:
+            conn.rollback()
+            return None
+        promo = bool(payment.get("is_first_month_promo"))
+        updated_user = conn.execute(
+            f"""
+            UPDATE users
+            SET paid_until = GREATEST(NOW(), COALESCE(paid_until, NOW())) + (%s * INTERVAL '1 day'),
+                billing_status = 'active',
+                has_used_first_month_promo = CASE
+                    WHEN %s THEN TRUE
+                    ELSE COALESCE(has_used_first_month_promo, FALSE)
+                END
+            WHERE id = %s
+            RETURNING {_USER_COLUMNS}
+            """,
+            (period_days, promo, payment["user_id"]),
+        ).fetchone()
+        credited = conn.execute(
+            f"""
+            UPDATE paynow_payments
+            SET status = 'CONFIRMED',
+                credited_at = NOW(),
+                updated_at = NOW()
+            WHERE external_id = %s AND credited_at IS NULL
+            RETURNING {_PAYMENT_COLUMNS}
+            """,
+            (external_id,),
+        ).fetchone()
+        plan_code = "promo" if promo else "regular"
+        subscriber = conn.execute(
+            """
+            SELECT id, paid_started_at
+            FROM subscribers
+            WHERE user_id = %s OR LOWER(email) = LOWER(%s)
+            ORDER BY CASE WHEN user_id = %s THEN 0 ELSE 1 END, id
+            LIMIT 1
+            FOR UPDATE
+            """,
+            (payment["user_id"], user["email"], payment["user_id"]),
+        ).fetchone()
+        if subscriber:
+            conn.execute(
+                """
+                UPDATE subscribers
+                SET plan_code = %s,
+                    paid_started_at = COALESCE(paid_started_at, NOW()),
+                    paid_ends_at = %s,
+                    promo_used = CASE WHEN %s THEN TRUE ELSE COALESCE(promo_used, FALSE) END,
+                    user_id = COALESCE(user_id, %s),
+                    updated_at = NOW()
+                WHERE id = %s
+                """,
+                (
+                    plan_code,
+                    updated_user["paid_until"],
+                    promo or bool(updated_user.get("has_used_first_month_promo")),
+                    payment["user_id"],
+                    subscriber["id"],
+                ),
+            )
+        conn.commit()
+    if not credited:
+        return {
+            "credited": False,
+            "payment": get_paynow_payment(external_id),
+            "user": get_user_by_id(payment["user_id"]),
+        }
+    return {
+        "credited": True,
+        "payment": _payment_dict(credited),
+        "user": _user_dict(updated_user),
+    }
+
+
+def refresh_user_billing_status(user_id: int, *, trial_active: bool) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        user = conn.execute(
+            f"SELECT {_USER_COLUMNS} FROM users WHERE id = %s",
+            (user_id,),
+        ).fetchone()
+        if not user:
+            return None
+        paid_until = user.get("paid_until")
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc)
+        if paid_until is not None:
+            aware = paid_until if paid_until.tzinfo else paid_until.replace(tzinfo=timezone.utc)
+            status = "active" if aware > now else "expired"
+        elif trial_active:
+            status = "trial"
+        else:
+            status = "expired"
+        if (user.get("billing_status") or "") != status:
+            user = conn.execute(
+                f"""
+                UPDATE users
+                SET billing_status = %s
+                WHERE id = %s
+                RETURNING {_USER_COLUMNS}
+                """,
+                (status, user_id),
+            ).fetchone()
+            conn.commit()
+        else:
+            conn.commit()
+    return _user_dict(user) if user else None
+
+
+def _payment_dict(row: dict) -> dict:
+    created = row.get("created_at")
+    updated = row.get("updated_at")
+    credited = row.get("credited_at")
+    return {
+        "external_id": row["external_id"],
+        "user_id": int(row["user_id"]),
+        "paynow_payment_id": row.get("paynow_payment_id"),
+        "amount_grosze": int(row["amount_grosze"]),
+        "amount_pln": int(row["amount_grosze"]) // 100,
+        "currency": row.get("currency") or "PLN",
+        "is_first_month_promo": bool(row.get("is_first_month_promo")),
+        "status": (row.get("status") or "NEW").upper(),
+        "credited_at": credited.isoformat() if credited is not None else None,
+        "created_at": created.isoformat() if created is not None else None,
+        "updated_at": updated.isoformat() if updated is not None else None,
+    }

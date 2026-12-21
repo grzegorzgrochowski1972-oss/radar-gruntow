@@ -18,7 +18,7 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
                 'asking_prices', 'subscribers', 'parcels',
                 'telegram_link_codes', 'opportunity_notifications',
                 'private_listings', 'users', 'user_sessions',
-                'password_reset_tokens'
+                'password_reset_tokens', 'paynow_payments'
               )
             """
         ).fetchall()
@@ -33,6 +33,14 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
               )
             """
         ).fetchall()
+        user_columns = conn.execute(
+            """
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_name = 'users'
+              AND column_name IN ('billing_status', 'paid_until', 'has_used_first_month_promo')
+            """
+        ).fetchall()
     names = {row["table_name"] for row in rows}
     assert names == {
         "asking_prices",
@@ -44,6 +52,12 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
         "users",
         "user_sessions",
         "password_reset_tokens",
+        "paynow_payments",
+    }
+    assert {row["column_name"] for row in user_columns} == {
+        "billing_status",
+        "paid_until",
+        "has_used_first_month_promo",
     }
     assert {row["column_name"] for row in columns} == {
         "trial_started_at",
