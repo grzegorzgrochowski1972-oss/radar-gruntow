@@ -49,7 +49,7 @@ a:hover { text-decoration: underline; }
 }
 
 .top {
-  height: 68px;
+  height: 72px;
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr) auto;
   align-items: center;
@@ -58,31 +58,29 @@ a:hover { text-decoration: underline; }
   background: #fff;
   border-bottom: 1px solid var(--line);
 }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--accent);
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: -0.04em;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: block;
   flex: none;
 }
 .brand strong {
   display: block;
-  font-size: 16px;
-  letter-spacing: -0.03em;
-  font-weight: 600;
+  color: #0b2545;
+  font-size: 22px;
+  letter-spacing: -0.05em;
+  font-weight: 800;
+  line-height: 1;
 }
 .brand span {
   display: block;
-  color: var(--muted);
+  color: #5b6b7c;
   font-size: 12px;
-  margin-top: 1px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  margin-top: 3px;
 }
 .search {
   display: flex;
@@ -150,7 +148,7 @@ a:hover { text-decoration: underline; }
 .listings-drawer {
   position: fixed;
   z-index: 20;
-  top: 68px;
+  top: 72px;
   left: 0;
   bottom: 0;
   width: min(460px, 100vw);

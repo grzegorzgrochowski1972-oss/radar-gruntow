@@ -74,7 +74,7 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger(__name__)
 
-app = FastAPI(title="Radar gruntów", version="0.1.0")
+app = FastAPI(title="Ar — Radar gruntów", version="0.1.0")
 
 
 class AnalyzeIn(BaseModel):
