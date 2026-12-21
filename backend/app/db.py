@@ -204,10 +204,10 @@ def latest_asking_input(teryt: str) -> dict | None:
 
 
 _SUBSCRIBER_COLUMNS = """
-    id, discount_threshold_pct, area_label, filters,
+    id, email, discount_threshold_pct, area_label, filters,
     trial_started_at, trial_ends_at, telegram_chat_id,
     plan_code, paid_started_at, paid_ends_at, promo_used,
-    created_at, updated_at
+    user_id, created_at, updated_at
 """
 
 
@@ -277,6 +277,73 @@ def get_subscriber_by_token_hash(token_hash: str) -> dict | None:
     if not row:
         return None
     return _subscriber_dict(row, inserted=False)
+
+
+def get_subscriber_by_email(email: str) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            SELECT
+                {_SUBSCRIBER_COLUMNS}
+            FROM subscribers
+            WHERE LOWER(email) = LOWER(%s)
+            ORDER BY id
+            LIMIT 1
+            """,
+            (email,),
+        ).fetchone()
+    if not row:
+        return None
+    return _subscriber_dict(row, inserted=False)
+
+
+def get_subscriber_by_user_id(user_id: int) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            SELECT
+                {_SUBSCRIBER_COLUMNS}
+            FROM subscribers
+            WHERE user_id = %s
+            """,
+            (user_id,),
+        ).fetchone()
+    if not row:
+        return None
+    return _subscriber_dict(row, inserted=False)
+
+
+def link_subscriber_user(subscriber_id: int, user_id: int) -> dict:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            UPDATE subscribers
+            SET user_id = %s, updated_at = NOW()
+            WHERE id = %s
+            RETURNING
+                {_SUBSCRIBER_COLUMNS}
+            """,
+            (user_id, subscriber_id),
+        ).fetchone()
+        conn.commit()
+    if not row:
+        raise RuntimeError("Nie znaleziono zapisu abonamentu.")
+    return _subscriber_dict(row, inserted=False)
+
+
+def get_subscriber_for_user(user: dict) -> dict | None:
+    saved = get_subscriber_by_user_id(user["id"])
+    if saved:
+        return saved
+    saved = get_subscriber_by_email(user["email"])
+    if not saved:
+        return None
+    if saved.get("user_id") in (None, user["id"]):
+        return link_subscriber_user(saved["id"], user["id"])
+    return saved
 
 
 def activate_subscriber_plan(
@@ -481,12 +548,12 @@ def save_private_listing(item: dict) -> dict:
             INSERT INTO private_listings (
                 source_url, title, location_text, teryt, price_pln, area_m2,
                 price_per_m2, seller_type, seller_signals, rcn_median_per_m2,
-                discount_pct, is_opportunity, raw_excerpt
+                discount_pct, is_opportunity, raw_excerpt, subscriber_id
             )
             VALUES (
                 %(source_url)s, %(title)s, %(location_text)s, %(teryt)s, %(price_pln)s, %(area_m2)s,
                 %(price_per_m2)s, %(seller_type)s, %(seller_signals)s, %(rcn_median_per_m2)s,
-                %(discount_pct)s, %(is_opportunity)s, %(raw_excerpt)s
+                %(discount_pct)s, %(is_opportunity)s, %(raw_excerpt)s, %(subscriber_id)s
             )
             RETURNING id, created_at
             """,
@@ -506,6 +573,7 @@ def save_private_listing(item: dict) -> dict:
                 "discount_pct": item.get("discount_pct"),
                 "is_opportunity": bool(item.get("is_opportunity")),
                 "raw_excerpt": item.get("raw_excerpt"),
+                "subscriber_id": item.get("subscriber_id"),
             },
         ).fetchone()
         conn.commit()
@@ -516,25 +584,34 @@ def save_private_listing(item: dict) -> dict:
     return saved
 
 
-def list_private_listings(*, only_private: bool = False, only_opportunities: bool = False) -> list[dict]:
+def list_private_listings(
+    *,
+    only_private: bool = False,
+    only_opportunities: bool = False,
+    subscriber_id: int | None = None,
+) -> list[dict]:
     ensure_db()
     clauses = ["TRUE"]
+    params: dict[str, Any] = {}
     if only_private:
         clauses.append("seller_type = 'prywatne'")
     if only_opportunities:
         clauses.append("is_opportunity = TRUE")
+    if subscriber_id is not None:
+        clauses.append("(subscriber_id = %(subscriber_id)s OR subscriber_id IS NULL)")
+        params["subscriber_id"] = subscriber_id
     query = f"""
         SELECT
             id, source_url, title, location_text, teryt, price_pln, area_m2,
             price_per_m2, seller_type, seller_signals, rcn_median_per_m2,
-            discount_pct, is_opportunity, raw_excerpt, created_at
+            discount_pct, is_opportunity, raw_excerpt, created_at, subscriber_id
         FROM private_listings
         WHERE {" AND ".join(clauses)}
         ORDER BY created_at DESC, id DESC
         LIMIT 200
     """
     with connect() as conn:
-        rows = conn.execute(query).fetchall()
+        rows = conn.execute(query, params).fetchall()
     return [_listing_row(row) for row in rows]
 
 
@@ -544,11 +621,11 @@ def get_private_listing(listing_id: int) -> dict | None:
         row = conn.execute(
             """
             SELECT
-                id, source_url, title, location_text, teryt, price_pln, area_m2,
-                price_per_m2, seller_type, seller_signals, rcn_median_per_m2,
-                discount_pct, is_opportunity, raw_excerpt, created_at
-            FROM private_listings
-            WHERE id = %s
+            id, source_url, title, location_text, teryt, price_pln, area_m2,
+            price_per_m2, seller_type, seller_signals, rcn_median_per_m2,
+            discount_pct, is_opportunity, raw_excerpt, created_at, subscriber_id
+        FROM private_listings
+        WHERE id = %s
             """,
             (listing_id,),
         ).fetchone()
@@ -656,5 +733,191 @@ def _subscriber_dict(row: dict, *, inserted: bool) -> dict:
         "paid_started_at": row.get("paid_started_at"),
         "paid_ends_at": row.get("paid_ends_at"),
         "promo_used": bool(row.get("promo_used")),
+        "user_id": None if row.get("user_id") is None else int(row["user_id"]),
+        "email": row.get("email"),
         "inserted": inserted,
     }
+
+
+def create_user(email: str, password_hash: str, accepted_terms_at) -> dict:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO users (email, password_hash, accepted_terms_at, is_active)
+            VALUES (%s, %s, %s, TRUE)
+            RETURNING id, email, created_at, accepted_terms_at, is_active
+            """,
+            (email, password_hash, accepted_terms_at),
+        ).fetchone()
+        conn.commit()
+    return _user_dict(row)
+
+
+def get_user_by_email(email: str) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT id, email, password_hash, created_at, accepted_terms_at, is_active
+            FROM users
+            WHERE LOWER(email) = LOWER(%s)
+            """,
+            (email,),
+        ).fetchone()
+    if not row:
+        return None
+    return _user_dict(row, include_hash=True)
+
+
+def get_user_by_id(user_id: int) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT id, email, password_hash, created_at, accepted_terms_at, is_active
+            FROM users
+            WHERE id = %s
+            """,
+            (user_id,),
+        ).fetchone()
+    if not row:
+        return None
+    return _user_dict(row, include_hash=True)
+
+
+def update_user_password(user_id: int, password_hash: str) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE users
+            SET password_hash = %s
+            WHERE id = %s
+            """,
+            (password_hash, user_id),
+        )
+        conn.commit()
+
+
+def create_session(user_id: int, token_hash: str, expires_at) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO user_sessions (token_hash, user_id, expires_at)
+            VALUES (%s, %s, %s)
+            """,
+            (token_hash, user_id, expires_at),
+        )
+        conn.commit()
+
+
+def get_session_user(token_hash: str) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT u.id, u.email, u.created_at, u.accepted_terms_at, u.is_active, s.expires_at
+            FROM user_sessions s
+            JOIN users u ON u.id = s.user_id
+            WHERE s.token_hash = %s
+            """,
+            (token_hash,),
+        ).fetchone()
+    if not row:
+        return None
+    if not row["is_active"]:
+        return None
+    expires_at = row["expires_at"]
+    if expires_at is not None:
+        from datetime import datetime, timezone
+
+        current = datetime.now(timezone.utc)
+        aware = expires_at if expires_at.tzinfo else expires_at.replace(tzinfo=timezone.utc)
+        if aware <= current:
+            delete_session(token_hash)
+            return None
+    return _user_dict(row)
+
+
+def delete_session(token_hash: str) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute("DELETE FROM user_sessions WHERE token_hash = %s", (token_hash,))
+        conn.commit()
+
+
+def delete_user_sessions(user_id: int) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute("DELETE FROM user_sessions WHERE user_id = %s", (user_id,))
+        conn.commit()
+
+
+def create_password_reset_token(user_id: int, token_hash: str, expires_at) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE password_reset_tokens
+            SET expires_at = NOW()
+            WHERE user_id = %s
+              AND used_at IS NULL
+              AND expires_at > NOW()
+            """,
+            (user_id,),
+        )
+        conn.execute(
+            """
+            INSERT INTO password_reset_tokens (token_hash, user_id, expires_at)
+            VALUES (%s, %s, %s)
+            """,
+            (token_hash, user_id, expires_at),
+        )
+        conn.commit()
+
+
+def get_password_reset_token(token_hash: str) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT token_hash, user_id, expires_at, used_at, created_at
+            FROM password_reset_tokens
+            WHERE token_hash = %s
+            """,
+            (token_hash,),
+        ).fetchone()
+    if not row:
+        return None
+    return dict(row)
+
+
+def mark_password_reset_used(token_hash: str, used_at) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE password_reset_tokens
+            SET used_at = %s
+            WHERE token_hash = %s
+            """,
+            (used_at, token_hash),
+        )
+        conn.commit()
+
+
+def _user_dict(row: dict, *, include_hash: bool = False) -> dict:
+    item = {
+        "id": int(row["id"]),
+        "email": row["email"],
+        "created_at": row["created_at"].isoformat() if row.get("created_at") is not None else None,
+        "accepted_terms_at": (
+            row["accepted_terms_at"].isoformat() if row.get("accepted_terms_at") is not None else None
+        ),
+        "is_active": bool(row.get("is_active", True)),
+    }
+    if include_hash:
+        item["password_hash"] = row.get("password_hash")
+    return item

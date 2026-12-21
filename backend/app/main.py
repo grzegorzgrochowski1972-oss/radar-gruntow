@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -18,7 +18,19 @@ from app.eziudp import gmina_teryt_from_parcel
 from app.flip import flip_account, verdict_for_price
 from app.services import client, fetch_parcel
 from app.wms_proxy import map_layers_for_gmina, render_tile
-from app.config import STATIC_DIR
+from app.auth import (
+    clear_session_cookie,
+    current_subscriber,
+    current_user,
+    new_session_token,
+    reset_expiry,
+    session_expiry,
+    session_token_from_request,
+    set_session_cookie,
+)
+from app.config import PASSWORD_MIN_LENGTH, STATIC_DIR, legal_settings
+from app.email_service import send_password_reset_email, send_welcome_email
+from app.legal import privacy_html, regulamin_html
 from app.seo import (
     ROBOTS_TXT,
     SITEMAP_XML,
@@ -29,20 +41,34 @@ from app.seo import (
 from app.db import (
     activate_subscriber_plan,
     create_link_code,
+    create_password_reset_token,
+    create_session,
+    create_user,
     delete_private_listing,
+    delete_session,
+    delete_user_sessions,
     get_parcel,
+    get_password_reset_token,
     get_private_listing,
+    get_subscriber_by_email,
     get_subscriber_by_token_hash,
+    get_subscriber_for_user,
+    get_user_by_email,
+    get_user_by_id,
     init_db,
     latest_asking_input,
+    link_subscriber_user,
     list_parcels,
     list_private_listings,
+    mark_password_reset_used,
     parcels_with_rcn_for_location,
     save_asking_price,
     save_private_listing,
+    update_user_password,
     upsert_parcel,
     upsert_subscriber,
 )
+from app.identity import hash_password, verify_password
 from app.listings import (
     ListingFetchError,
     ListingUrlError,
@@ -54,6 +80,7 @@ from app.listings import (
     seller_badge,
 )
 from app.identity import hash_secret, new_access_token
+from datetime import datetime, timezone
 from app.notify import notify_saved_asking_price
 from app.telegram import (
     bot_username,
@@ -164,6 +191,26 @@ class ListingApplyIn(BaseModel):
     listing_id: int | None = Field(default=None, ge=1)
 
 
+class RegisterIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=200)
+    accepted_terms: bool = False
+
+
+class LoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class ForgotPasswordIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class ResetPasswordIn(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
+
+
 @app.on_event("startup")
 def startup() -> None:
     try:
@@ -174,6 +221,177 @@ def startup() -> None:
         start_polling()
     except Exception as exc:
         log.warning("Odpytywanie Telegrama nie wystartowało: %s", exc)
+
+
+@app.post("/api/auth/register")
+def auth_register(body: RegisterIn, request: Request):
+    if not body.accepted_terms:
+        raise HTTPException(
+            status_code=400,
+            detail="Do założenia konta wymagana jest akceptacja Regulaminu i Polityki prywatności.",
+        )
+    email = _clean_email(body.email)
+    password = body.password or ""
+    if len(password) < PASSWORD_MIN_LENGTH:
+        raise HTTPException(status_code=400, detail="Hasło musi mieć co najmniej 8 znaków.")
+    try:
+        existing = get_user_by_email(email)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if existing:
+        raise HTTPException(status_code=409, detail="Konto z tym adresem e-mail już istnieje.")
+    now = datetime.now(timezone.utc)
+    try:
+        user = create_user(email, hash_password(password), now)
+        saved = _ensure_subscriber_for_user(user)
+        raw_token, token_hash = new_session_token()
+        create_session(user["id"], token_hash, session_expiry(now))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        if _is_unique_violation(exc):
+            raise HTTPException(status_code=409, detail="Konto z tym adresem e-mail już istnieje.") from exc
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    try:
+        send_welcome_email(email)
+    except Exception:
+        log.warning("Wiadomość powitalna nie została wysłana.")
+    payload = {
+        "ok": True,
+        "authenticated": True,
+        "message": "Konto zostało utworzone. Uruchomiono 7-dniowy okres próbny.",
+        "user": _public_user(user),
+        "subscription": _subscription_payload(saved) if saved else None,
+    }
+    response = JSONResponse(payload)
+    set_session_cookie(response, request, raw_token)
+    return response
+
+
+@app.post("/api/auth/login")
+def auth_login(body: LoginIn, request: Request):
+    email = _clean_email(body.email)
+    try:
+        user = get_user_by_email(email)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if (
+        user is None
+        or not user.get("is_active")
+        or not verify_password(body.password or "", user.get("password_hash") or "")
+    ):
+        raise HTTPException(status_code=401, detail="Nieprawidłowy adres e-mail albo hasło.")
+    now = datetime.now(timezone.utc)
+    try:
+        saved = _ensure_subscriber_for_user(user)
+        raw_token, token_hash = new_session_token()
+        create_session(user["id"], token_hash, session_expiry(now))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    payload = {
+        "ok": True,
+        "authenticated": True,
+        "message": "Zalogowano.",
+        "user": _public_user(user),
+        "subscription": _subscription_payload(saved) if saved else None,
+    }
+    response = JSONResponse(payload)
+    set_session_cookie(response, request, raw_token)
+    return response
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request):
+    raw = session_token_from_request(request)
+    if raw:
+        try:
+            delete_session(hash_secret(raw))
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    response = JSONResponse({"ok": True, "authenticated": False, "message": "Wylogowano."})
+    clear_session_cookie(response, request)
+    return response
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Brak zalogowanego konta.")
+    try:
+        saved = get_subscriber_for_user(user)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    payload = {
+        "ok": True,
+        "authenticated": True,
+        "user": _public_user(user),
+        "subscription": _subscription_payload(saved) if saved else None,
+    }
+    if saved:
+        payload["email"] = saved.get("email") or user["email"]
+        payload["trial"] = payload["subscription"]["trial"]
+        payload["plan"] = payload["subscription"]["plan"]
+        payload["telegram"] = payload["subscription"]["telegram"]
+    return payload
+
+
+@app.post("/api/auth/forgot-password")
+def auth_forgot_password(body: ForgotPasswordIn):
+    generic = {
+        "ok": True,
+        "message": "Jeśli konto z tym adresem istnieje, link do zmiany hasła został wysłany.",
+    }
+    try:
+        email = _clean_email(body.email)
+    except HTTPException:
+        return generic
+    try:
+        user = get_user_by_email(email)
+        if user and user.get("is_active"):
+            raw_token, token_hash = new_access_token()
+            create_password_reset_token(user["id"], token_hash, reset_expiry())
+            try:
+                send_password_reset_email(user["email"], raw_token)
+            except Exception:
+                log.warning("Wiadomość ze zmianą hasła nie została wysłana.")
+    except HTTPException:
+        return generic
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return generic
+
+
+@app.post("/api/auth/reset-password")
+def auth_reset_password(body: ResetPasswordIn):
+    password = body.password or ""
+    if len(password) < PASSWORD_MIN_LENGTH:
+        raise HTTPException(status_code=400, detail="Hasło musi mieć co najmniej 8 znaków.")
+    token_hash = hash_secret(body.token.strip())
+    now = datetime.now(timezone.utc)
+    try:
+        stored = get_password_reset_token(token_hash)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if stored is None or stored.get("used_at") is not None:
+        raise HTTPException(status_code=400, detail="Link do zmiany hasła jest nieprawidłowy albo został już użyty.")
+    expires_at = stored.get("expires_at")
+    if expires_at is not None:
+        aware = expires_at if expires_at.tzinfo else expires_at.replace(tzinfo=timezone.utc)
+        if aware <= now:
+            raise HTTPException(status_code=400, detail="Link do zmiany hasła wygasł. Poproś o nowy.")
+    try:
+        user = get_user_by_id(stored["user_id"])
+        if user is None or not user.get("is_active"):
+            raise HTTPException(status_code=400, detail="Link do zmiany hasła jest nieprawidłowy albo został już użyty.")
+        update_user_password(user["id"], hash_password(password))
+        mark_password_reset_used(token_hash, now)
+        delete_user_sessions(user["id"])
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return {"ok": True, "message": "Hasło zostało zmienione. Zaloguj się ponownie."}
 
 
 @app.get("/api/health")
@@ -344,14 +562,18 @@ def plans_catalog():
 
 
 @app.get("/api/subscription")
-def subscription(authorization: str | None = Header(default=None)):
-    saved = _subscriber_from_authorization(authorization)
+def subscription(request: Request, authorization: str | None = Header(default=None)):
+    saved = _subscriber_from_request(request, authorization)
     return _subscription_payload(saved)
 
 
 @app.post("/api/subscription/test-plan")
-def subscription_test_plan(body: TestPlanIn, authorization: str | None = Header(default=None)):
-    saved = _subscriber_from_authorization(authorization)
+def subscription_test_plan(
+    body: TestPlanIn,
+    request: Request,
+    authorization: str | None = Header(default=None),
+):
+    saved = _subscriber_from_request(request, authorization)
     try:
         target = assert_can_activate(saved, body.plan)
     except PlanError as exc:
@@ -388,8 +610,8 @@ def telegram_public_status():
 
 
 @app.post("/api/telegram/link")
-def telegram_link(authorization: str | None = Header(default=None)):
-    saved = _subscriber_from_authorization(authorization)
+def telegram_link(request: Request, authorization: str | None = Header(default=None)):
+    saved = _subscriber_from_request(request, authorization)
     if not telegram_configured():
         return {
             "configured": False,
@@ -443,7 +665,11 @@ def evaluate_listing(body: ListingEvaluateIn):
 
 
 @app.post("/api/listings")
-def save_listing(body: ListingSaveIn):
+def save_listing(
+    body: ListingSaveIn,
+    request: Request,
+    authorization: str | None = Header(default=None),
+):
     parsed = {
         "source_url": (body.source_url or "").strip() or None,
         "title": (body.title or "").strip() or None,
@@ -460,6 +686,9 @@ def save_listing(body: ListingSaveIn):
     if not any((parsed["title"], parsed["price_pln"], parsed["area_m2"], parsed["source_url"], parsed["raw_excerpt"])):
         raise HTTPException(status_code=400, detail="Brak danych ogłoszenia do zapisania.")
     evaluated = _evaluate_parsed_listing(parsed)
+    saved_subscriber = _optional_subscriber(request, authorization)
+    if saved_subscriber:
+        evaluated["subscriber_id"] = saved_subscriber["id"]
     try:
         saved = save_private_listing(evaluated)
     except Exception as exc:
@@ -469,11 +698,18 @@ def save_listing(body: ListingSaveIn):
 
 @app.get("/api/listings")
 def listings(
+    request: Request,
     only_private: bool = Query(default=True),
     only_opportunities: bool = Query(default=False),
+    authorization: str | None = Header(default=None),
 ):
+    saved_subscriber = _optional_subscriber(request, authorization)
     try:
-        rows = list_private_listings(only_private=only_private, only_opportunities=only_opportunities)
+        rows = list_private_listings(
+            only_private=only_private,
+            only_opportunities=only_opportunities,
+            subscriber_id=None if saved_subscriber is None else saved_subscriber["id"],
+        )
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
     for row in rows:
@@ -493,7 +729,11 @@ def remove_listing(listing_id: int):
 
 
 @app.post("/api/listings/inbound")
-def inbound_listing(body: ListingInboundIn):
+def inbound_listing(
+    body: ListingInboundIn,
+    request: Request,
+    authorization: str | None = Header(default=None),
+):
     subject = (body.subject or "").strip()
     text = (body.text or "").strip()
     url = (body.url or "").strip() or None
@@ -512,11 +752,14 @@ def inbound_listing(body: ListingInboundIn):
             or "Nie udało się odczytać ogłoszenia z alertu. Wklej treść wiadomości.",
         )
     saved_items = []
+    saved_subscriber = _optional_subscriber(request, authorization)
     try:
         for item in items:
             if source and not item.get("source_url"):
                 item["raw_excerpt"] = ((item.get("raw_excerpt") or "") + f" [{source}]").strip()
             evaluated = _evaluate_parsed_listing(item)
+            if saved_subscriber:
+                evaluated["subscriber_id"] = saved_subscriber["id"]
             saved_items.append(save_private_listing(evaluated))
     except HTTPException:
         raise
@@ -827,6 +1070,61 @@ def _subscriber_from_authorization(authorization: str | None) -> dict:
     return saved
 
 
+def _subscriber_from_request(request: Request, authorization: str | None) -> dict:
+    if authorization and authorization.strip():
+        return _subscriber_from_authorization(authorization)
+    saved = current_subscriber(request)
+    if saved is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Najpierw zaloguj się albo zapisz adres e-mail. To uruchamia okres próbny.",
+        )
+    return saved
+
+
+def _optional_subscriber(request: Request, authorization: str | None) -> dict | None:
+    if authorization and authorization.strip():
+        try:
+            return _subscriber_from_authorization(authorization)
+        except HTTPException:
+            return current_subscriber(request)
+    return current_subscriber(request)
+
+
+def _ensure_subscriber_for_user(user: dict) -> dict:
+    existing = get_subscriber_by_email(user["email"])
+    if existing:
+        if existing.get("user_id") in (None, user["id"]):
+            return link_subscriber_user(existing["id"], user["id"])
+        return existing
+    raw_token, token_hash = new_access_token()
+    started_at, ends_at = trial_window()
+    saved = upsert_subscriber(
+        user["email"],
+        30,
+        None,
+        None,
+        token_hash,
+        started_at,
+        ends_at,
+    )
+    return link_subscriber_user(saved["id"], user["id"])
+
+
+def _public_user(user: dict) -> dict:
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "created_at": user.get("created_at"),
+        "accepted_terms_at": user.get("accepted_terms_at"),
+    }
+
+
+def _is_unique_violation(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return "unique" in text or "duplicate" in text
+
+
 def _bearer(authorization: str | None) -> str:
     if not authorization or not authorization.strip():
         raise HTTPException(status_code=401, detail="Najpierw zapisz adres e-mail. To uruchamia okres próbny.")
@@ -874,7 +1172,20 @@ def _format_threshold(value: float | None) -> str:
 @app.get("/")
 def index():
     page = Path(STATIC_DIR) / "index.html"
-    return FileResponse(page)
+    html = page.read_text(encoding="utf-8")
+    email = legal_settings()["email"]
+    html = html.replace("{{LEGAL_EMAIL}}", email)
+    return HTMLResponse(html)
+
+
+@app.get("/regulamin")
+def regulamin():
+    return HTMLResponse(regulamin_html())
+
+
+@app.get("/polityka-prywatnosci")
+def polityka_prywatnosci():
+    return HTMLResponse(privacy_html())
 
 
 @app.get("/robots.txt")

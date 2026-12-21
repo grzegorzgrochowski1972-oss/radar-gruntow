@@ -29,6 +29,14 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
       TELEGRAM_POLLING: ${TELEGRAM_POLLING:-1}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-Ar — Radar gruntów <kontakt@radargruntow.pl>}
+      LEGAL_COMPANY_NAME: ${LEGAL_COMPANY_NAME:-Ewa Grochowska}
+      LEGAL_NIP: ${LEGAL_NIP:-[NIP do uzupełnienia]}
+      LEGAL_ADDRESS: ${LEGAL_ADDRESS:-ul. Brzozowa 4, 05-503 Baszkówka}
+      LEGAL_EMAIL: ${LEGAL_EMAIL:-kontakt@radargruntow.pl}
+      LEGAL_PHONE: ${LEGAL_PHONE:-+48 603 621 735}
     ports:
       - "8000:8000"
 

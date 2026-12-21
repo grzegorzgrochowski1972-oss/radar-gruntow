@@ -87,3 +87,30 @@ NEIGHBOR_RADIUS_M = float(os.environ.get("NEIGHBOR_RADIUS_M", "100"))
 RCN_RADIUS_M = float(os.environ.get("RCN_RADIUS_M", "3000"))
 RCN_MONTHS = int(os.environ.get("RCN_MONTHS", "36"))
 HTTP_TIMEOUT = float(os.environ.get("HTTP_TIMEOUT", "25"))
+
+SESSION_COOKIE_NAME = "rg_session"
+SESSION_DAYS = 30
+PASSWORD_RESET_MINUTES = 60
+PASSWORD_MIN_LENGTH = 8
+
+
+def public_base_url() -> str:
+    return (os.environ.get("PUBLIC_BASE_URL") or "https://radargruntow.pl").rstrip("/")
+
+
+def legal_settings() -> dict[str, str]:
+    return {
+        "company_name": os.environ.get("LEGAL_COMPANY_NAME") or "Ewa Grochowska",
+        "nip": os.environ.get("LEGAL_NIP") or "[NIP do uzupełnienia]",
+        "address": os.environ.get("LEGAL_ADDRESS") or "ul. Brzozowa 4, 05-503 Baszkówka",
+        "email": os.environ.get("LEGAL_EMAIL") or "kontakt@radargruntow.pl",
+        "phone": os.environ.get("LEGAL_PHONE") or "+48 603 621 735",
+    }
+
+
+def email_from() -> str:
+    return os.environ.get("EMAIL_FROM") or "Ar — Radar gruntów <kontakt@radargruntow.pl>"
+
+
+def resend_api_key() -> str:
+    return (os.environ.get("RESEND_API_KEY") or "").strip()

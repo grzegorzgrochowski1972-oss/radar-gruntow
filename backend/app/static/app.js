@@ -83,7 +83,9 @@ document.getElementById("filters").addEventListener("submit", (event) => {
 
 document.getElementById("subscribe-form").addEventListener("submit", submitSubscriber);
 const subscriberTokenKey = "radar-gruntow-token";
-refreshSubscription();
+let currentAccount = null;
+bindAuthPanel();
+refreshAuth().then(() => refreshSubscription());
 bindListingsPanel();
 bindPlansPanel();
 loadPlansCatalog();
@@ -637,8 +639,9 @@ async function submitSubscriber(event) {
     const response = await fetch("/api/subscribers", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
       body: JSON.stringify({
-        email,
+        email: currentAccount && currentAccount.email ? currentAccount.email : email,
         discount_threshold_pct: threshold,
         area: area || null,
         filters: Object.keys(filters).length ? filters : null,
@@ -665,6 +668,267 @@ function authHeaders() {
   return headers;
 }
 
+function bindAuthPanel() {
+  const modal = document.getElementById("auth-modal");
+  const loginOpen = document.getElementById("login-open");
+  const registerOpen = document.getElementById("register-open");
+  const closeBtn = document.getElementById("auth-close");
+  const logoutBtn = document.getElementById("logout-btn");
+  if (loginOpen) loginOpen.addEventListener("click", () => openAuthModal("login"));
+  if (registerOpen) registerOpen.addEventListener("click", () => openAuthModal("register"));
+  if (closeBtn) closeBtn.addEventListener("click", closeAuthModal);
+  if (logoutBtn) logoutBtn.addEventListener("click", logoutAccount);
+  if (modal) {
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) closeAuthModal();
+    });
+  }
+  const tabLogin = document.getElementById("auth-tab-login");
+  const tabRegister = document.getElementById("auth-tab-register");
+  const forgotOpen = document.getElementById("forgot-open");
+  if (tabLogin) tabLogin.addEventListener("click", () => showAuthView("login"));
+  if (tabRegister) tabRegister.addEventListener("click", () => showAuthView("register"));
+  if (forgotOpen) forgotOpen.addEventListener("click", () => showAuthView("forgot"));
+  const loginForm = document.getElementById("login-form");
+  const registerForm = document.getElementById("register-form");
+  const forgotForm = document.getElementById("forgot-form");
+  const resetForm = document.getElementById("reset-form");
+  if (loginForm) loginForm.addEventListener("submit", submitLogin);
+  if (registerForm) registerForm.addEventListener("submit", submitRegister);
+  if (forgotForm) forgotForm.addEventListener("submit", submitForgot);
+  if (resetForm) resetForm.addEventListener("submit", submitReset);
+  const params = new URLSearchParams(window.location.search);
+  const resetToken = params.get("reset_token");
+  if (resetToken) {
+    const tokenField = document.getElementById("reset-token");
+    if (tokenField) tokenField.value = resetToken;
+    openAuthModal("reset");
+  }
+}
+
+function openAuthModal(view) {
+  const modal = document.getElementById("auth-modal");
+  if (!modal) return;
+  showAuthView(view || "login");
+  modal.hidden = false;
+}
+
+function closeAuthModal() {
+  const modal = document.getElementById("auth-modal");
+  if (modal) modal.hidden = true;
+}
+
+function showAuthView(view) {
+  const title = document.getElementById("auth-title");
+  const lead = document.getElementById("auth-lead");
+  const loginForm = document.getElementById("login-form");
+  const registerForm = document.getElementById("register-form");
+  const forgotForm = document.getElementById("forgot-form");
+  const resetForm = document.getElementById("reset-form");
+  const tabLogin = document.getElementById("auth-tab-login");
+  const tabRegister = document.getElementById("auth-tab-register");
+  const tabs = document.querySelector(".auth-tabs");
+  if (loginForm) loginForm.hidden = view !== "login";
+  if (registerForm) registerForm.hidden = view !== "register";
+  if (forgotForm) forgotForm.hidden = view !== "forgot";
+  if (resetForm) resetForm.hidden = view !== "reset";
+  if (tabs) tabs.hidden = view === "forgot" || view === "reset";
+  if (tabLogin) tabLogin.classList.toggle("active", view === "login");
+  if (tabRegister) tabRegister.classList.toggle("active", view === "register");
+  if (view === "register") {
+    if (title) title.textContent = "Załóż konto";
+    if (lead) lead.textContent = "Rejestracja uruchamia 7-dniowy trial za 0 zł, bez podawania karty.";
+  } else if (view === "forgot") {
+    if (title) title.textContent = "Zmiana hasła";
+    if (lead) lead.textContent = "Jeśli konto istnieje, link do zmiany hasła zostanie wysłany.";
+  } else if (view === "reset") {
+    if (title) title.textContent = "Nowe hasło";
+    if (lead) lead.textContent = "Link jest ważny przez 60 minut i działa tylko raz.";
+  } else {
+    if (title) title.textContent = "Logowanie";
+    if (lead) lead.textContent = "Konto łączy trial, alerty i Telegram z adresem e-mail.";
+  }
+  showAuthStatus("", false, true);
+}
+
+function showAuthStatus(message, isError, hide) {
+  const status = document.getElementById("auth-status");
+  if (!status) return;
+  status.hidden = Boolean(hide) || !message;
+  status.textContent = message || "";
+  status.classList.toggle("ok", !isError);
+  status.classList.toggle("err", Boolean(isError));
+}
+
+async function refreshAuth() {
+  try {
+    const response = await fetch("/api/auth/me", { credentials: "same-origin" });
+    if (!response.ok) {
+      currentAccount = null;
+      renderAuthState();
+      return;
+    }
+    const payload = await response.json();
+    currentAccount = payload.user || null;
+    if (payload.subscription && payload.subscription.plan) {
+      currentAccount.plan = payload.subscription.plan;
+    }
+    renderAuthState();
+    applyAccountToSubscribeForm();
+    if (payload.subscription) {
+      if (payload.subscription.plan) renderPlan(payload.subscription.plan);
+      if (payload.subscription.telegram) renderTelegram(payload.subscription.telegram);
+    }
+  } catch {
+    currentAccount = null;
+    renderAuthState();
+  }
+}
+
+function renderAuthState() {
+  const controls = document.getElementById("auth-controls");
+  const userBox = document.getElementById("auth-user");
+  const emailEl = document.getElementById("auth-email");
+  const badge = document.getElementById("auth-plan-badge");
+  const loggedIn = Boolean(currentAccount && currentAccount.email);
+  if (controls) controls.hidden = loggedIn;
+  if (userBox) userBox.hidden = !loggedIn;
+  if (emailEl) emailEl.textContent = loggedIn ? currentAccount.email : "";
+  if (badge) {
+    const plan = currentAccount && currentAccount.plan;
+    badge.textContent = plan ? (plan.short_name || plan.plan_name || "Konto") : "Konto";
+  }
+}
+
+function applyAccountToSubscribeForm() {
+  const form = document.getElementById("subscribe-form");
+  if (!form || !currentAccount || !currentAccount.email) return;
+  const emailInput = form.querySelector('input[name="email"]');
+  if (emailInput) {
+    emailInput.value = currentAccount.email;
+    emailInput.readOnly = true;
+  }
+}
+
+async function submitLogin(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  await postAuth("/api/auth/login", {
+    email: String(data.get("email") || "").trim(),
+    password: String(data.get("password") || ""),
+  }, "Zalogowano.");
+}
+
+async function submitRegister(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  if (!form.querySelector('input[name="accepted_terms"]').checked) {
+    showAuthStatus("Do założenia konta wymagana jest akceptacja Regulaminu i Polityki prywatności.", true);
+    return;
+  }
+  await postAuth("/api/auth/register", {
+    email: String(data.get("email") || "").trim(),
+    password: String(data.get("password") || ""),
+    accepted_terms: true,
+  }, "Konto zostało utworzone.");
+}
+
+async function submitForgot(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const data = new FormData(form);
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/auth/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ email: String(data.get("email") || "").trim() }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(errorDetail(payload));
+    showAuthStatus(payload.message || "Jeśli konto z tym adresem istnieje, link do zmiany hasła został wysłany.", false);
+  } catch (error) {
+    showAuthStatus(error.message || "Nie udało się wysłać linku.", true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function submitReset(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const data = new FormData(form);
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/auth/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        token: String(data.get("token") || ""),
+        password: String(data.get("password") || ""),
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(errorDetail(payload));
+    showAuthStatus(payload.message || "Hasło zostało zmienione. Zaloguj się ponownie.", false);
+    showAuthView("login");
+    showAuthStatus(payload.message || "Hasło zostało zmienione. Zaloguj się ponownie.", false);
+  } catch (error) {
+    showAuthStatus(error.message || "Nie udało się zmienić hasła.", true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function postAuth(url, body, fallback) {
+  const form = url.indexOf("register") >= 0
+    ? document.getElementById("register-form")
+    : document.getElementById("login-form");
+  const button = form ? form.querySelector("button[type=submit]") : null;
+  if (button) button.disabled = true;
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify(body),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(errorDetail(payload));
+    showAuthStatus(payload.message || fallback, false);
+    await refreshAuth();
+    await refreshSubscription();
+    closeAuthModal();
+  } catch (error) {
+    showAuthStatus(error.message || "Nie udało się zapisać.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function logoutAccount() {
+  try {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+  } catch {
+    /* Stan konta zostanie odświeżony przy kolejnym wejściu. */
+  }
+  currentAccount = null;
+  const form = document.getElementById("subscribe-form");
+  const emailInput = form ? form.querySelector('input[name="email"]') : null;
+  if (emailInput) {
+    emailInput.readOnly = false;
+    emailInput.value = "";
+  }
+  renderAuthState();
+  refreshSubscription();
+}
+
 async function refreshSubscription() {
   const telegramPanel = document.getElementById("telegram-panel");
   let configured = false;
@@ -681,7 +945,7 @@ async function refreshSubscription() {
     telegramPanel.innerHTML = `<p class="trial-flag wait">Telegram nie jest jeszcze podłączony.</p>`;
   }
   const token = localStorage.getItem(subscriberTokenKey);
-  if (!token) {
+  if (!token && !currentAccount) {
     document.getElementById("trial-panel").hidden = true;
     document.getElementById("plan-panel").hidden = true;
     if (configured) {
@@ -690,7 +954,7 @@ async function refreshSubscription() {
     return;
   }
   try {
-    const response = await fetch("/api/subscription", { headers: authHeaders() });
+    const response = await fetch("/api/subscription", { headers: authHeaders(), credentials: "same-origin" });
     const payload = await response.json().catch(() => ({}));
     if (response.status === 401) {
       localStorage.removeItem(subscriberTokenKey);
@@ -777,6 +1041,7 @@ async function activateTestPlan(plan, button) {
     const response = await fetch("/api/subscription/test-plan", {
       method: "POST",
       headers: authHeaders(),
+      credentials: "same-origin",
       body: JSON.stringify({ plan }),
     });
     const payload = await response.json().catch(() => ({}));
@@ -880,7 +1145,7 @@ async function requestTelegramLink() {
   const result = document.getElementById("telegram-link-result");
   button.disabled = true;
   try {
-    const response = await fetch("/api/telegram/link", { method: "POST", headers: authHeaders() });
+    const response = await fetch("/api/telegram/link", { method: "POST", headers: authHeaders(), credentials: "same-origin" });
     const payload = await response.json();
     if (!response.ok) throw new Error(errorDetail(payload));
     if (!payload.configured) {

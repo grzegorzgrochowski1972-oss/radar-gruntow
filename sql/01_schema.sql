@@ -46,9 +46,9 @@ ALTER TABLE asking_prices ADD COLUMN IF NOT EXISTS extra_costs_pln NUMERIC;
 CREATE INDEX IF NOT EXISTS idx_asking_prices_teryt
     ON asking_prices (teryt, created_at DESC);
 
--- Zapis na test. Adres jest identyfikatorem okresu próbnego.
--- Lista adresów nie jest publiczna i nic stąd nie wychodzi mailem.
--- Klucz zapisu trzymamy jako skrót. Hasła nie ma.
+-- Zapis abonamentu. Adres jest identyfikatorem okresu próbnego.
+-- Lista adresów nie jest publiczna. Klucz zapisu trzymamy jako skrót.
+-- Konto z hasłem jest w tabeli users i może być powiązane przez user_id.
 CREATE TABLE IF NOT EXISTS subscribers (
     id BIGSERIAL PRIMARY KEY,
     email TEXT NOT NULL,
@@ -148,3 +148,46 @@ CREATE INDEX IF NOT EXISTS idx_private_listings_created
     ON private_listings (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_private_listings_filters
     ON private_listings (seller_type, is_opportunity, created_at DESC);
+
+-- Konta użytkowników. E-mail jest unikalny bez względu na wielkość liter.
+CREATE TABLE IF NOT EXISTS users (
+    id BIGSERIAL PRIMARY KEY,
+    email TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    accepted_terms_at TIMESTAMPTZ,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_uidx ON users (LOWER(email));
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_sessions_user
+    ON user_sessions (user_id, expires_at);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    token_hash TEXT PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user
+    ON password_reset_tokens (user_id, created_at DESC);
+
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users (id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS subscribers_user_id_uidx
+    ON subscribers (user_id)
+    WHERE user_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_subscribers_email_lower ON subscribers (LOWER(email));
+
+ALTER TABLE private_listings ADD COLUMN IF NOT EXISTS subscriber_id BIGINT REFERENCES subscribers (id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_private_listings_subscriber
+    ON private_listings (subscriber_id, created_at DESC);
