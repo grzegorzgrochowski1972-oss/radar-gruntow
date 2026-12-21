@@ -21,10 +21,11 @@ from app.telegram import handle_update
 WKT = "POLYGON((500000 400000,500010 400000,500010 400010,500000 400010,500000 400000))"
 
 
-def test_catalog_lists_three_stages_and_test_payments():
+def test_catalog_lists_three_stages_and_pending_payments(monkeypatch):
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
     catalog = catalog_payload()
-    assert catalog["payments_mode"] == "test"
-    assert "nie pobierają realnych środków" in catalog["payments_note"]
+    assert catalog["payments_mode"] == "pending"
+    assert "w trakcie aktywacji" in catalog["payments_note"]
     assert catalog["path"] == [PLAN_TRIAL, PLAN_PROMO, PLAN_REGULAR]
     assert catalog["path_label"] == "0 zł → 199 zł → 299 zł/mies."
     codes = [item["code"] for item in catalog["items"]]
@@ -41,7 +42,7 @@ def test_catalog_lists_three_stages_and_test_payments():
     assert response.status_code == 200
     body = response.json()
     assert body["items"][1]["price_pln"] == 199
-    assert "Stripe" in body["payments_note"]
+    assert "aktywacji" in body["payments_note"]
 
 
 def test_plan_status_starts_on_trial_and_points_to_promo_price():
@@ -153,7 +154,7 @@ def test_signup_starts_trial_and_existing_endpoints_stay_compatible(client):
     assert saved["plan"]["price_pln"] == 0
     assert saved["plan"]["next_charge_pln"] == 199
     assert saved["plan"]["promo_available"] is True
-    assert saved["payments"]["mode"] == "test"
+    assert saved["payments"]["mode"] == "pending"
     assert "199 zł" in saved["message"]
 
     status = client.get("/api/subscription", headers=_auth(saved["access_token"]))
@@ -232,7 +233,7 @@ def test_test_plan_switch_promo_once_then_regular(client):
     assert promo_body["plan"]["next_charge_pln"] == 299
     assert promo_body["plan"]["promo_available"] is False
     assert promo_body["plan"]["days_remaining"] == 30
-    assert "nie pobierają realnych środków" in promo_body["message"]
+    assert "aktywacji" in promo_body["message"]
 
     again = client.post("/api/subscription/test-plan", headers=headers, json={"plan": "promo"})
     assert again.status_code == 400

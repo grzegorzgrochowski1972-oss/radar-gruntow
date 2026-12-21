@@ -744,9 +744,15 @@ def create_user(email: str, password_hash: str, accepted_terms_at) -> dict:
     with connect() as conn:
         row = conn.execute(
             """
-            INSERT INTO users (email, password_hash, accepted_terms_at, is_active)
-            VALUES (%s, %s, %s, TRUE)
-            RETURNING id, email, created_at, accepted_terms_at, is_active
+            INSERT INTO users (
+                email, password_hash, accepted_terms_at, is_active,
+                billing_status, billing_mode, has_used_first_month_promo
+            )
+            VALUES (%s, %s, %s, TRUE, 'trial', 'trial', FALSE)
+            RETURNING
+                id, email, created_at, accepted_terms_at, is_active,
+                stripe_customer_id, stripe_subscription_id, billing_status,
+                billing_mode, paid_until, has_used_first_month_promo
             """,
             (email, password_hash, accepted_terms_at),
         ).fetchone()
@@ -759,7 +765,10 @@ def get_user_by_email(email: str) -> dict | None:
     with connect() as conn:
         row = conn.execute(
             """
-            SELECT id, email, password_hash, created_at, accepted_terms_at, is_active
+            SELECT
+                id, email, password_hash, created_at, accepted_terms_at, is_active,
+                stripe_customer_id, stripe_subscription_id, billing_status,
+                billing_mode, paid_until, has_used_first_month_promo
             FROM users
             WHERE LOWER(email) = LOWER(%s)
             """,
@@ -775,7 +784,10 @@ def get_user_by_id(user_id: int) -> dict | None:
     with connect() as conn:
         row = conn.execute(
             """
-            SELECT id, email, password_hash, created_at, accepted_terms_at, is_active
+            SELECT
+                id, email, password_hash, created_at, accepted_terms_at, is_active,
+                stripe_customer_id, stripe_subscription_id, billing_status,
+                billing_mode, paid_until, has_used_first_month_promo
             FROM users
             WHERE id = %s
             """,
@@ -818,7 +830,10 @@ def get_session_user(token_hash: str) -> dict | None:
     with connect() as conn:
         row = conn.execute(
             """
-            SELECT u.id, u.email, u.created_at, u.accepted_terms_at, u.is_active, s.expires_at
+            SELECT
+                u.id, u.email, u.created_at, u.accepted_terms_at, u.is_active, s.expires_at,
+                u.stripe_customer_id, u.stripe_subscription_id, u.billing_status,
+                u.billing_mode, u.paid_until, u.has_used_first_month_promo
             FROM user_sessions s
             JOIN users u ON u.id = s.user_id
             WHERE s.token_hash = %s
@@ -908,6 +923,261 @@ def mark_password_reset_used(token_hash: str, used_at) -> None:
         conn.commit()
 
 
+def get_user_by_stripe_customer_id(customer_id: str) -> dict | None:
+    if not customer_id:
+        return None
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                id, email, password_hash, created_at, accepted_terms_at, is_active,
+                stripe_customer_id, stripe_subscription_id, billing_status,
+                billing_mode, paid_until, has_used_first_month_promo
+            FROM users
+            WHERE stripe_customer_id = %s
+            """,
+            (customer_id,),
+        ).fetchone()
+    if not row:
+        return None
+    return _user_dict(row, include_hash=True)
+
+
+def get_user_by_stripe_subscription_id(subscription_id: str) -> dict | None:
+    if not subscription_id:
+        return None
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                id, email, password_hash, created_at, accepted_terms_at, is_active,
+                stripe_customer_id, stripe_subscription_id, billing_status,
+                billing_mode, paid_until, has_used_first_month_promo
+            FROM users
+            WHERE stripe_subscription_id = %s
+            """,
+            (subscription_id,),
+        ).fetchone()
+    if not row:
+        return None
+    return _user_dict(row, include_hash=True)
+
+
+def set_user_stripe_customer(user_id: int, customer_id: str) -> dict:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            UPDATE users
+            SET stripe_customer_id = %s
+            WHERE id = %s
+            RETURNING
+                id, email, password_hash, created_at, accepted_terms_at, is_active,
+                stripe_customer_id, stripe_subscription_id, billing_status,
+                billing_mode, paid_until, has_used_first_month_promo
+            """,
+            (customer_id, user_id),
+        ).fetchone()
+        conn.commit()
+    if not row:
+        raise RuntimeError("Nie znaleziono konta.")
+    return _user_dict(row, include_hash=True)
+
+
+def update_user_billing(
+    user_id: int,
+    *,
+    stripe_customer_id: str | None = None,
+    stripe_subscription_id: str | None = None,
+    clear_subscription: bool = False,
+    billing_status: str | None = None,
+    billing_mode: str | None = None,
+    paid_until=None,
+    has_used_first_month_promo: bool | None = None,
+) -> dict:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            UPDATE users
+            SET stripe_customer_id = COALESCE(%s, stripe_customer_id),
+                stripe_subscription_id = CASE
+                    WHEN %s THEN NULL
+                    ELSE COALESCE(%s, stripe_subscription_id)
+                END,
+                billing_status = COALESCE(%s, billing_status),
+                billing_mode = COALESCE(%s, billing_mode),
+                paid_until = COALESCE(%s, paid_until),
+                has_used_first_month_promo = COALESCE(%s, has_used_first_month_promo)
+            WHERE id = %s
+            RETURNING
+                id, email, password_hash, created_at, accepted_terms_at, is_active,
+                stripe_customer_id, stripe_subscription_id, billing_status,
+                billing_mode, paid_until, has_used_first_month_promo
+            """,
+            (
+                stripe_customer_id,
+                clear_subscription,
+                stripe_subscription_id,
+                billing_status,
+                billing_mode,
+                paid_until,
+                has_used_first_month_promo,
+                user_id,
+            ),
+        ).fetchone()
+        conn.commit()
+    if not row:
+        raise RuntimeError("Nie znaleziono konta.")
+    return _user_dict(row, include_hash=True)
+
+
+def claim_webhook_event(event_id: str, event_type: str) -> bool:
+    """True, gdy zdarzenie jest nowe. False, gdy ten event_id był już zapisany."""
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO stripe_webhook_events (event_id, event_type)
+            VALUES (%s, %s)
+            ON CONFLICT (event_id) DO NOTHING
+            RETURNING event_id
+            """,
+            (event_id, event_type),
+        ).fetchone()
+        conn.commit()
+    return row is not None
+
+
+def release_webhook_event(event_id: str) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute("DELETE FROM stripe_webhook_events WHERE event_id = %s", (event_id,))
+        conn.commit()
+
+
+def webhook_event_seen(event_id: str) -> bool:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT event_id FROM stripe_webhook_events WHERE event_id = %s",
+            (event_id,),
+        ).fetchone()
+    return row is not None
+
+
+def checkout_session_seen(session_id: str) -> bool:
+    if not session_id:
+        return False
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT session_id FROM stripe_checkout_sessions WHERE session_id = %s",
+            (session_id,),
+        ).fetchone()
+    return row is not None
+
+
+def apply_paid_access(
+    *,
+    user_id: int,
+    subscriber_id: int | None,
+    billing_status: str,
+    billing_mode: str,
+    paid_until,
+    paid_started_at,
+    plan_code: str,
+    promo_used: bool,
+    stripe_customer_id: str | None = None,
+    stripe_subscription_id: str | None = None,
+    checkout_session_id: str | None = None,
+    event_id: str | None = None,
+    event_type: str | None = None,
+) -> dict:
+    """Zapisuje płatny dostęp, synchronizuje abonament i oznacza sesję oraz zdarzenie."""
+    ensure_db()
+    with connect() as conn:
+        if checkout_session_id:
+            claimed = conn.execute(
+                """
+                INSERT INTO stripe_checkout_sessions (session_id, user_id, billing_mode)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (session_id) DO NOTHING
+                RETURNING session_id
+                """,
+                (checkout_session_id, user_id, billing_mode),
+            ).fetchone()
+            if claimed is None:
+                conn.rollback()
+                user = conn.execute(
+                    """
+                    SELECT
+                        id, email, password_hash, created_at, accepted_terms_at, is_active,
+                        stripe_customer_id, stripe_subscription_id, billing_status,
+                        billing_mode, paid_until, has_used_first_month_promo
+                    FROM users
+                    WHERE id = %s
+                    """,
+                    (user_id,),
+                ).fetchone()
+                return {"applied": False, "user": _user_dict(user, include_hash=True) if user else None}
+        user_row = conn.execute(
+            """
+            UPDATE users
+            SET stripe_customer_id = COALESCE(%s, stripe_customer_id),
+                stripe_subscription_id = COALESCE(%s, stripe_subscription_id),
+                billing_status = %s,
+                billing_mode = %s,
+                paid_until = %s,
+                has_used_first_month_promo = CASE
+                    WHEN %s THEN TRUE
+                    ELSE has_used_first_month_promo
+                END
+            WHERE id = %s
+            RETURNING
+                id, email, password_hash, created_at, accepted_terms_at, is_active,
+                stripe_customer_id, stripe_subscription_id, billing_status,
+                billing_mode, paid_until, has_used_first_month_promo
+            """,
+            (
+                stripe_customer_id,
+                stripe_subscription_id,
+                billing_status,
+                billing_mode,
+                paid_until,
+                promo_used,
+                user_id,
+            ),
+        ).fetchone()
+        if subscriber_id is not None:
+            conn.execute(
+                """
+                UPDATE subscribers
+                SET plan_code = %s,
+                    paid_started_at = COALESCE(paid_started_at, %s),
+                    paid_ends_at = %s,
+                    promo_used = CASE WHEN %s THEN TRUE ELSE promo_used END,
+                    user_id = COALESCE(user_id, %s),
+                    updated_at = NOW()
+                WHERE id = %s
+                """,
+                (plan_code, paid_started_at, paid_until, promo_used, user_id, subscriber_id),
+            )
+        if event_id:
+            conn.execute(
+                """
+                INSERT INTO stripe_webhook_events (event_id, event_type)
+                VALUES (%s, %s)
+                ON CONFLICT (event_id) DO NOTHING
+                """,
+                (event_id, event_type or ""),
+            )
+        conn.commit()
+    return {"applied": True, "user": _user_dict(user_row, include_hash=True)}
+
+
 def _user_dict(row: dict, *, include_hash: bool = False) -> dict:
     item = {
         "id": int(row["id"]),
@@ -917,6 +1187,12 @@ def _user_dict(row: dict, *, include_hash: bool = False) -> dict:
             row["accepted_terms_at"].isoformat() if row.get("accepted_terms_at") is not None else None
         ),
         "is_active": bool(row.get("is_active", True)),
+        "stripe_customer_id": row.get("stripe_customer_id"),
+        "stripe_subscription_id": row.get("stripe_subscription_id"),
+        "billing_status": (row.get("billing_status") or "trial"),
+        "billing_mode": (row.get("billing_mode") or "trial"),
+        "paid_until": row.get("paid_until"),
+        "has_used_first_month_promo": bool(row.get("has_used_first_month_promo")),
     }
     if include_hash:
         item["password_hash"] = row.get("password_hash")

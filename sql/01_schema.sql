@@ -191,3 +191,50 @@ CREATE INDEX IF NOT EXISTS idx_subscribers_email_lower ON subscribers (LOWER(ema
 ALTER TABLE private_listings ADD COLUMN IF NOT EXISTS subscriber_id BIGINT REFERENCES subscribers (id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_private_listings_subscriber
     ON private_listings (subscriber_id, created_at DESC);
+
+-- Płatności Stripe. Pola na koncie, synchronizacja z subscribers przy webhooku.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS billing_status TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS billing_mode TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS paid_until TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS has_used_first_month_promo BOOLEAN;
+
+UPDATE users
+SET billing_status = 'trial'
+WHERE billing_status IS NULL OR BTRIM(billing_status) = '';
+
+UPDATE users
+SET billing_mode = 'trial'
+WHERE billing_mode IS NULL OR BTRIM(billing_mode) = '';
+
+UPDATE users
+SET has_used_first_month_promo = FALSE
+WHERE has_used_first_month_promo IS NULL;
+
+ALTER TABLE users ALTER COLUMN billing_status SET DEFAULT 'trial';
+ALTER TABLE users ALTER COLUMN billing_mode SET DEFAULT 'trial';
+ALTER TABLE users ALTER COLUMN has_used_first_month_promo SET DEFAULT FALSE;
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_stripe_customer_id_uidx
+    ON users (stripe_customer_id)
+    WHERE stripe_customer_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_users_stripe_subscription
+    ON users (stripe_subscription_id)
+    WHERE stripe_subscription_id IS NOT NULL;
+
+-- Idempotencja webhooków Stripe. Ten sam event_id nie przedłuża dostępu drugi raz.
+CREATE TABLE IF NOT EXISTS stripe_webhook_events (
+    event_id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Jedna aktywacja na sesję Checkout, także gdy przyjdzie completed i async_payment_succeeded.
+CREATE TABLE IF NOT EXISTS stripe_checkout_sessions (
+    session_id TEXT PRIMARY KEY,
+    user_id BIGINT REFERENCES users (id) ON DELETE SET NULL,
+    billing_mode TEXT,
+    processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

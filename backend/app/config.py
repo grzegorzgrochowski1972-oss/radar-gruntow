@@ -114,3 +114,31 @@ def email_from() -> str:
 
 def resend_api_key() -> str:
     return (os.environ.get("RESEND_API_KEY") or "").strip()
+
+
+def stripe_secret_key() -> str:
+    return (os.environ.get("STRIPE_SECRET_KEY") or "").strip()
+
+
+def stripe_enabled() -> bool:
+    return bool(stripe_secret_key())
+
+
+def stripe_webhook_secret() -> str:
+    return (os.environ.get("STRIPE_WEBHOOK_SECRET") or "").strip()
+
+
+def stripe_price_id_monthly() -> str:
+    return (os.environ.get("STRIPE_PRICE_ID_MONTHLY") or "").strip()
+
+
+def stripe_first_month_coupon_id() -> str:
+    return (os.environ.get("STRIPE_FIRST_MONTH_COUPON_ID") or "").strip()
+
+
+def stripe_onetime_payment_methods() -> list[str]:
+    raw = os.environ.get("STRIPE_ONETIME_PAYMENT_METHODS") or "blik,p24,card"
+    methods = [item.strip().lower() for item in raw.split(",") if item.strip()]
+    allowed = {"blik", "p24", "card"}
+    cleaned = [item for item in methods if item in allowed]
+    return cleaned or ["blik", "p24", "card"]

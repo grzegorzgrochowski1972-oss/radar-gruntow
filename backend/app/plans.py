@@ -1,7 +1,7 @@
 """3-etapowy model abonamentu: trial, pierwszy miesiąc 199 zł, potem 299 zł/mies.
 
-Płatności są w trybie testowym. Przełączenie etapu nie woła Stripe, Przelewy24
-ani BLIK i nie pobiera realnych środków.
+Płatny dostęp ustawia webhook Stripe. Przełączenie testowe zostaje tylko wtedy,
+gdy STRIPE_SECRET_KEY nie jest jeszcze ustawiony.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 from datetime import datetime, timedelta, timezone
 
+from app.config import stripe_enabled
 from app.trial import TRIAL_DAYS, aware, days_left_phrase, pl_date, trial_status, trial_window
 
 PLAN_TRIAL = "trial"
@@ -20,11 +21,26 @@ REGULAR_PRICE_PLN = 299
 PROMO_DISCOUNT_PLN = REGULAR_PRICE_PLN - PROMO_PRICE_PLN
 PAID_PERIOD_DAYS = 30
 
-PAYMENTS_MODE = "test"
-PAYMENTS_NOTE = (
-    "Płatności online (Stripe, Przelewy24, BLIK) są w trybie testowym "
-    "i nie pobierają realnych środków."
+PAYMENTS_MODE_PENDING = "pending"
+PAYMENTS_MODE_LIVE = "live"
+PAYMENTS_NOTE_PENDING = "Płatności online są w trakcie aktywacji."
+PAYMENTS_NOTE_LIVE = (
+    "Płatność kartą odnawia dostęp automatycznie. BLIK i Przelewy24 opłacają 30 dni bez auto-odnowienia."
 )
+
+
+def payments_mode() -> str:
+    return PAYMENTS_MODE_LIVE if stripe_enabled() else PAYMENTS_MODE_PENDING
+
+
+def payments_note() -> str:
+    return PAYMENTS_NOTE_LIVE if stripe_enabled() else PAYMENTS_NOTE_PENDING
+
+
+# Zgodność z wcześniejszymi wywołaniami: wartość liczona przy imporcie nie wystarczy,
+# bo klucz Stripe może pojawić się w środowisku procesu.
+PAYMENTS_MODE = PAYMENTS_MODE_PENDING
+PAYMENTS_NOTE = PAYMENTS_NOTE_PENDING
 
 PLAN_CATALOG = (
     {
@@ -92,8 +108,8 @@ class PlanError(ValueError):
 
 def catalog_payload() -> dict:
     return {
-        "payments_mode": PAYMENTS_MODE,
-        "payments_note": PAYMENTS_NOTE,
+        "payments_mode": payments_mode(),
+        "payments_note": payments_note(),
         "path": [PLAN_TRIAL, PLAN_PROMO, PLAN_REGULAR],
         "path_label": "0 zł → 199 zł → 299 zł/mies.",
         "items": [dict(item) for item in PLAN_CATALOG],
@@ -143,8 +159,8 @@ def plan_status(subscriber: dict, now: datetime | None = None) -> dict:
             "can_activate_promo": can_activate_promo,
             "can_activate_regular": can_activate_regular,
             "alerts_enabled": view["active"],
-            "payments_mode": PAYMENTS_MODE,
-            "payments_note": PAYMENTS_NOTE,
+            "payments_mode": payments_mode(),
+            "payments_note": payments_note(),
             "trial": trial,
         }
     )
@@ -154,7 +170,7 @@ def plan_status(subscriber: dict, now: datetime | None = None) -> dict:
 def assert_can_activate(subscriber: dict, target: str, now: datetime | None = None) -> str:
     code = (target or "").strip().lower()
     if code not in {PLAN_PROMO, PLAN_REGULAR}:
-        raise PlanError("W trybie testowym można aktywować pierwszy miesiąc za 199 zł albo plan regularny 299 zł/mies.")
+        raise PlanError("Można aktywować pierwszy miesiąc za 199 zł albo plan regularny 299 zł/mies.")
     status = plan_status(subscriber, now=now)
     if code == PLAN_PROMO:
         if status["promo_used"]:
@@ -318,7 +334,11 @@ __all__ = [
     "PLAN_REGULAR",
     "PLAN_TRIAL",
     "PAYMENTS_NOTE",
+    "PAYMENTS_NOTE_LIVE",
+    "PAYMENTS_NOTE_PENDING",
     "PlanError",
+    "payments_mode",
+    "payments_note",
     "alerts_allowed",
     "assert_can_activate",
     "catalog_payload",

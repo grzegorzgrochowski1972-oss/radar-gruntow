@@ -123,7 +123,8 @@ def _regulamin_body(legal: dict[str, str]) -> str:
         <li>plan promocyjny — 199 zł za pierwszy miesiąc;</li>
         <li>plan standardowy — 299 zł miesięcznie.</li>
       </ul>
-      <p>Z płatnego planu można zrezygnować w dowolnym momencie przed rozpoczęciem kolejnego okresu rozliczeniowego. Rezygnacja zachowuje dostęp do końca już opłaconego okresu. Do czasu uruchomienia płatności online zmiana etapu działa w trybie testowym i nie pobiera realnych środków.</p>
+      <p>Płatności obsługuje Stripe. Subskrypcja kartą (w tym Apple Pay, Google Pay i Link) odnawia się automatycznie co miesiąc: 199 zł za pierwszy miesiąc, potem 299 zł/mies. BLIK i Przelewy24 są płatnościami jednorazowymi i opłacają 30 dni dostępu: 199 zł przy pierwszej płatności, potem 299 zł. Faktura z NIP może zostać wystawiona w procesie płatności.</p>
+      <p>Z płatnego planu można zrezygnować w dowolnym momencie przed rozpoczęciem kolejnego okresu rozliczeniowego. Rezygnacja zachowuje dostęp do końca już opłaconego okresu. Zarządzanie subskrypcją i fakturami odbywa się w panelu klienta Stripe po zalogowaniu.</p>
 
       <h2>5. Charakter informacyjny danych</h2>
       <p>Dane pochodzące z rejestrów publicznych (EGiB, RCN, MPZP, Plan Ogólny, GUGiK) oraz szacunki marży mają wyłącznie charakter poglądowy i informacyjny. Nie stanowią operatu szacunkowego, wyceny rzeczoznawcy majątkowego ani porady prawnej lub inwestycyjnej. Przed decyzją inwestycyjną dokumenty źródłowe i stan prawny działki wymagają samodzielnej weryfikacji.</p>
@@ -154,6 +155,7 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>adres e-mail;</li>
         <li>hasło przechowywane wyłącznie w postaci skrótu (zaszyfrowane / zahaszowane);</li>
         <li>status subskrypcji, etap planu i daty okresu próbnego albo płatnego;</li>
+        <li>identyfikatory klienta i subskrypcji Stripe, status płatności oraz dane do faktury, w tym NIP, jeśli zostaną podane;</li>
         <li>powiązany identyfikator czatu Telegram, jeśli powiadomienia zostaną włączone;</li>
         <li>zapisane filtry, alerty i ogłoszenia prywatne przekazane przez Usługobiorcę;</li>
         <li>logi techniczne niezbędne do działania i bezpieczeństwa Serwisu.</li>
@@ -162,7 +164,7 @@ def _privacy_body(legal: dict[str, str]) -> str:
       <h2>3. Cele i podstawy prawne przetwarzania</h2>
       <ul>
         <li>założenie i obsługa Konta, okresu próbnego i abonamentu — art. 6 ust. 1 lit. b RODO (wykonanie umowy);</li>
-        <li>wysyłka wiadomości transakcyjnych, w tym potwierdzenia rejestracji i linku do zmiany hasła — art. 6 ust. 1 lit. b RODO;</li>
+        <li>wysyłka wiadomości transakcyjnych, w tym potwierdzenia rejestracji, potwierdzenia płatności i linku do zmiany hasła — art. 6 ust. 1 lit. b RODO;</li>
         <li>obowiązki prawne, w tym rozliczenia i reklamacje — art. 6 ust. 1 lit. c RODO;</li>
         <li>zapewnienie bezpieczeństwa Serwisu, dochodzenie roszczeń i zapobieganie nadużyciom — art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes administratora).</li>
       </ul>
@@ -174,7 +176,7 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>Neon — baza danych;</li>
         <li>Resend — dostawca poczty transakcyjnej;</li>
         <li>Telegram — opcjonalne powiadomienia, wyłącznie po powiązaniu czatu;</li>
-        <li>Stripe — obsługa płatności po uruchomieniu płatności online.</li>
+        <li>Stripe — obsługa płatności kartą, BLIK i Przelewy24, faktur oraz panelu subskrypcji.</li>
       </ul>
       <p>Dane nie są sprzedawane. Przekazanie poza Europejski Obszar Gospodarczy następuje wyłącznie wtedy, gdy dany dostawca stosuje mechanizm zgodny z RODO.</p>
 

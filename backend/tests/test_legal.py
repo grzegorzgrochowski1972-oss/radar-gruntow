@@ -33,6 +33,9 @@ def test_regulamin_renders_provider_details_and_required_sections(monkeypatch):
     assert "7-dniowy bezpłatny okres próbny" in html
     assert "199 zł" in html
     assert "299 zł" in html
+    assert "BLIK" in html
+    assert "Przelewy24" in html
+    assert "Stripe" in html
     assert "operatu szacunkowego" in html
     assert "14 dni" in html
     assert "/static/ar-logo.svg" in html

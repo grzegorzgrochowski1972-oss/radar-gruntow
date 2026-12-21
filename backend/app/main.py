@@ -28,8 +28,16 @@ from app.auth import (
     session_token_from_request,
     set_session_cookie,
 )
-from app.config import PASSWORD_MIN_LENGTH, STATIC_DIR, legal_settings
+from app.billing import (
+    BillingError,
+    billing_config_payload,
+    create_checkout_session,
+    create_portal_session,
+    handle_webhook_event,
+)
+from app.config import PASSWORD_MIN_LENGTH, STATIC_DIR, legal_settings, stripe_enabled
 from app.email_service import send_password_reset_email, send_welcome_email
+from app.stripe_client import StripeSignatureError, verify_webhook_signature
 from app.legal import privacy_html, regulamin_html
 from app.seo import (
     ROBOTS_TXT,
@@ -92,11 +100,12 @@ from app.telegram import (
     telegram_configured,
 )
 from app.plans import (
-    PAYMENTS_NOTE,
     PlanError,
     assert_can_activate,
     catalog_payload,
     paid_window,
+    payments_mode,
+    payments_note,
     plan_status,
 )
 from app.tenders import tender_status
@@ -152,6 +161,10 @@ class SubscriberIn(BaseModel):
 
 class TestPlanIn(BaseModel):
     plan: str = Field(min_length=3, max_length=40)
+
+
+class CheckoutIn(BaseModel):
+    mode: str = Field(min_length=3, max_length=40)
 
 
 class ListingEvaluateIn(BaseModel):
@@ -567,12 +580,80 @@ def subscription(request: Request, authorization: str | None = Header(default=No
     return _subscription_payload(saved)
 
 
+@app.get("/api/billing/config")
+def billing_config(request: Request):
+    user = current_user(request)
+    try:
+        return billing_config_payload(user)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+
+
+@app.post("/api/billing/checkout")
+def billing_checkout(body: CheckoutIn, request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Aby opłacić dostęp, należy się zalogować lub założyć konto.",
+        )
+    try:
+        return create_checkout_session(user, body.mode)
+    except BillingError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+
+
+@app.post("/api/billing/portal")
+def billing_portal(request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Aby zarządzać subskrypcją i fakturami, należy się zalogować.",
+        )
+    try:
+        return create_portal_session(user)
+    except BillingError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+
+
+@app.post("/api/billing/webhook")
+async def billing_webhook(request: Request):
+    payload = await request.body()
+    signature = request.headers.get("stripe-signature")
+    try:
+        event = verify_webhook_signature(payload, signature)
+    except StripeSignatureError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:
+        result = handle_webhook_event(event)
+    except BillingError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        log.exception("Webhook płatności nie został przetworzony")
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return result
+
+
 @app.post("/api/subscription/test-plan")
 def subscription_test_plan(
     body: TestPlanIn,
     request: Request,
     authorization: str | None = Header(default=None),
 ):
+    if stripe_enabled():
+        raise HTTPException(
+            status_code=400,
+            detail="Płatny dostęp uruchamia się po potwierdzeniu płatności online.",
+        )
     saved = _subscriber_from_request(request, authorization)
     try:
         target = assert_can_activate(saved, body.plan)
@@ -594,7 +675,7 @@ def subscription_test_plan(
     payload["ok"] = True
     payload["test_mode"] = True
     payload["message"] = (
-        f"W trybie testowym aktywowano: {payload['plan']['plan_name']}. {PAYMENTS_NOTE}"
+        f"Aktywowano: {payload['plan']['plan_name']}. {payments_note()}"
     )
     return payload
 
@@ -1142,8 +1223,8 @@ def _subscription_payload(saved: dict) -> dict:
         "trial": trial_status(saved["trial_started_at"], saved["trial_ends_at"]),
         "plan": plan,
         "payments": {
-            "mode": "test",
-            "note": PAYMENTS_NOTE,
+            "mode": payments_mode(),
+            "note": payments_note(),
         },
         "telegram": _telegram_view(saved),
     }

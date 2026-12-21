@@ -29,6 +29,10 @@
 </head>
 <body>
   <div class="app">
+    <div id="payment-banner" class="payment-banner" hidden>
+      <p id="payment-banner-text"></p>
+      <button type="button" id="payment-banner-close" class="layer-toggle">Zamknij</button>
+    </div>
     <header class="top">
       <div class="brand" aria-label="Ar — Radar gruntów">
         <img class="mark" src="/static/ar-logo.svg" width="40" height="40" alt="" />
@@ -60,7 +64,7 @@
           <span id="auth-plan-badge" class="auth-plan-badge"></span>
           <button type="button" id="logout-btn" class="auth-link">Wyloguj</button>
         </div>
-        <p class="ghostlink">Wersja testowa</p>
+        <p class="ghostlink" id="app-stage-label">Płatności online</p>
       </div>
     </header>
     <div class="workspace">
@@ -87,7 +91,8 @@
         <p class="hint">Filtr ceny używa mediany z RCN dopiero wtedy, gdy są co najmniej 3 porównywalne transakcje. Działka bez rozstrzygnięcia MPZP nie wpada w filtr „bez MPZP”.</p>
         <section class="subscribe" id="subscribe">
           <h2>Abonament i Telegram</h2>
-          <p class="note">Zapis adresu albo założenie konta uruchamia 7-dniowy trial za 0 zł. Potem pierwszy miesiąc kosztuje 199 zł (rabat 100 zł od 299 zł), a kolejne miesiące 299 zł. Po zalogowaniu adres, trial, Telegram i alerty są powiązane z kontem. Płatności online są w trybie testowym.</p>
+          <p class="note">Zapis adresu albo założenie konta uruchamia 7-dniowy trial za 0 zł. Potem pierwszy miesiąc kosztuje 199 zł (rabat 100 zł od 299 zł), a kolejne miesiące 299 zł. Po zalogowaniu adres, trial, Telegram i alerty są powiązane z kontem. Subskrypcję kartą albo 30 dni przez BLIK / Przelewy24 opłaca się po zalogowaniu.</p>
+          <div id="billing-panel" class="billing-panel"></div>
           <button type="button" id="plans-open-panel" class="filterbtn">Zobacz 3 etapy abonamentu</button>
           <form id="subscribe-form">
             <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
@@ -152,11 +157,11 @@
         <div class="plans-dialog-head">
           <div>
             <h2 id="plans-title">Cennik abonamentu</h2>
-            <p class="note">Ścieżka: <strong>0 zł → 199 zł → 299 zł/mies.</strong> Trial daje pełny dostęp i alerty Telegram. Pierwszy płatny miesiąc ma rabat 100 zł.</p>
+            <p class="note">Ścieżka: <strong>0 zł → 199 zł → 299 zł/mies.</strong> Trial daje pełny dostęp i alerty Telegram. Pierwszy płatny miesiąc ma rabat 100 zł. Kartą działa subskrypcja z auto-odnowieniem. BLIK i Przelewy24 opłacają 30 dni.</p>
           </div>
           <button type="button" id="plans-close" class="layer-toggle">Zamknij</button>
         </div>
-        <p class="trial-flag wait" id="plans-test-note">Płatności online (Stripe, Przelewy24, BLIK) są w trybie testowym i nie pobierają realnych środków.</p>
+        <p class="trial-flag wait" id="plans-test-note">Płatności online są w trakcie aktywacji.</p>
         <div id="plans-cards" class="plans-cards"></div>
       </div>
     </div>

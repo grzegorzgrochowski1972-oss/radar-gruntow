@@ -102,6 +102,69 @@ def send_welcome_email(to: str) -> dict[str, Any]:
     return send_email(to=to, subject=subject, html=html, text=text)
 
 
+def send_payment_confirmation_email(
+    to: str,
+    *,
+    mode: str,
+    paid_until=None,
+    promo: bool = False,
+) -> dict[str, Any]:
+    base = public_base_url()
+    until_label = _paid_until_label(paid_until)
+    if mode == "subscription":
+        access_line = "Uruchomiono subskrypcję kartą z automatycznym odnowieniem."
+        price_line = (
+            "Za pierwszy miesiąc pobrano 199 zł. Kolejne odnowienie: 299 zł/mies."
+            if promo
+            else "Pobrano 299 zł za miesiąc dostępu."
+        )
+    else:
+        access_line = "Dostęp na 30 dni został przedłużony."
+        price_line = (
+            "Pobrano 199 zł za pierwszy okres 30 dni."
+            if promo
+            else "Pobrano 299 zł za 30 dni dostępu."
+        )
+    until_line = f" Dostęp jest ważny do {until_label}." if until_label else ""
+    subject = "Płatność w serwisie Ar — Radar gruntów została potwierdzona"
+    text = (
+        "Płatność została potwierdzona.\n\n"
+        f"{access_line}{until_line}\n"
+        f"{price_line}\n\n"
+        f"Serwis: {base}/\n"
+        "Faktury i zarządzanie subskrypcją są dostępne w panelu konta po zalogowaniu.\n"
+    )
+    html = f"""
+    <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <h1 style="font-size:20px;margin:0 0 12px">Płatność została potwierdzona</h1>
+      <p>{access_line}{until_line}</p>
+      <p>{price_line}</p>
+      <p><a href="{base}/" style="color:#0D5C5C">Otwórz serwis</a></p>
+      <p>Faktury i zarządzanie subskrypcją są dostępne w panelu konta po zalogowaniu.</p>
+    </div>
+    """
+    return send_email(to=to, subject=subject, html=html, text=text)
+
+
+def _paid_until_label(paid_until) -> str:
+    if paid_until is None:
+        return ""
+    if hasattr(paid_until, "strftime"):
+        moment = paid_until
+        try:
+            from zoneinfo import ZoneInfo
+
+            if getattr(moment, "tzinfo", None) is None:
+                from datetime import timezone
+
+                moment = moment.replace(tzinfo=timezone.utc)
+            return moment.astimezone(ZoneInfo("Europe/Warsaw")).strftime("%d.%m.%Y")
+        except Exception:
+            return moment.strftime("%d.%m.%Y")
+    return str(paid_until)
+
+
 def send_password_reset_email(to: str, token: str) -> dict[str, Any]:
     base = public_base_url()
     link = f"{base}/?reset_token={token}"

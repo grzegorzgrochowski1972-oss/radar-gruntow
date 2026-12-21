@@ -85,10 +85,12 @@ document.getElementById("subscribe-form").addEventListener("submit", submitSubsc
 const subscriberTokenKey = "radar-gruntow-token";
 let currentAccount = null;
 bindAuthPanel();
+bindPaymentBanner();
 refreshAuth().then(() => refreshSubscription());
 bindListingsPanel();
 bindPlansPanel();
 loadPlansCatalog();
+loadBillingConfig();
 
 async function runAnalyze(body) {
   setBusy(true, "Trwa pobieranie działki z ULDK i usług publicznych. To zwykle kilkanaście sekund.");
@@ -779,6 +781,7 @@ async function refreshAuth() {
       if (payload.subscription.plan) renderPlan(payload.subscription.plan);
       if (payload.subscription.telegram) renderTelegram(payload.subscription.telegram);
     }
+    loadBillingConfig();
   } catch {
     currentAccount = null;
     renderAuthState();
@@ -927,6 +930,7 @@ async function logoutAccount() {
   }
   renderAuthState();
   refreshSubscription();
+  loadBillingConfig();
 }
 
 async function refreshSubscription() {
@@ -969,6 +973,7 @@ async function refreshSubscription() {
     if (payload.plan) renderPlan(payload.plan);
     else renderTrial(payload.trial);
     renderTelegram(payload.telegram);
+    loadBillingConfig();
   } catch {
     /* Zostaw ostatni komunikat. Zapis ceny i karta działki działają dalej. */
   }
@@ -1000,16 +1005,6 @@ function renderPlan(plan) {
     : "Rabat 100 zł na pierwszy miesiąc został już wykorzystany.";
   const nextAmount = plan.next_charge_pln == null ? "—" : `${plan.next_charge_pln} zł`;
   const nextWhen = plan.next_charge_at ? formatPlanDate(plan.next_charge_at) : "po zakończeniu bieżącego etapu";
-  const actions = [];
-  if (plan.can_activate_promo) {
-    actions.push(`<button type="button" class="filterbtn accent" data-plan="promo">Aktywuj 1. miesiąc za 199 zł</button>`);
-  }
-  if (plan.can_activate_regular) {
-    const label = plan.plan_code === "regular"
-      ? "Odnów plan regularny 299 zł/mies."
-      : "Przejdź na plan regularny 299 zł/mies.";
-    actions.push(`<button type="button" class="filterbtn accent" data-plan="regular">${label}</button>`);
-  }
   panel.innerHTML = `
     <h3>Aktualny abonament</h3>
     <p class="trial-flag ${kind}">${escapeHtml(plan.message)}</p>
@@ -1020,12 +1015,7 @@ function renderPlan(plan) {
       <div><span>Kolejne odnowienie</span><b>${escapeHtml(nextAmount)} · ${escapeHtml(nextWhen)}</b></div>
       <div><span>Rabat na 1. miesiąc</span><b>${plan.promo_available ? "przysługuje" : "wykorzystany"}</b></div>
     </div>
-    <p class="note">${escapeHtml(promo)}</p>
-    <p class="note">${escapeHtml(plan.payments_note || "Płatności online są w trybie testowym i nie pobierają realnych środków.")}</p>
-    <div class="plan-actions">${actions.join("")}</div>`;
-  panel.querySelectorAll("[data-plan]").forEach((button) => {
-    button.addEventListener("click", () => activateTestPlan(button.getAttribute("data-plan"), button));
-  });
+    <p class="note">${escapeHtml(promo)}</p>`;
 }
 
 function formatPlanDate(value) {
@@ -1034,23 +1024,137 @@ function formatPlanDate(value) {
   return date.toLocaleDateString("pl-PL");
 }
 
-async function activateTestPlan(plan, button) {
-  if (!plan) return;
+let billingConfig = {
+  stripe_enabled: false,
+  eligible_for_first_month_promo: true,
+  payments_note: "Płatności online są w trakcie aktywacji.",
+};
+
+function bindPaymentBanner() {
+  const closeBtn = document.getElementById("payment-banner-close");
+  if (closeBtn) closeBtn.addEventListener("click", hidePaymentBanner);
+  const params = new URLSearchParams(window.location.search);
+  const payment = params.get("payment");
+  if (payment === "success") {
+    showPaymentBanner("Płatność została potwierdzona. Dostęp zostanie zaktualizowany po zaksięgowaniu.", false);
+  } else if (payment === "cancelled" || payment === "canceled") {
+    showPaymentBanner("Płatność została anulowana. Dostęp nie został zmieniony.", true);
+  }
+  if (payment) {
+    params.delete("payment");
+    params.delete("session_id");
+    const next = params.toString();
+    const url = `${window.location.pathname}${next ? `?${next}` : ""}${window.location.hash || ""}`;
+    window.history.replaceState({}, "", url);
+  }
+}
+
+function showPaymentBanner(message, cancelled) {
+  const banner = document.getElementById("payment-banner");
+  const text = document.getElementById("payment-banner-text");
+  if (!banner || !text) return;
+  text.textContent = message;
+  banner.classList.toggle("is-cancel", Boolean(cancelled));
+  banner.hidden = false;
+}
+
+function hidePaymentBanner() {
+  const banner = document.getElementById("payment-banner");
+  if (banner) banner.hidden = true;
+}
+
+async function loadBillingConfig() {
+  try {
+    const response = await fetch("/api/billing/config", { credentials: "same-origin" });
+    if (!response.ok) return;
+    billingConfig = await response.json();
+    renderBillingPanel(billingConfig);
+    const note = document.getElementById("plans-test-note");
+    if (note && billingConfig.payments_note) note.textContent = billingConfig.payments_note;
+    const stage = document.getElementById("app-stage-label");
+    if (stage) stage.textContent = billingConfig.stripe_enabled ? "Płatności online" : "Aktywacja płatności";
+  } catch {
+    renderBillingPanel(billingConfig);
+  }
+}
+
+function renderBillingPanel(config) {
+  const panel = document.getElementById("billing-panel");
+  if (!panel) return;
+  const promo = config.eligible_for_first_month_promo !== false;
+  const subPrice = promo ? "199 zł za 1. miesiąc, potem 299 zł/mies." : "299 zł/mies.";
+  const oncePrice = promo ? "199 zł za 30 dni (promocja)" : "299 zł za 30 dni";
+  const status = config.status_label
+    ? `<p class="trial-flag ${config.billing_status === "active" ? "yes" : "wait"} billing-status">${escapeHtml(config.status_label)}</p>`
+    : "";
+  const loggedIn = Boolean(currentAccount && currentAccount.email);
+  const disabled = loggedIn && !config.stripe_enabled;
+  const pending = !config.stripe_enabled
+    ? `<p class="note">Płatności online są w trakcie aktywacji.</p>`
+    : "";
+  const portal = config.has_stripe_customer
+    ? `<button type="button" class="filterbtn" data-billing="portal">Zarządzaj subskrypcją i fakturami</button>`
+    : "";
+  panel.innerHTML = `
+    ${status}
+    ${pending}
+    <div class="plan-actions">
+      <button type="button" class="filterbtn accent" data-billing="subscription" ${disabled ? "disabled" : ""}>
+        Subskrypcja kartą (auto-odnowienie)<br><small>${escapeHtml(subPrice)}</small>
+      </button>
+      <button type="button" class="filterbtn accent" data-billing="onetime_30d" ${disabled ? "disabled" : ""}>
+        Opłać 30 dni: BLIK / Przelewy24<br><small>${escapeHtml(oncePrice)}</small>
+      </button>
+      ${portal}
+    </div>`;
+  panel.querySelectorAll("[data-billing]").forEach((button) => {
+    button.addEventListener("click", () => startBillingAction(button.getAttribute("data-billing"), button));
+  });
+}
+
+async function startBillingAction(action, button) {
+  if (!action) return;
+  if (!currentAccount) {
+    openAuthModal("login");
+    const lead = document.getElementById("auth-lead");
+    if (lead) lead.textContent = "Aby opłacić dostęp, należy się zalogować lub założyć konto.";
+    return;
+  }
+  if (!billingConfig.stripe_enabled) {
+    showSubscribe("Płatności online są w trakcie aktywacji.", true);
+    return;
+  }
   button.disabled = true;
   try {
-    const response = await fetch("/api/subscription/test-plan", {
+    if (action === "portal") {
+      const response = await fetch("/api/billing/portal", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorDetail(payload));
+      if (!payload.portal_url) throw new Error("Nie udało się otworzyć panelu subskrypcji i faktur.");
+      window.location.href = payload.portal_url;
+      return;
+    }
+    const response = await fetch("/api/billing/checkout", {
       method: "POST",
-      headers: authHeaders(),
+      headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ plan }),
+      body: JSON.stringify({ mode: action }),
     });
     const payload = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      openAuthModal("login");
+      const lead = document.getElementById("auth-lead");
+      if (lead) lead.textContent = "Aby opłacić dostęp, należy się zalogować lub założyć konto.";
+      return;
+    }
     if (!response.ok) throw new Error(errorDetail(payload));
-    showSubscribe(payload.message || "Etap abonamentu został zmieniony w trybie testowym.", false);
-    if (payload.plan) renderPlan(payload.plan);
-    if (payload.telegram) renderTelegram(payload.telegram);
+    if (!payload.checkout_url) throw new Error("Nie udało się uruchomić płatności.");
+    window.location.href = payload.checkout_url;
   } catch (error) {
-    showSubscribe(error.message || "Nie udało się przełączyć etapu abonamentu.", true);
+    showSubscribe(error.message || "Nie udało się uruchomić płatności.", true);
   } finally {
     button.disabled = false;
   }
@@ -1087,7 +1191,9 @@ function renderPlansCatalog(catalog) {
   const cards = document.getElementById("plans-cards");
   const note = document.getElementById("plans-test-note");
   if (!cards || !catalog) return;
-  if (note && catalog.payments_note) note.textContent = catalog.payments_note;
+  if (note && (billingConfig.payments_note || catalog.payments_note)) {
+    note.textContent = billingConfig.payments_note || catalog.payments_note;
+  }
   cards.innerHTML = (catalog.items || []).map((item) => {
     const featured = item.code === "promo" ? " featured" : "";
     const was = item.compare_at_pln

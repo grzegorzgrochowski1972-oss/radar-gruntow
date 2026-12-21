@@ -2,7 +2,7 @@
 
 Aplikacja do prześwietlenia działki dla inwestora gruntowego. Na start jest pomyślana o Warszawie i powiatach wokół (piaseczyński, pruszkowski, warszawski zachodni, legionowski, wołomiński, otwocki, grodziski, grójecki), ale wyszukiwanie idzie przez krajową usługę ULDK, więc numer TERYT z innej gminy też da się sprawdzić.
 
-Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada się adresem e-mail i hasłem; rejestracja uruchamia trial. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online są na razie w trybie testowym i nie pobierają realnych środków. Otodom, OLX ani podobne portale nie są skanowane w tle i oferty nie są z nich zbierane masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
+Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada się adresem e-mail i hasłem; rejestracja uruchamia trial. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności idą przez Stripe w PLN: subskrypcja kartą z auto-odnowieniem albo jednorazowe 30 dni przez BLIK / Przelewy24. Bez `STRIPE_SECRET_KEY` przyciski płatności są wyłączone. Otodom, OLX ani podobne portale nie są skanowane w tle i oferty nie są z nich zbierane masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
 
 ## Co widać na karcie
 
@@ -100,7 +100,7 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 - **Natura 2000**, jeśli GDOŚ odetnie zapytanie (przy budowie tej wersji WFS odpowiadał HTTP 403).
 - **Portal ofert KOWR** (`nieruchomoscikowr.gov.pl`). Blokuje automatyczne pobranie, więc lista nie bierze z niego pozycji. Harmonogram OT Warszawa pochodzi z PDF na gov.pl.
 - **Masowe pobieranie ogłoszeń z portali komercyjnych.** Nie ma crawlera ani harmonogramu Otodom, OLX czy Gratki.
-- **Prawdziwe płatności.** Stripe, Przelewy24 i BLIK są oznaczone jako tryb testowy i nie pobierają realnych środków.
+- **Płatności bez klucza Stripe.** Bez `STRIPE_SECRET_KEY` aplikacja działa, a w panelu widać, że płatności online są w trakcie aktywacji.
 - **Poczta bez klucza Resend.** Bez `RESEND_API_KEY` konto i reset hasła działają, ale wiadomość powitalna ani link do zmiany hasła nie wychodzą na skrzynkę.
 - **Telegram bez tokena.** Bez zmiennej `TELEGRAM_BOT_TOKEN` powiadomienia nie wychodzą. Reszta aplikacji działa, a w panelu widać, że Telegram nie jest jeszcze podłączony.
 
@@ -164,9 +164,16 @@ W panelu bocznym jest formularz adresu e-mail. Zapis uruchamia **trial 7 dni za 
 2. Pierwszy miesiąc — 199 zł zamiast 299 zł (rabat 100 zł, tylko raz, 30 dni). Można go włączyć w trakcie trialu albo po jego końcu.
 3. Plan regularny — 299 zł/mies. po wykorzystaniu miesiąca promocyjnego.
 
-Cennik jest w górnym pasku (**Cennik**) i w panelu abonamentu. Panel pokazuje aktualny plan, status, pozostałe dni, datę i kwotę kolejnego odnowienia oraz to, czy rabat 100 zł jeszcze przysługuje. Przyciski **Aktywuj 1. miesiąc za 199 zł** i **Przejdź na plan regularny 299 zł/mies.** działają w trybie testowym. W interfejsie jest napisane, że Stripe, Przelewy24 i BLIK nie pobierają realnych środków.
+Cennik jest w górnym pasku (**Cennik**) i w panelu abonamentu. Panel pokazuje aktualny plan, status, pozostałe dni, datę i kwotę kolejnego odnowienia oraz to, czy rabat 100 zł jeszcze przysługuje.
 
-Katalog planów: `GET /api/plans`. Podgląd zapisu: `GET /api/subscription`. Testowe przełączenie etapu: `POST /api/subscription/test-plan` z `{ "plan": "promo" }` albo `{ "plan": "regular" }`.
+W Stripe Polska BLIK i Przelewy24 nie działają w subskrypcji cyklicznej, dlatego są dwa tryby Checkout:
+
+1. **Subskrypcja kartą (auto-odnowienie)** — `mode=subscription`, 299 zł/mies. Pierwszy miesiąc ma rabat 100 zł (199 zł), jeśli konto nie miało jeszcze płatnego okresu.
+2. **Opłać 30 dni: BLIK / Przelewy24** — `mode=payment`, metody `blik`, `p24` i `card`. 199 zł przy pierwszej płatności, potem 299 zł. Po potwierdzeniu dostęp jest przedłużany o 30 dni od `max(teraz, paid_until)`.
+
+Katalog planów: `GET /api/plans`. Podgląd zapisu: `GET /api/subscription`. Konfiguracja płatności: `GET /api/billing/config`. Checkout: `POST /api/billing/checkout` z `{ "mode": "subscription" }` albo `{ "mode": "onetime_30d" }` (wymaga zalogowania). Panel faktur: `POST /api/billing/portal`. Webhook: `POST /api/billing/webhook`.
+
+Na Renderze ustaw `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` i `PUBLIC_BASE_URL=https://radargruntow.pl`. `STRIPE_PRICE_ID_MONTHLY` i `STRIPE_FIRST_MONTH_COUPON_ID` są opcjonalne: bez nich Checkout używa ceny 299 zł w PLN i kuponu 100 zł na pierwszy miesiąc. Endpoint webhooka w Stripe: `https://radargruntow.pl/api/billing/webhook`.
 
 Adres jest identyfikatorem zapisu. Można zapisać sam e-mail (przeglądarka dostaje losowy klucz, w bazie jest tylko jego skrót) albo założyć konto z hasłem. Hasło jest przechowywane jako skrót `scrypt`. Po zalogowaniu trial, Telegram i alerty są powiązane z kontem. Istniejący zapis jest łączony z kontem po adresie e-mail, bez względu na wielkość liter. Nie ma publicznej listy adresów.
 
