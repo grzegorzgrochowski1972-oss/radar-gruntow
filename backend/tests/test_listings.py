@@ -310,7 +310,7 @@ def test_blocked_url_asks_to_paste_text(client, monkeypatch):
     response = client.post("/api/listings/evaluate", json={"url": "https://www.olx.pl/d/oferta/x.html"})
     assert response.status_code == 422
     assert "Wklej treść" in response.json()["detail"]
-    assert "zgadywać" in response.json()["detail"]
+    assert "zgadywania" in response.json()["detail"]
 
 
 def test_ssrf_is_rejected_by_evaluate_endpoint(client):

@@ -29,9 +29,9 @@ MIN_RECT_FILL = 0.45
 INTERNAL_ROAD_MIN_WIDTH_M = 40.0
 
 ASSUMPTIONS = [
-    "Docelowa działka: 1000–1200 m². Liczbę liczę od 1100 m², czyli od środka tego przedziału.",
-    "Droga wewnętrzna: 6,5 m szerokości, czyli środek przedziału 5–8 m. Doliczam ją, gdy węższy bok ma co najmniej 40 m.",
-    "Udział drogi to pole pasa drogowego podzielone przez powierzchnię działki. Przy jednym rzędzie węższym niż 40 m przyjmuję dojazd z drogi zewnętrznej i udział drogi 0.",
+    "Docelowa działka: 1000–1200 m². Liczba działek wynika z 1100 m², czyli ze środka tego przedziału.",
+    "Droga wewnętrzna: 6,5 m szerokości, czyli środek przedziału 5–8 m. Jest doliczana, gdy węższy bok ma co najmniej 40 m.",
+    "Udział drogi to pole pasa drogowego podzielone przez powierzchnię działki. Przy jednym rzędzie węższym niż 40 m przyjmowany jest dojazd z drogi zewnętrznej i udział drogi 0.",
     "To orientacyjny szacunek z geometrii i powierzchni, nie projekt geodezyjny i nie podział w terenie.",
 ]
 
@@ -84,7 +84,7 @@ def estimate_subdivision_for_zoning(
     result["zoning_road_m2"] = round(float(road), 1)
     result["whole_parcel_area_m2"] = None if area_m2 is None else round(float(area_m2), 1)
     extra = (
-        f" Podział liczę tylko ze strefy budowlanej ({_pl_number(float(building_area or 0), 0)} m²). "
+        f" Podział jest liczony tylko ze strefy budowlanej ({_pl_number(float(building_area or 0), 0)} m²). "
         f"Część rolna/niebudowlana ({_pl_number(float(farm), 0)} m²) zostaje osobno. "
         f"Pas drogowy ze stref ({_pl_number(float(road), 0)} m²) nie wchodzi do działek budowlanych."
     )
@@ -133,7 +133,7 @@ def estimate_subdivision(
         return {
             **base,
             "status": "brak_danych",
-            "note": "Brak powierzchni albo szerokości z geometrii. Nie szacuję liczby działek.",
+            "note": "Brak powierzchni albo szerokości z geometrii. Liczba działek nie jest szacowana.",
         }
     area = float(area_m2)
     width = float(min_width_m)
@@ -144,7 +144,7 @@ def estimate_subdivision(
             "status": "za_waska",
             "note": (
                 f"Węższy bok ma {_pl_number(width, 1)} m. To zbyt wąsko na działki budowlane "
-                "po około 1000–1200 m². Nie szacuję liczby."
+                "po około 1000–1200 m². Liczba nie jest szacowana."
             ),
         }
     if area < TARGET_MIN_M2:
@@ -163,7 +163,7 @@ def estimate_subdivision(
             "status": "ksztalt_nieregularny",
             "note": (
                 "Prostokąt opisany na działce jest dużo większy niż jej powierzchnia. "
-                "Kształt jest zbyt nieregularny, więc nie szacuję liczby działek."
+                "Kształt jest zbyt nieregularny, więc liczba działek nie jest szacowana."
             ),
         }
 
@@ -181,7 +181,7 @@ def estimate_subdivision(
             "status": "brak_sensownego_podzialu",
             "note": (
                 "Z tej szerokości i powierzchni nie wychodzą co najmniej dwie działki "
-                "po około 1000–1200 m². Nie podaję liczby na siłę."
+                "po około 1000–1200 m². Liczba nie jest podawana na siłę."
             ),
         }
     share = 0.0 if area <= 0 else chosen["road_area_m2"] / area * 100
@@ -259,11 +259,11 @@ def flip_account(
         result["median_per_m2"] = None
         result["reason"] = (
             "Mediany RCN nie da się użyć: potrzeba co najmniej 3 porównywalnych transakcji "
-            "i powierzchni. Nie pokazuję marży jako liczby."
+            "i powierzchni. Marża nie jest pokazywana jako liczba."
         )
         return result
     if plots is None or plots < 1:
-        result["reason"] = "Bez liczby działek z symulatora nie liczę wartości po podziale ani marży."
+        result["reason"] = "Bez liczby działek z symulatora wartość po podziale ani marża nie są liczone."
         return result
     median = Decimal(str(median_per_m2))
     target = Decimal(str(result["target_m2"]))
@@ -273,13 +273,13 @@ def flip_account(
         f"Wartość wydzielonych działek = {plots} × {_pl_number(float(target), 0)} m² "
         f"× mediana RCN z tej karty ({_pl_number(float(median), 2)} zł/m²). "
         "Ta mediana dotyczy gruntów niezabudowanych w okolicy, nie cen ogłoszeń działek budowlanych. "
-        "Nie wymyślam stawek transakcyjnych."
+        "Stawki transakcyjne nie są wymyślane."
     )
     if purchase_pln is None or Decimal(str(purchase_pln)) <= 0:
         result["purchase_pln"] = None
         result["reason"] = (
-            "Nie ma ceny zakupu ani zapisanej ceny ofertowej. Marżę w złotych i procentach "
-            "pokażę, gdy obie strony porównania będą znane."
+            "Nie ma ceny zakupu ani zapisanej ceny ofertowej. Marża w złotych i procentach "
+            "zostanie pokazana, gdy obie strony porównania będą znane."
         )
         return result
     purchase = Decimal(str(purchase_pln))
@@ -445,19 +445,19 @@ def _mixed_flip_account(
             "plots": None,
             "rate_per_m2": None,
             "rate_source": None,
-            "rate_label": "pasa drogowego nie wyceniam osobno",
+            "rate_label": "pas drogowy nie jest wyceniany osobno",
             "value_pln": 0,
         },
     ]
     if missing:
         result["reason"] = (
-            "Nie liczę łącznej wartości ani marży: " + "; ".join(missing) + ". "
-            "Stawek nie wymyślam — potrzebna jest mediana RCN z co najmniej 3 transakcji albo stawka wpisana ręcznie."
+            "Łączna wartość ani marża nie są liczone: " + "; ".join(missing) + ". "
+            "Stawki nie są wymyślane — potrzebna jest mediana RCN z co najmniej 3 transakcji albo stawka wpisana ręcznie."
         )
         if building_value is not None or farm_value is not None:
             partial = (building_value or Decimal(0)) + (farm_value or Decimal(0))
             result["gross_value_pln"] = _whole_zloty(partial)
-            result["basis"] = "Pokazuję tylko wycenione części. Łącznej marży nie liczę, dopóki brakuje stawki."
+            result["basis"] = "Pokazywane są tylko wycenione części. Łączna marża nie jest liczona, dopóki brakuje stawki."
         return result
     gross = (building_value or Decimal(0)) + (farm_value or Decimal(0))
     result["gross_value_pln"] = _whole_zloty(gross)
@@ -466,13 +466,13 @@ def _mixed_flip_account(
         f"{_pl_number(float(building_rate), 2)} zł/m² ({rates['building_rate_label']}). "
         f"Część rolna: {_pl_number(float(farm_area), 0)} m² × "
         f"{_pl_number(float(farm_rate or 0), 2)} zł/m² ({rates['agricultural_rate_label']}). "
-        "Pas drogowy nie wchodzi do wartości działek budowlanych. Nie wymyślam stawek."
+        "Pas drogowy nie wchodzi do wartości działek budowlanych. Stawki nie są wymyślane."
     )
     if purchase_pln is None or Decimal(str(purchase_pln)) <= 0:
         result["purchase_pln"] = None
         result["reason"] = (
-            "Nie ma ceny zakupu ani zapisanej ceny ofertowej. Marżę w złotych i procentach "
-            "pokażę, gdy obie strony porównania będą znane."
+            "Nie ma ceny zakupu ani zapisanej ceny ofertowej. Marża w złotych i procentach "
+            "zostanie pokazana, gdy obie strony porównania będą znane."
         )
         return result
     purchase = Decimal(str(purchase_pln))
@@ -548,7 +548,7 @@ def parcel_verdict(report: dict, *, price_below_median: bool | None = None) -> d
             price_bit = " Cena ofertowa jest wyraźnie poniżej mediany RCN."
         else:
             price_bit = (
-                " Ceny ofertowej nie porównuję, bo jej nie ma albo mediany RCN nie da się policzyć."
+                " Cena ofertowa nie jest porównywana, bo jej nie ma albo mediany RCN nie da się policzyć."
             )
         count = _plots_phrase(plots)
         return _verdict(
@@ -644,8 +644,8 @@ def _external_row(area: float, width: float, length: float) -> dict | None:
         "depth_m": width,
         "frontage_m": frontage,
         "note": (
-            "Węższy bok mieści jeden rząd działek przy drodze zewnętrznej, więc nie doliczam "
-            "drogi wewnętrznej. Jeśli dojazd jest tylko od węższego boku, ten szacunek jest "
+            "Węższy bok mieści jeden rząd działek przy drodze zewnętrznej, więc droga wewnętrzna "
+            "nie jest doliczana. Jeśli dojazd jest tylko od węższego boku, ten szacunek jest "
             "zbyt optymistyczny."
         ),
     }
@@ -683,8 +683,8 @@ def _internal_road(area: float, width: float, length: float, rectangle: float) -
             "depth_m": depth,
             "frontage_m": frontage,
             "note": (
-                f"Przyjmuję {roads} {_road_phrase(roads)} o szerokości 6,5 m wzdłuż dłuższego boku "
-                f"i {rows} {_row_phrase(rows)} działek. Długość pasa skracam, gdy rzeczywista "
+                f"Układ obejmuje {roads} {_road_phrase(roads)} o szerokości 6,5 m wzdłuż dłuższego boku "
+                f"i {rows} {_row_phrase(rows)} działek. Długość pasa jest skracana, gdy rzeczywista "
                 "powierzchnia jest mniejsza niż prostokąt opisany."
             ),
         }
@@ -707,10 +707,10 @@ def _plan_sentence(in_ouz: bool | None) -> str:
     if in_ouz is True:
         return (
             "Punkt środkowy jest w obszarze uzupełnienia zabudowy. "
-            "Nie twierdzę, że działka dostanie warunki zabudowy."
+            "To nie oznacza, że działka dostanie warunki zabudowy."
         )
     if in_ouz is False:
-        return "Tego wyniku nie traktuję jako odmowy warunków zabudowy."
+        return "Ten wynik nie jest traktowany jako odmowa warunków zabudowy."
     return "Planu ogólnego i obszaru uzupełnienia zabudowy nie sprawdzono."
 
 

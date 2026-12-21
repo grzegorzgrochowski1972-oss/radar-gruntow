@@ -328,7 +328,7 @@ def fetch_natura(http: httpx.Client, parcel_4326) -> dict:
                 "value": None,
                 "note": (
                     "Usługa WFS GDOŚ (Natura 2000) odrzuca to zapytanie (HTTP 403). "
-                    "Nie podstawiam innej mapy w to miejsce."
+                    "Inna mapa nie jest podstawiana w to miejsce."
                 ),
             }
         if response.status_code != 200:
@@ -587,7 +587,7 @@ def kiut_note(xml: str | None) -> dict:
             "kiut_at_point": True,
             "note": (
                 "W punkcie środkowym KIUT wskazuje obiekt uzbrojenia. "
-                "Usługa nie oddaje geometrii sieci, więc odległości w metrach nie liczę."
+                "Usługa nie oddaje geometrii sieci, więc odległości w metrach nie są liczone."
             ),
         }
     return {

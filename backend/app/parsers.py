@@ -166,7 +166,7 @@ def interpret_plan_gml(strefa_xml: str | None, ouz_xml: str | None) -> dict:
             "note": (
                 "Tego nie sprawdzono. Krajowa usługa WMS planów ogólnych (GUGiK) nie zwróciła "
                 "strefy ani obszaru uzupełnienia zabudowy w punkcie środkowym. Gmina może mieć "
-                "uchwałę, której nie ma jeszcze w tej usłudze. Nie zakładam, czy działka dostanie "
+                "uchwałę, której nie ma jeszcze w tej usłudze. Nie wynika z tego, czy działka dostanie "
                 "warunki zabudowy."
             ),
         }
@@ -187,7 +187,7 @@ def interpret_plan_gml(strefa_xml: str | None, ouz_xml: str | None) -> dict:
         "status": "poza_ouz",
             "note": (
                 "Jest strefa planu ogólnego, a warstwa obszaru uzupełnienia zabudowy nie ma tu obiektu. "
-                "Nie twierdzę, że warunki zabudowy odpadną — to nie jest decyzja gminy."
+                "To nie oznacza, że warunki zabudowy odpadną — to nie jest decyzja gminy."
             ),
     }
 

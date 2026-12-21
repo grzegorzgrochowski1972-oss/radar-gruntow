@@ -113,17 +113,17 @@ PUBLIC_LINKS = [
     {
         "title": "BIP Gmina i Miasto Grójec — wykazy nieruchomości",
         "url": GROJEC_LISTS,
-        "note": "Wykaz to jeszcze nie przetarg. Sprzedaż gruntu pokazujemy tylko, gdy tytuł ją nazywa.",
+        "note": "Wykaz to jeszcze nie przetarg. Sprzedaż gruntu jest pokazywana tylko, gdy tytuł ją nazywa.",
     },
     {
         "title": "BIP Powiat Grójecki",
         "url": "https://bip.grojec.pl/",
-        "note": "Biuletyn powiatu. Automatycznie nie wczytujemy stąd pozycji, bo ogłoszenia nie są jedną tabelą gruntów.",
+        "note": "Biuletyn powiatu. Pozycje nie są stąd wczytywane automatycznie, bo ogłoszenia nie są jedną tabelą gruntów.",
     },
     {
         "title": "BIP Warszawa",
         "url": "https://bip.warszawa.pl/",
-        "note": "Serwis nie oddał treści przy automatycznym pobraniu. Ogłoszeń nie uzupełniam z innych stron.",
+        "note": "Serwis nie oddał treści przy automatycznym pobraniu. Ogłoszenia nie są uzupełniane z innych stron.",
     },
     {
         "title": "BIP Piaseczno",
@@ -163,16 +163,16 @@ def tender_status() -> dict:
             errors.append({"id": provider.id, "name": provider.name, "error": str(exc)})
     if items:
         message = (
-            "Pobrałem ogłoszenia, które dało się odczytać ze stron publicznych KOWR i BIP. "
+            "Pobrano ogłoszenia, które dało się odczytać ze stron publicznych KOWR i BIP. "
             "Cena wywoławcza i termin są tylko wtedy, gdy były w ogłoszeniu. "
-            "Identyfikator działki dopisuję tylko, gdy pełny TERYT jest w tekście. "
-            "Nie pobieram ogłoszeń z Otodom ani OLX."
+            "Identyfikator działki jest dopisywany tylko, gdy pełny TERYT jest w tekście. "
+            "Ogłoszenia z Otodom ani OLX nie są pobierane."
         )
     elif errors:
         names = ", ".join(item["name"] for item in errors)
         message = (
             f"Automatyczne pobranie nie doszło do skutku ({names}). "
-            "Lista jest pusta — nie wstawiam ogłoszeń z głowy. Niżej są publiczne linki."
+            "Lista jest pusta — ogłoszenia nie są wstawiane z głowy. Niżej są publiczne linki."
         )
     else:
         message = (

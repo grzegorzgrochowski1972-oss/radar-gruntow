@@ -208,7 +208,7 @@ def test_mixed_flip_needs_both_rates_and_never_invents_them():
     assert blocked["ready"] is False
     assert blocked["margin_pln"] is None
     assert blocked["building_rate_per_m2"] is None
-    assert "nie wymyślam" in (blocked["reason"] or "").lower()
+    assert "nie są wymyślane" in (blocked["reason"] or "").lower()
 
     user_rates = flip_account(
         purchase_pln=80000,

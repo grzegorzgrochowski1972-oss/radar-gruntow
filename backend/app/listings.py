@@ -26,7 +26,7 @@ NO_RCN_LOCATION = (
 )
 BLOCKED_FETCH_MESSAGE = (
     "Portal zablokował automatyczne pobranie tej strony. "
-    "Wklej treść ogłoszenia albo treść alertu — ocenię tekst i nie będę zgadywać danych."
+    "Wklej treść ogłoszenia albo treść alertu — tekst zostanie oceniony bez zgadywania danych."
 )
 
 TERYT_FIND_RE = re.compile(r"\b(\d{6}_\d\.\d{4}\.[0-9]+(?:/[0-9]+)?)\b")
@@ -530,10 +530,10 @@ def compare_listing_to_rcn(
         "threshold_pct": threshold_pct,
     }
     if price is None or float(price) <= 0:
-        result["rcn_note"] = "Brak ceny w ogłoszeniu, więc nie porównuję z RCN."
+        result["rcn_note"] = "Brak ceny w ogłoszeniu, więc nie ma porównania z RCN."
         return result
     if area is None or float(area) <= 0:
-        result["rcn_note"] = "Brak powierzchni w ogłoszeniu, więc nie liczę zł/m² ani rabatu."
+        result["rcn_note"] = "Brak powierzchni w ogłoszeniu, więc zł/m² ani rabat nie są liczone."
         return result
 
     teryt = (listing.get("teryt") or "").strip() or None

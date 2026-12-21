@@ -2,7 +2,7 @@
 
 Aplikacja do prześwietlenia działki dla inwestora gruntowego. Na start jest pomyślana o Warszawie i powiatach wokół (piaseczyński, pruszkowski, warszawski zachodni, legionowski, wołomiński, otwocki, grodziski, grójecki), ale wyszukiwanie idzie przez krajową usługę ULDK, więc numer TERYT z innej gminy też da się sprawdzić.
 
-Nie ma kont użytkowników. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online są na razie w trybie testowym i nie pobierają realnych środków. Nie skanuję Otodom, OLX ani podobnych portali w tle i nie zbieram z nich ofert masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
+Nie ma kont użytkowników. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online są na razie w trybie testowym i nie pobierają realnych środków. Otodom, OLX ani podobne portale nie są skanowane w tle i oferty nie są z nich zbierane masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
 
 ## Co widać na karcie
 
@@ -76,7 +76,7 @@ Test bazy jest pomijany, gdy Postgres nie działa. Reszta liczy kształt, gleby,
 
 ## Skąd biorą się dane
 
-| Warstwa | Usługa | Co z niej bierzemy |
+| Warstwa | Usługa | Co z niej jest brane |
 | --- | --- | --- |
 | Działka | [ULDK GUGiK](https://uldk.gugik.gov.pl/) | TERYT, obręb, geometria. Klik na mapie to `GetParcelByXY` w EPSG:4326 |
 | Gleba i hektary | KIEG, warstwy `kontury` i `uzytki` | Oznaczenie konturu i powierzchnia ewidencyjna |
@@ -105,23 +105,23 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 
 ## Przetargi
 
-W panelu bocznym jest lista ogłoszeń odczytanych ze stron publicznych oraz linki do biuletynów. Harmonogram KOWR OT Warszawa jest pobierany z pliku PDF podlinkowanego na gov.pl. Na listę wchodzi sprzedaż z ceną w złotych. Dzierżawa i wiersz bez ceny są pomijane. Z HTML BIP gminy Grójec bierzemy tylko tytuł, który mówi o sprzedaży działki albo gruntu. Cena, termin i TERYT pojawiają się wyłącznie wtedy, gdy są w tekście. Numer działki bez pełnego identyfikatora nie łączy ogłoszenia z kartą.
+W panelu bocznym jest lista ogłoszeń odczytanych ze stron publicznych oraz linki do biuletynów. Harmonogram KOWR OT Warszawa jest pobierany z pliku PDF podlinkowanego na gov.pl. Na listę wchodzi sprzedaż z ceną w złotych. Dzierżawa i wiersz bez ceny są pomijane. Z HTML BIP gminy Grójec brany jest tylko tytuł, który mówi o sprzedaży działki albo gruntu. Cena, termin i TERYT pojawiają się wyłącznie wtedy, gdy są w tekście. Numer działki bez pełnego identyfikatora nie łączy ogłoszenia z kartą.
 
-Gdy strony nic nie oddadzą albo nie ma takiej sprzedaży, lista zostaje pusta. Obok są linki do BIP Warszawy, Piaseczna, Pruszkowa, Grodziska Mazowieckiego, Otwocka, Legionowa, Grójca i powiatu grójeckiego oraz do KOWR. Ogłoszeń przetargowych nie wymyślamy.
+Gdy strony nic nie oddadzą albo nie ma takiej sprzedaży, lista zostaje pusta. Obok są linki do BIP Warszawy, Piaseczna, Pruszkowa, Grodziska Mazowieckiego, Otwocka, Legionowa, Grójca i powiatu grójeckiego oraz do KOWR. Ogłoszenia przetargowe nie są wymyślane.
 
 ## Ogłoszenia prywatne i alerty
 
-W nagłówku jest panel **Ogłoszenia prywatne i alerty**. Wklejasz link do oferty, którą sam otworzyłeś, albo tekst ogłoszenia czy maila z alertu. Link pobieram raz, z krótkim limitem czasu i limitem rozmiaru. Wolno tylko publiczne adresy `http://` i `https://`. Localhost, sieci prywatne i link-local są odrzucane. Gdy portal zwróci 403, Cloudflare albo inną blokadę, piszę o tym wprost i proszę o wklejenie treści. Danych nie zgaduję.
+W nagłówku jest panel **Ogłoszenia prywatne i alerty**. Wklejasz link do oferty, którą sam otworzyłeś, albo tekst ogłoszenia czy maila z alertu. Link jest pobierany raz, z krótkim limitem czasu i limitem rozmiaru. Wolno tylko publiczne adresy `http://` i `https://`. Localhost, sieci prywatne i link-local są odrzucane. Gdy portal zwróci 403, Cloudflare albo inną blokadę, komunikat mówi o tym wprost i prosi o wklejenie treści. Dane nie są zgadywane.
 
-Z tekstu wyciągam tytuł, cenę w zł (`120 000 zł`, `120 tys. zł`, `85 500 PLN`), powierzchnię (`m²`, ary × 100, hektary × 10 000), stawkę zł/m², lokalizację i TERYT, jeśli jest w treści. Filtr sprzedawcy oznacza `Prywatne`, `Prawdopodobnie biuro` albo `Do potwierdzenia` i pokazuje dopasowane sygnały. Przed zapisem możesz poprawić cenę, powierzchnię, lokalizację i TERYT.
+Z tekstu wyciągane są tytuł, cena w zł (`120 000 zł`, `120 tys. zł`, `85 500 PLN`), powierzchnia (`m²`, ary × 100, hektary × 10 000), stawka zł/m², lokalizacja i TERYT, jeśli jest w treści. Filtr sprzedawcy oznacza `Prywatne`, `Prawdopodobnie biuro` albo `Do potwierdzenia` i pokazuje dopasowane sygnały. Przed zapisem możesz poprawić cenę, powierzchnię, lokalizację i TERYT.
 
-Gdy znam TERYT i działka jest już prześwietlona, porównuję stawkę z medianą RCN tej działki. Przycisk **Prześwietl działkę i zapisz cenę ofertową** otwiera kartę, zapisuje cenę i uruchamia dotychczasową logikę okazji oraz Telegrama. Bez TERYT porównuję z medianami RCN już zapisanymi dla tej gminy albo powiatu. Gdy takich danych nie ma, piszę: „Brak wystarczających danych RCN dla tej lokalizacji — wpisz TERYT działki, żeby porównać”. Okazja to cena co najmniej 30% poniżej mediany.
+Gdy TERYT jest znany i działka jest już prześwietlona, stawka jest porównywana z medianą RCN tej działki. Przycisk **Prześwietl działkę i zapisz cenę ofertową** otwiera kartę, zapisuje cenę i uruchamia dotychczasową logikę okazji oraz Telegrama. Bez TERYT porównanie idzie z medianami RCN już zapisanymi dla tej gminy albo powiatu. Gdy takich danych nie ma, pojawia się komunikat: „Brak wystarczających danych RCN dla tej lokalizacji — wpisz TERYT działki, żeby porównać”. Okazja to cena co najmniej 30% poniżej mediany.
 
 Na OLX albo Otodom możesz ustawić darmowy alert z filtrem „Prywatne”, a potem wkleić treść maila albo przekazać ją na `POST /api/listings/inbound` (`subject`, `text`, `url`, `source`). To jest wejście dla Twojego własnego przekierowania, nie skaner portalu.
 
 ## Symulator podziału
 
-Na karcie jest orientacyjny szacunek, nie projekt geodezyjny. Liczba działek bierze środek przedziału: 1100 m². Droga wewnętrzna ma 6,5 m, czyli środek przedziału 5–8 m, i jest doliczana, gdy węższy bok prostokąta opisanego ma co najmniej 40 m. Przy węższym, ale nadal sensownym boku (od 25 m) przyjmuję jeden rząd przy drodze zewnętrznej i udział drogi 0. Udział drogi to pole pasa podzielone przez powierzchnię działki.
+Na karcie jest orientacyjny szacunek, nie projekt geodezyjny. Liczba działek bierze środek przedziału: 1100 m². Droga wewnętrzna ma 6,5 m, czyli środek przedziału 5–8 m, i jest doliczana, gdy węższy bok prostokąta opisanego ma co najmniej 40 m. Przy węższym, ale nadal sensownym boku (od 25 m) przyjmowany jest jeden rząd przy drodze zewnętrznej i udział drogi 0. Udział drogi to pole pasa podzielone przez powierzchnię działki.
 
 Szacunku nie ma, gdy brakuje powierzchni albo szerokości, węższy bok ma mniej niż 22 m, powierzchnia jest mniejsza niż około 1000 m², prostokąt opisany jest dużo większy niż sama działka albo z geometrii nie wychodzą co najmniej dwie działki. Wtedy karta mówi wprost, że liczby nie szacuje.
 
@@ -129,7 +129,7 @@ Gdy WFS pokazuje na działce strefę budowlaną i niebudowlaną, symulator bierz
 
 ## Rachunek flipa
 
-Gdy jest zapisana cena ofertowa, traktuję ją jako cenę zakupu. Wartość wydzielonych działek to liczba działek z symulatora razy 1100 m² razy mediana RCN z tej samej karty. Marża w złotych i procentach pojawia się tylko wtedy, gdy obie strony są znane: jest cena oraz gotowa mediana (co najmniej 3 porównywalne transakcje i powierzchnia) i symulator podał liczbę działek. Bez tego marży nie ma jako liczby.
+Gdy jest zapisana cena ofertowa, jest traktowana jako cena zakupu. Wartość wydzielonych działek to liczba działek z symulatora razy 1100 m² razy mediana RCN z tej samej karty. Marża w złotych i procentach pojawia się tylko wtedy, gdy obie strony są znane: jest cena oraz gotowa mediana (co najmniej 3 porównywalne transakcje i powierzchnia) i symulator podał liczbę działek. Bez tego marży nie ma jako liczby.
 
 Koszty geodety, drogi, notariusza i odrolnienia domyślnie nie są odjęte. Można wpisać jedną kwotę w formularzu ceny. Wtedy jest odjęta i opisana jako założenie, nie jako wycena tych prac. Stawka nie pochodzi z ogłoszeń działek budowlanych i nie jest wymyślona.
 
@@ -151,7 +151,7 @@ Cena za metr powstaje z ceny brutto transakcji podzielonej przez powierzchnię n
 
 ## Cena ofertowa
 
-Po prześwietleniu działki można wpisać cenę z oferty, w złotych. Aplikacja dzieli ją przez powierzchnię użytą do widełek RCN i porównuje ze stawką mediany za m². Okazja to cena co najmniej 30% poniżej tej mediany. Porównanie pojawia się tylko wtedy, gdy widełki są gotowe, czyli gdy są co najmniej trzy porównywalne transakcje. Na karcie widać cenę ofertową, cenę za m², medianę RCN, rabat i to, czy próg 30% jest spełniony. To nadal orientacja z RCN, nie operat szacunkowy. Cenę z oferty wpisujesz ręcznie albo wyciągam ją z wklejonego tekstu lub z jednorazowego pobrania linku, który sam wkleisz. Nie zgaduję kwoty, gdy jej nie ma.
+Po prześwietleniu działki można wpisać cenę z oferty, w złotych. Aplikacja dzieli ją przez powierzchnię użytą do widełek RCN i porównuje ze stawką mediany za m². Okazja to cena co najmniej 30% poniżej tej mediany. Porównanie pojawia się tylko wtedy, gdy widełki są gotowe, czyli gdy są co najmniej trzy porównywalne transakcje. Na karcie widać cenę ofertową, cenę za m², medianę RCN, rabat i to, czy próg 30% jest spełniony. To nadal orientacja z RCN, nie operat szacunkowy. Cenę z oferty wpisujesz ręcznie albo jest wyciągana z wklejonego tekstu lub z jednorazowego pobrania linku, który sam wkleisz. Kwota nie jest zgadywana, gdy jej nie ma.
 
 ## Abonament: trial, pierwszy miesiąc i plan regularny
 
@@ -167,7 +167,7 @@ Cennik jest w górnym pasku (**Cennik**) i w panelu abonamentu. Panel pokazuje a
 
 Katalog planów: `GET /api/plans`. Podgląd zapisu: `GET /api/subscription`. Testowe przełączenie etapu: `POST /api/subscription/test-plan` z `{ "plan": "promo" }` albo `{ "plan": "regular" }`.
 
-Adres jest identyfikatorem zapisu. Przeglądarka dostaje losowy klucz i trzyma go u siebie. W bazie jest tylko skrót tego klucza. Hasła nie ma. Nie wysyłamy maili i nie ma publicznej listy adresów.
+Adres jest identyfikatorem zapisu. Przeglądarka dostaje losowy klucz i trzyma go u siebie. W bazie jest tylko skrót tego klucza. Hasła nie ma. Maile nie są wysyłane i nie ma publicznej listy adresów.
 
 Powiadomienia o okazjach wychodzą przy aktywnym trialu, aktywnym miesiącu za 199 zł i aktywnym planie 299 zł. Po wygaśnięciu etapu alerty nie wychodzą, dopóki nie zostanie aktywowany kolejny okres.
 
@@ -183,4 +183,4 @@ Wysyłka dzieje się w momencie zapisu ceny ofertowej. Nie ma osobnego harmonogr
 
 Odbiór `/start` to odpytywanie `getUpdates` w tym samym procesie co strona. Na jednym serwisie Render nie trzeba drugiego workera ani publicznego adresu webhooka. Pętla działa, dopóki proces żyje. Darmowy Render usypia usługę po bezczynności i wtedy pętla też staje. Telegram trzyma nieodebrane aktualizacje, więc Start naciśnięty w czasie snu zostanie odczytany po przebudzeniu (kolejne wejście na stronę albo zapis ceny). Drugi egzemplarz tej samej usługi nie powinien równolegle wołać `getUpdates`.
 
-Token bota bierzemy wyłącznie ze zmiennej `TELEGRAM_BOT_TOKEN`. Nie commitujemy go. Bez tokena da się zbudować, uruchomić i przetestować aplikację. Testy używają atrapy API Telegrama. Opcjonalna `TELEGRAM_BOT_USERNAME` podaje nazwę do linku, gdy nie chcemy wołać `getMe`. `TELEGRAM_POLLING=0` wyłącza odpytywanie.
+Token bota jest brany wyłącznie ze zmiennej `TELEGRAM_BOT_TOKEN`. Nie trafia do repozytorium. Bez tokena da się zbudować, uruchomić i przetestować aplikację. Testy używają atrapy API Telegrama. Opcjonalna `TELEGRAM_BOT_USERNAME` podaje nazwę do linku, gdy nie ma potrzeby wołać `getMe`. `TELEGRAM_POLLING=0` wyłącza odpytywanie.
