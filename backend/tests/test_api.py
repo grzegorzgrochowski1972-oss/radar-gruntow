@@ -333,7 +333,7 @@ def test_asking_price_shows_thirty_percent_discount_and_saves_subscriber(client)
 
 def _wipe_test_rows():
     with connect() as conn:
-        conn.execute("DELETE FROM parcels WHERE teryt LIKE 'TEST_%'")
+        conn.execute("DELETE FROM parcels WHERE teryt LIKE 'TEST_%' OR teryt = '141804_5.0012.23/4'")
         conn.execute("DELETE FROM users WHERE email LIKE 'test-%@example.com'")
         conn.execute("DELETE FROM subscribers WHERE email LIKE 'test-%@example.com'")
         conn.execute("DELETE FROM private_listings WHERE title LIKE 'TEST_%' OR raw_excerpt LIKE 'TEST_%'")

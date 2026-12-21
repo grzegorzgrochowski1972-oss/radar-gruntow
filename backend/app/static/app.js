@@ -1,8 +1,14 @@
 const statusEl = document.getElementById("status");
+const statusTextEl = document.getElementById("status-text");
+const statusProgressEl = document.getElementById("status-progress");
+const statusProgressBarEl = document.getElementById("status-progress-bar");
 const cardEl = document.getElementById("card");
 const listEl = document.getElementById("parcel-list");
 const queryEl = document.getElementById("query");
 const searchBtn = document.getElementById("search-btn");
+const searchClearBtn = document.getElementById("search-clear");
+const PARCEL_FETCH_ERROR = "Nie udało się pobrać danych działki. Warto spróbować ponownie za chwilę.";
+const GENERIC_FETCH_ERROR = "Nie udało się pobrać danych. Warto spróbować ponownie za chwilę.";
 
 const money = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 });
 const rateFmt = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -38,6 +44,12 @@ let layerContextToken = 0;
 let flipPreviewTimer = 0;
 let layerMoveTimer = 0;
 let parcelZoneCount = 0;
+let parcelFetchController = null;
+let parcelFetchSeq = 0;
+let parcelSearchBusy = false;
+let progressTimer = 0;
+let progressHideTimer = 0;
+let progressValue = 0;
 
 map.on("load", () => {
   map.addSource("parcel", { type: "geojson", data: emptyCollection() });
@@ -76,6 +88,10 @@ document.getElementById("search-form").addEventListener("submit", (event) => {
   runAnalyze({ query: queryEl.value.trim() });
 });
 
+queryEl.addEventListener("input", syncSearchClear);
+searchClearBtn.addEventListener("click", clearSearch);
+syncSearchClear();
+
 document.getElementById("filters").addEventListener("submit", (event) => {
   event.preventDefault();
   loadList();
@@ -91,30 +107,169 @@ bindPlansPanel();
 loadPlansCatalog();
 loadBillingConfig();
 
+function parcelQueryUrl(path, teryt) {
+  return path + "?teryt=" + encodeURIComponent(teryt);
+}
+
+function looksLikeHtml(text) {
+  const sample = String(text || "").trim().slice(0, 240).toLowerCase();
+  return sample.startsWith("<!doctype") || sample.startsWith("<html") || sample.startsWith("<");
+}
+
+function safeUiMessage(message, fallback) {
+  const text = String(message || "").trim();
+  if (
+    !text
+    || looksLikeHtml(text)
+    || /unexpected token|is not valid json|_ssl\.c|handshake operation|traceback|httpsconnection|timed out/i.test(text)
+  ) {
+    return fallback;
+  }
+  return text;
+}
+
+async function readApiJson(response, fallbackMessage) {
+  const fallback = fallbackMessage || GENERIC_FETCH_ERROR;
+  const contentType = String(response.headers.get("content-type") || "").toLowerCase();
+  let text = "";
+  try {
+    text = await response.text();
+  } catch (error) {
+    if (error && error.name === "AbortError") throw error;
+    throw new Error(fallback);
+  }
+  if (looksLikeHtml(text) || (text && contentType && !contentType.includes("json") && !contentType.includes("javascript"))) {
+    throw new Error(fallback);
+  }
+  let payload = {};
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      throw new Error(fallback);
+    }
+  }
+  if (!response.ok) {
+    const detail = payload && payload.detail;
+    const message = typeof detail === "string" ? safeUiMessage(detail, fallback) : fallback;
+    throw new Error(message);
+  }
+  return payload;
+}
+
+function abortParcelFetch() {
+  if (parcelFetchController) {
+    parcelFetchController.abort();
+    parcelFetchController = null;
+  }
+}
+
+function beginParcelFetch() {
+  abortParcelFetch();
+  parcelFetchController = new AbortController();
+  parcelFetchSeq += 1;
+  parcelSearchBusy = true;
+  syncSearchClear();
+  return { controller: parcelFetchController, seq: parcelFetchSeq };
+}
+
+function finishParcelFetch(seq) {
+  if (seq !== parcelFetchSeq) return false;
+  parcelFetchController = null;
+  parcelSearchBusy = false;
+  syncSearchClear();
+  return true;
+}
+
+function syncSearchClear() {
+  const hasText = Boolean(queryEl.value.trim());
+  const visible = hasText || parcelSearchBusy;
+  searchClearBtn.hidden = !visible;
+  searchClearBtn.setAttribute(
+    "aria-label",
+    parcelSearchBusy ? "Anuluj wyszukiwanie" : "Wyczyść wyszukiwanie",
+  );
+}
+
+function clearSearch() {
+  abortParcelFetch();
+  parcelFetchSeq += 1;
+  parcelSearchBusy = false;
+  queryEl.value = "";
+  stopParcelProgress(true);
+  setBusy(false, "");
+  hideCard();
+  syncSearchClear();
+  queryEl.focus();
+}
+
+function setProgress(value) {
+  progressValue = Math.max(0, Math.min(100, value));
+  if (statusProgressBarEl) statusProgressBarEl.style.width = progressValue + "%";
+}
+
+function startParcelProgress() {
+  clearTimeout(progressHideTimer);
+  clearInterval(progressTimer);
+  statusEl.classList.add("loading");
+  statusProgressEl.hidden = false;
+  setProgress(8);
+  progressTimer = setInterval(() => {
+    if (progressValue >= 90) return;
+    const step = Math.max(0.6, (90 - progressValue) * 0.08);
+    setProgress(Math.min(90, progressValue + step));
+  }, 220);
+}
+
+function stopParcelProgress(immediate) {
+  clearInterval(progressTimer);
+  progressTimer = 0;
+  statusEl.classList.remove("loading");
+  if (immediate) {
+    clearTimeout(progressHideTimer);
+    statusProgressEl.hidden = true;
+    setProgress(0);
+    return;
+  }
+  setProgress(100);
+  clearTimeout(progressHideTimer);
+  progressHideTimer = setTimeout(() => {
+    statusProgressEl.hidden = true;
+    setProgress(0);
+  }, 220);
+}
+
 async function runAnalyze(body) {
-  setBusy(true, "Trwa pobieranie działki z ULDK i usług publicznych. To zwykle kilkanaście sekund.");
+  const { controller, seq } = beginParcelFetch();
+  setBusy(true, "Trwa pobieranie danych", false, { progress: true });
   hideCard();
   try {
     const response = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal: controller.signal,
     });
-    const payload = await response.json();
-    if (!response.ok) {
-      throw new Error(payload.detail || "Nie udało się prześwietlić działki.");
-    }
+    const payload = await readApiJson(response, PARCEL_FETCH_ERROR);
+    if (seq !== parcelFetchSeq) return;
     if (payload.candidates) {
       showCandidates(payload.candidates);
+      stopParcelProgress(false);
       setBusy(false, "Jest więcej niż jedna działka o tym numerze. Wybierz właściwą.");
+      finishParcelFetch(seq);
       return;
     }
     showReport(payload);
+    stopParcelProgress(false);
     setBusy(false, `Zapisano ${payload.teryt}.`);
+    finishParcelFetch(seq);
     loadList(payload.teryt);
     refreshMapLayers(payload.teryt);
   } catch (error) {
-    setBusy(false, error.message, true);
+    if ((error && error.name === "AbortError") || seq !== parcelFetchSeq) return;
+    stopParcelProgress(true);
+    setBusy(false, safeUiMessage(error.message, PARCEL_FETCH_ERROR), true);
+    finishParcelFetch(seq);
   }
 }
 
@@ -151,6 +306,9 @@ function showReport(report) {
     }
   }
   showParcelZones(report);
+  if (window.matchMedia("(max-width: 960px)").matches) {
+    cardEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 function renderCard(report) {
@@ -383,8 +541,7 @@ async function previewFlip(teryt) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const payload = await response.json();
-    if (!response.ok) return;
+    const payload = await readApiJson(response, GENERIC_FETCH_ERROR);
     const flip = document.getElementById("flip");
     if (flip && payload.flip) flip.outerHTML = renderFlip(payload.flip);
   } catch {
@@ -427,11 +584,10 @@ async function submitOffer(event, teryt) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payloadBody),
     });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(errorDetail(payload));
+    const payload = await readApiJson(response, "Nie udało się zapisać ceny ofertowej. Warto spróbować ponownie za chwilę.");
     applyDeal(payload);
   } catch (error) {
-    result.innerHTML = `<p class="offer-flag wait">${escapeHtml(error.message)}</p>`;
+    result.innerHTML = `<p class="offer-flag wait">${escapeHtml(safeUiMessage(error.message, "Nie udało się zapisać ceny ofertowej. Warto spróbować ponownie za chwilę."))}</p>`;
   } finally {
     button.disabled = false;
   }
@@ -440,9 +596,9 @@ async function submitOffer(event, teryt) {
 async function loadOffer(teryt) {
   const token = ++offerToken;
   try {
-    const response = await fetch("/api/asking-price?teryt=" + encodeURIComponent(teryt));
-    if (token !== offerToken || !response.ok) return;
-    const payload = await response.json();
+    const response = await fetch(parcelQueryUrl("/api/asking-price", teryt));
+    if (token !== offerToken) return;
+    const payload = await readApiJson(response, PARCEL_FETCH_ERROR);
     if (token !== offerToken || !payload.item) return;
     const input = document.querySelector("#offer-form input[name=asking_price_pln]");
     const result = document.getElementById("offer-result");
@@ -1435,12 +1591,15 @@ function chipPlan(plan) {
   return `<span class="chip ${plan.in_ouz ? "good" : "warn"}">${plan.in_ouz ? "w OUZ" : "poza OUZ"}</span>`;
 }
 
-function setBusy(busy, message, isError) {
-  searchBtn.disabled = busy;
-  statusEl.textContent = message || "";
+function setBusy(busy, message, isError, options) {
+  const progress = Boolean(options && options.progress);
+  if (progress) startParcelProgress();
+  else if (!busy) stopParcelProgress(!message || Boolean(isError));
+  statusTextEl.textContent = message || "";
   statusEl.hidden = !message;
   statusEl.classList.toggle("error", Boolean(isError));
   statusEl.classList.toggle("quiet", Boolean(message) && !busy && !isError);
+  if (busy && !progress) statusProgressEl.hidden = true;
 }
 
 function hideCard() {
@@ -1459,13 +1618,15 @@ async function loadList(activeTeryt) {
     if (value === "on") params.set(key, "true");
     else if (String(value).trim() !== "") params.set(key, String(value).trim());
   }
-  const response = await fetch("/api/parcels?" + params.toString());
-  const payload = await response.json();
   const countEl = document.getElementById("saved-count");
   listEl.innerHTML = "";
-  if (!response.ok) {
+  let payload;
+  try {
+    const response = await fetch("/api/parcels?" + params.toString());
+    payload = await readApiJson(response, "Nie udało się odczytać listy.");
+  } catch (error) {
     countEl.textContent = "0";
-    listEl.innerHTML = `<li class="note">${escapeHtml(payload.detail || "Nie udało się odczytać listy.")}</li>`;
+    listEl.innerHTML = `<li class="note">${escapeHtml(safeUiMessage(error.message, "Nie udało się odczytać listy."))}</li>`;
     return;
   }
   countEl.textContent = String(payload.items.length);
@@ -1491,24 +1652,37 @@ async function loadList(activeTeryt) {
 }
 
 async function openSaved(teryt) {
-  setBusy(true, "Trwa wczytywanie zapisanego prześwietlenia.");
-  const response = await fetch("/api/parcel?teryt=" + encodeURIComponent(teryt));
-  const payload = await response.json();
-  if (!response.ok) {
-    setBusy(false, payload.detail || "Brak karty.", true);
-    return;
+  const { controller, seq } = beginParcelFetch();
+  setBusy(true, "Trwa pobieranie danych", false, { progress: true });
+  try {
+    const response = await fetch(parcelQueryUrl("/api/parcel", teryt), { signal: controller.signal });
+    const payload = await readApiJson(response, PARCEL_FETCH_ERROR);
+    if (seq !== parcelFetchSeq) return;
+    showReport(payload);
+    stopParcelProgress(false);
+    setBusy(false, payload.teryt);
+    finishParcelFetch(seq);
+    document.querySelectorAll(".parcel-list button.row").forEach((button) => {
+      button.classList.toggle("active", button.dataset.teryt === teryt);
+    });
+  } catch (error) {
+    if ((error && error.name === "AbortError") || seq !== parcelFetchSeq) return;
+    stopParcelProgress(true);
+    setBusy(false, safeUiMessage(error.message, PARCEL_FETCH_ERROR), true);
+    finishParcelFetch(seq);
   }
-  showReport(payload);
-  setBusy(false, payload.teryt);
-  document.querySelectorAll(".parcel-list button.row").forEach((button) => {
-    button.classList.toggle("active", button.dataset.teryt === teryt);
-  });
 }
 
 async function loadTenders() {
   const box = document.getElementById("tenders");
-  const response = await fetch("/api/tenders");
-  const payload = await response.json();
+  let payload;
+  try {
+    const response = await fetch("/api/tenders");
+    payload = await readApiJson(response, "Nie udało się odczytać listy przetargów.");
+  } catch {
+    box.innerHTML = `<h2>Przetargi</h2><p class="note">Nie udało się odczytać listy przetargów.</p>`;
+    return;
+  }
   const items = (payload.items || []).map((item) => {
     const price = item.price_total != null ? formatMoney(item.price_total) : "brak ceny w ogłoszeniu";
     const deadline = item.deadline || "brak terminu w ogłoszeniu";
@@ -1594,8 +1768,8 @@ async function refreshMapLayers(teryt) {
   }
   try {
     const response = await fetch("/api/map/layers?" + params.toString());
-    const payload = await response.json();
-    if (token !== layerContextToken || !response.ok) return;
+    const payload = await readApiJson(response, GENERIC_FETCH_ERROR);
+    if (token !== layerContextToken) return;
     overlayState.gmina = payload.gmina_teryt || overlayState.gmina;
     overlayState.layers = {};
     (payload.layers || []).forEach((layer) => {
@@ -1818,10 +1992,7 @@ async function evaluateListing(event) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const body = await response.json();
-    if (!response.ok) {
-      throw new Error(detailText(body.detail) || "Nie udało się ocenić ogłoszenia.");
-    }
+    const body = await readApiJson(response, "Nie udało się ocenić ogłoszenia. Warto spróbować ponownie za chwilę.");
     const items = body.items || (body.item ? [body.item] : []);
     if (!items.length) {
       throw new Error("Nie znaleziono danych ogłoszenia w wklejonym tekście.");
@@ -1915,8 +2086,7 @@ async function recomputeListing(event) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const body = await response.json();
-    if (!response.ok) throw new Error(detailText(body.detail) || "Nie udało się przeliczyć ogłoszenia.");
+    const body = await readApiJson(response, "Nie udało się przeliczyć ogłoszenia. Warto spróbować ponownie za chwilę.");
     currentListing = { ...currentListing, ...(body.item || {}) };
     renderListingReview(currentListing, 1);
     setListingStatus("Porównanie zostało zaktualizowane po poprawkach.", "ok");
@@ -1935,8 +2105,7 @@ async function saveCurrentListing() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const body = await response.json();
-    if (!response.ok) throw new Error(detailText(body.detail) || "Nie udało się zapisać ogłoszenia.");
+    const body = await readApiJson(response, "Nie udało się zapisać ogłoszenia. Warto spróbować ponownie za chwilę.");
     currentListing = { ...currentListing, ...body };
     setListingStatus("Ogłoszenie jest na liście zapisanych.", "ok");
     loadListings();
@@ -1957,7 +2126,9 @@ async function applyCurrentListing() {
     setListingStatus("Brak ceny ofertowej, więc nie jest zapisywana przy działce.", "err");
     return;
   }
-  setListingStatus("Trwa prześwietlanie działki i zapisywanie ceny ofertowej.", null);
+  const { controller, seq } = beginParcelFetch();
+  setListingStatus("Trwa pobieranie danych", null);
+  setBusy(true, "Trwa pobieranie danych", false, { progress: true });
   try {
     const response = await fetch("/api/listings/apply-parcel", {
       method: "POST",
@@ -1967,24 +2138,37 @@ async function applyCurrentListing() {
         asking_price_pln: Number(price),
         listing_id: currentListing.id || null,
       }),
+      signal: controller.signal,
     });
-    const body = await response.json();
-    if (!response.ok) throw new Error(detailText(body.detail) || "Nie udało się prześwietlić działki.");
+    const body = await readApiJson(response, PARCEL_FETCH_ERROR);
+    if (seq !== parcelFetchSeq) return;
     if (body.candidates) {
       showCandidates(body.candidates);
+      stopParcelProgress(false);
+      setBusy(false, "Jest więcej niż jedna działka o tym numerze. Wybierz właściwą.");
       setListingStatus("Jest więcej niż jedna działka o tym numerze. Wybierz właściwą na karcie.", "err");
+      finishParcelFetch(seq);
       return;
     }
     if (body.report) {
       showReport(body.report);
       loadList(body.report.teryt);
     } else {
+      finishParcelFetch(seq);
       await openSaved(teryt);
+      document.getElementById("listings-drawer").hidden = true;
+      return;
     }
     document.getElementById("listings-drawer").hidden = true;
+    stopParcelProgress(false);
     setBusy(false, `Zapisano cenę ofertową dla ${teryt}.`);
+    finishParcelFetch(seq);
   } catch (error) {
-    setListingStatus(error.message, "err");
+    if ((error && error.name === "AbortError") || seq !== parcelFetchSeq) return;
+    stopParcelProgress(true);
+    setBusy(false, safeUiMessage(error.message, PARCEL_FETCH_ERROR), true);
+    setListingStatus(safeUiMessage(error.message, PARCEL_FETCH_ERROR), "err");
+    finishParcelFetch(seq);
   }
 }
 
@@ -1997,12 +2181,7 @@ async function loadListings() {
   params.set("only_opportunities", document.getElementById("filter-opportunities").checked ? "true" : "false");
   try {
     const response = await fetch("/api/listings?" + params.toString());
-    const payload = await response.json();
-    if (!response.ok) {
-      countEl.textContent = "0";
-      list.innerHTML = `<li class="note">${escapeHtml(detailText(payload.detail) || "Nie udało się odczytać listy ogłoszeń.")}</li>`;
-      return;
-    }
+    const payload = await readApiJson(response, "Nie udało się odczytać listy ogłoszeń.");
     const items = payload.items || [];
     countEl.textContent = String(items.length);
     if (!items.length) {
@@ -2049,8 +2228,7 @@ async function loadListings() {
 async function deleteListing(listingId) {
   try {
     const response = await fetch("/api/listings/" + encodeURIComponent(listingId), { method: "DELETE" });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(detailText(payload.detail) || "Nie udało się usunąć ogłoszenia.");
+    await readApiJson(response, "Nie udało się usunąć ogłoszenia. Warto spróbować ponownie za chwilę.");
     loadListings();
   } catch (error) {
     setListingStatus(error.message, "err");

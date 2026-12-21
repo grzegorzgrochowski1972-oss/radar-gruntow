@@ -8,11 +8,14 @@ import math
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.analyze import AnalysisError, lookup, summary_from_report
 from app.eziudp import gmina_teryt_from_parcel
@@ -128,6 +131,18 @@ async def canonical_host_redirect(request: Request, call_next):
         target = canonical_redirect_url(request.url.path, request.url.query)
         return RedirectResponse(url=target, status_code=301)
     return await call_next(request)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def api_http_exception_handler(request: Request, exc: StarletteHTTPException):
+    """Nieznane ścieżki /api zawsze oddają JSON, nigdy stronę HTML aplikacji."""
+    if _is_api_path(request.url.path):
+        detail = exc.detail
+        if not isinstance(detail, str) or not detail.strip():
+            detail = "Nie znaleziono zasobu API." if exc.status_code == 404 else "Żądanie API nie powiodło się."
+        headers = dict(exc.headers) if exc.headers else None
+        return JSONResponse(status_code=exc.status_code, content={"detail": detail}, headers=headers)
+    return await http_exception_handler(request, exc)
 
 
 class AnalyzeIn(BaseModel):
@@ -417,8 +432,9 @@ def health():
 def analyze(body: AnalyzeIn):
     if not body.query and body.lon is None:
         raise HTTPException(status_code=400, detail="Podaj TERYT, obręb i numer albo współrzędne.")
+    query = _normalize_parcel_id(body.query) if body.query else None
     try:
-        result = lookup(query=body.query, lon=body.lon, lat=body.lat)
+        result = lookup(query=query, lon=body.lon, lat=body.lat)
     except AnalysisError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     if "candidates" in result:
@@ -462,13 +478,12 @@ def parcels(
 
 @app.get("/api/parcel")
 def parcel(teryt: str):
-    try:
-        report = get_parcel(teryt)
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
-    if report is None:
-        raise HTTPException(status_code=404, detail="Tej działki nie ma jeszcze w bazie prześwietleń.")
-    return report
+    return _saved_parcel(_normalize_parcel_id(teryt))
+
+
+@app.get("/api/parcel/{parcel_id:path}")
+def parcel_by_path(parcel_id: str):
+    return _saved_parcel(_normalize_parcel_id(parcel_id))
 
 
 @app.post("/api/asking-price")
@@ -495,6 +510,15 @@ def post_asking_price(body: AskingPriceIn):
 
 @app.get("/api/asking-price")
 def get_asking_price(teryt: str):
+    return _asking_price_for(_normalize_parcel_id(teryt))
+
+
+@app.get("/api/asking-price/{parcel_id:path}")
+def get_asking_price_by_path(parcel_id: str):
+    return _asking_price_for(_normalize_parcel_id(parcel_id))
+
+
+def _asking_price_for(teryt: str):
     cleaned = _clean_teryt(teryt)
     report = _load_report(cleaned)
     try:
@@ -1083,8 +1107,30 @@ def _listing_word(count: int) -> str:
     return "ogłoszeń"
 
 
+def _is_api_path(path: str) -> bool:
+    return path == "/api" or path.startswith("/api/")
+
+
+def _normalize_parcel_id(value: str) -> str:
+    cleaned = unquote((value or "").strip())
+    if "%" in cleaned:
+        cleaned = unquote(cleaned).strip()
+    return cleaned.replace("%2F", "/").replace("%2f", "/")
+
+
+def _saved_parcel(teryt: str) -> dict:
+    cleaned = _clean_teryt(teryt)
+    try:
+        report = get_parcel(cleaned)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if report is None:
+        raise HTTPException(status_code=404, detail="Tej działki nie ma jeszcze w bazie prześwietleń.")
+    return report
+
+
 def _clean_teryt(value: str) -> str:
-    cleaned = value.strip()
+    cleaned = _normalize_parcel_id(value)
     if len(cleaned) < 3 or len(cleaned) > 80:
         raise HTTPException(status_code=400, detail="Podaj identyfikator TERYT działki.")
     return cleaned
