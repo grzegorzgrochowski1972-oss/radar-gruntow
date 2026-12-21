@@ -33,6 +33,13 @@ def test_regulamin_renders_provider_details_and_required_sections(monkeypatch):
     assert "7-dniowy bezpłatny okres próbny" in html
     assert "199 zł" in html
     assert "299 zł" in html
+    assert "0 zł" in html
+    assert "Paynow" in html
+    assert "mElements S.A." in html
+    assert "BLIK" in html
+    assert "Apple Pay" in html
+    assert "Google Pay" in html
+    assert "kontakt@example.com" not in html
     assert "operatu szacunkowego" in html
     assert "14 dni" in html
     assert "/static/ar-logo.svg" in html
@@ -41,6 +48,22 @@ def test_regulamin_renders_provider_details_and_required_sections(monkeypatch):
     lowered = html.lower()
     assert "pokazujemy" not in lowered
     assert "wysłaliśmy" not in lowered
+
+
+def test_regulamin_renders_regon_when_set(monkeypatch):
+    monkeypatch.setenv("LEGAL_COMPANY_NAME", "Testowa Firma JDG")
+    monkeypatch.setenv("LEGAL_NIP", "1234567890")
+    monkeypatch.setenv("LEGAL_REGON", "123456789")
+    monkeypatch.setenv("LEGAL_EMAIL", "prawo@example.com")
+    client = TestClient(app)
+    html = client.get("/regulamin").text
+    assert "REGON: 123456789" in html
+    assert "NIP: 1234567890" in html
+    privacy = client.get("/polityka-prywatnosci").text
+    assert "REGON: 123456789" in privacy
+    home = client.get("/").text
+    assert "REGON: 123456789" in home
+    assert "Paynow" in html
 
 
 def test_privacy_policy_covers_rodo_and_cookies(monkeypatch):
@@ -60,7 +83,8 @@ def test_privacy_policy_covers_rodo_and_cookies(monkeypatch):
     assert "Neon" in html
     assert "Resend" in html
     assert "Telegram" in html
-    assert "Stripe" in html
+    assert "Paynow" in html
+    assert "mElements" in html
     assert "Prezesa" in html
     assert "cookies sesyjnych" in html
     assert "tracker" in html.lower()

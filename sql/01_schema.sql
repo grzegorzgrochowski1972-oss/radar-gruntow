@@ -156,10 +156,28 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     accepted_terms_at TIMESTAMPTZ,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    billing_status TEXT DEFAULT 'trial',
+    paid_until TIMESTAMPTZ,
+    has_used_first_month_promo BOOLEAN DEFAULT FALSE
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_uidx ON users (LOWER(email));
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS billing_status TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS paid_until TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS has_used_first_month_promo BOOLEAN;
+
+UPDATE users
+SET billing_status = 'trial'
+WHERE billing_status IS NULL OR BTRIM(billing_status) = '';
+
+UPDATE users
+SET has_used_first_month_promo = FALSE
+WHERE has_used_first_month_promo IS NULL;
+
+ALTER TABLE users ALTER COLUMN billing_status SET DEFAULT 'trial';
+ALTER TABLE users ALTER COLUMN has_used_first_month_promo SET DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS user_sessions (
     token_hash TEXT PRIMARY KEY,
@@ -191,3 +209,23 @@ CREATE INDEX IF NOT EXISTS idx_subscribers_email_lower ON subscribers (LOWER(ema
 ALTER TABLE private_listings ADD COLUMN IF NOT EXISTS subscriber_id BIGINT REFERENCES subscribers (id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_private_listings_subscriber
     ON private_listings (subscriber_id, created_at DESC);
+
+-- Płatności Paynow. external_id jest naszym numerem zamówienia (Idempotency-Key).
+-- credited_at gwarantuje, że ponowiony webhook CONFIRMED nie przedłuży paid_until drugi raz.
+CREATE TABLE IF NOT EXISTS paynow_payments (
+    external_id TEXT PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    paynow_payment_id TEXT UNIQUE,
+    amount_grosze INTEGER NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'PLN',
+    is_first_month_promo BOOLEAN NOT NULL DEFAULT FALSE,
+    status TEXT NOT NULL DEFAULT 'NEW',
+    credited_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_paynow_payments_user
+    ON paynow_payments (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_paynow_payments_paynow_id
+    ON paynow_payments (paynow_payment_id);

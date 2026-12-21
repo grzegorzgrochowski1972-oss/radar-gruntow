@@ -2,7 +2,7 @@
 
 Aplikacja do prześwietlenia działki dla inwestora gruntowego. Na start jest pomyślana o Warszawie i powiatach wokół (piaseczyński, pruszkowski, warszawski zachodni, legionowski, wołomiński, otwocki, grodziski, grójecki), ale wyszukiwanie idzie przez krajową usługę ULDK, więc numer TERYT z innej gminy też da się sprawdzić.
 
-Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada się adresem e-mail i hasłem; rejestracja uruchamia trial. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online są na razie w trybie testowym i nie pobierają realnych środków. Otodom, OLX ani podobne portale nie są skanowane w tle i oferty nie są z nich zbierane masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
+Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada się adresem e-mail i hasłem; rejestracja uruchamia trial. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online obsługuje Paynow by mBank (BLIK, szybki przelew, karta, Apple Pay, Google Pay). Bez kluczy `PAYNOW_API_KEY` i `PAYNOW_SIGNATURE_KEY` checkout pozostaje wyłączony. Otodom, OLX ani podobne portale nie są skanowane w tle i oferty nie są z nich zbierane masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
 
 ## Co widać na karcie
 
@@ -100,7 +100,7 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 - **Natura 2000**, jeśli GDOŚ odetnie zapytanie (przy budowie tej wersji WFS odpowiadał HTTP 403).
 - **Portal ofert KOWR** (`nieruchomoscikowr.gov.pl`). Blokuje automatyczne pobranie, więc lista nie bierze z niego pozycji. Harmonogram OT Warszawa pochodzi z PDF na gov.pl.
 - **Masowe pobieranie ogłoszeń z portali komercyjnych.** Nie ma crawlera ani harmonogramu Otodom, OLX czy Gratki.
-- **Prawdziwe płatności.** Stripe, Przelewy24 i BLIK są oznaczone jako tryb testowy i nie pobierają realnych środków.
+- **Płatności Paynow bez kluczy.** Bez `PAYNOW_API_KEY` i `PAYNOW_SIGNATURE_KEY` przycisk płatności jest wyłączony, a webhook odrzuca powiadomienia bez poprawnego podpisu.
 - **Poczta bez klucza Resend.** Bez `RESEND_API_KEY` konto i reset hasła działają, ale wiadomość powitalna ani link do zmiany hasła nie wychodzą na skrzynkę.
 - **Telegram bez tokena.** Bez zmiennej `TELEGRAM_BOT_TOKEN` powiadomienia nie wychodzą. Reszta aplikacji działa, a w panelu widać, że Telegram nie jest jeszcze podłączony.
 
@@ -164,9 +164,9 @@ W panelu bocznym jest formularz adresu e-mail. Zapis uruchamia **trial 7 dni za 
 2. Pierwszy miesiąc — 199 zł zamiast 299 zł (rabat 100 zł, tylko raz, 30 dni). Można go włączyć w trakcie trialu albo po jego końcu.
 3. Plan regularny — 299 zł/mies. po wykorzystaniu miesiąca promocyjnego.
 
-Cennik jest w górnym pasku (**Cennik**) i w panelu abonamentu. Panel pokazuje aktualny plan, status, pozostałe dni, datę i kwotę kolejnego odnowienia oraz to, czy rabat 100 zł jeszcze przysługuje. Przyciski **Aktywuj 1. miesiąc za 199 zł** i **Przejdź na plan regularny 299 zł/mies.** działają w trybie testowym. W interfejsie jest napisane, że Stripe, Przelewy24 i BLIK nie pobierają realnych środków.
+Cennik jest w górnym pasku (**Cennik**) i w panelu abonamentu. Panel pokazuje aktualny plan, status, pozostałe dni, datę i kwotę kolejnego odnowienia oraz to, czy rabat 100 zł jeszcze przysługuje. Zalogowane konto opłaca dostęp przyciskiem **Opłać 30 dni — 199 zł** albo **Przedłuż o 30 dni — 299 zł**. Płatność idzie przez Paynow (BLIK, szybki przelew, karta, Apple Pay, Google Pay).
 
-Katalog planów: `GET /api/plans`. Podgląd zapisu: `GET /api/subscription`. Testowe przełączenie etapu: `POST /api/subscription/test-plan` z `{ "plan": "promo" }` albo `{ "plan": "regular" }`.
+Katalog planów: `GET /api/plans`. Podgląd zapisu: `GET /api/subscription`. Konfiguracja płatności: `GET /api/billing/config`. Checkout: `POST /api/billing/checkout`. Status zamówienia: `GET /api/billing/orders/{order_id}`. Webhook Paynow: `POST /api/billing/paynow/webhook`. Gdy klucze Paynow nie są ustawione, `POST /api/subscription/test-plan` nadal pozwala przełączyć etap w testach.
 
 Adres jest identyfikatorem zapisu. Można zapisać sam e-mail (przeglądarka dostaje losowy klucz, w bazie jest tylko jego skrót) albo założyć konto z hasłem. Hasło jest przechowywane jako skrót `scrypt`. Po zalogowaniu trial, Telegram i alerty są powiązane z kontem. Istniejący zapis jest łączony z kontem po adresie e-mail, bez względu na wielkość liter. Nie ma publicznej listy adresów.
 

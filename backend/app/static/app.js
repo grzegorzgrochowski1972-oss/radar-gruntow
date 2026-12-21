@@ -85,10 +85,11 @@ document.getElementById("subscribe-form").addEventListener("submit", submitSubsc
 const subscriberTokenKey = "radar-gruntow-token";
 let currentAccount = null;
 bindAuthPanel();
-refreshAuth().then(() => refreshSubscription());
+refreshAuth().then(() => refreshSubscription()).then(() => handlePaymentReturn());
 bindListingsPanel();
 bindPlansPanel();
 loadPlansCatalog();
+loadBillingConfig();
 
 async function runAnalyze(body) {
   setBusy(true, "Trwa pobieranie działki z ULDK i usług publicznych. To zwykle kilkanaście sekund.");
@@ -706,10 +707,14 @@ function bindAuthPanel() {
   }
 }
 
-function openAuthModal(view) {
+function openAuthModal(view, leadText) {
   const modal = document.getElementById("auth-modal");
   if (!modal) return;
   showAuthView(view || "login");
+  if (leadText) {
+    const lead = document.getElementById("auth-lead");
+    if (lead) lead.textContent = leadText;
+  }
   modal.hidden = false;
 }
 
@@ -775,6 +780,7 @@ async function refreshAuth() {
     }
     renderAuthState();
     applyAccountToSubscribeForm();
+    await loadBillingConfig();
     if (payload.subscription) {
       if (payload.subscription.plan) renderPlan(payload.subscription.plan);
       if (payload.subscription.telegram) renderTelegram(payload.subscription.telegram);
@@ -926,7 +932,9 @@ async function logoutAccount() {
     emailInput.value = "";
   }
   renderAuthState();
+  billingConfig = billingConfig ? { ...billingConfig, billing_status: null, payments: [], eligible_for_first_month_promo: true } : null;
   refreshSubscription();
+  loadBillingConfig();
 }
 
 async function refreshSubscription() {
@@ -966,6 +974,7 @@ async function refreshSubscription() {
       return;
     }
     if (!response.ok) return;
+    await loadBillingConfig();
     if (payload.plan) renderPlan(payload.plan);
     else renderTrial(payload.trial);
     renderTelegram(payload.telegram);
@@ -1000,32 +1009,70 @@ function renderPlan(plan) {
     : "Rabat 100 zł na pierwszy miesiąc został już wykorzystany.";
   const nextAmount = plan.next_charge_pln == null ? "—" : `${plan.next_charge_pln} zł`;
   const nextWhen = plan.next_charge_at ? formatPlanDate(plan.next_charge_at) : "po zakończeniu bieżącego etapu";
-  const actions = [];
-  if (plan.can_activate_promo) {
-    actions.push(`<button type="button" class="filterbtn accent" data-plan="promo">Aktywuj 1. miesiąc za 199 zł</button>`);
-  }
-  if (plan.can_activate_regular) {
-    const label = plan.plan_code === "regular"
-      ? "Odnów plan regularny 299 zł/mies."
-      : "Przejdź na plan regularny 299 zł/mies.";
-    actions.push(`<button type="button" class="filterbtn accent" data-plan="regular">${label}</button>`);
-  }
+  const billing = billingConfig || {};
+  const promoEligible = billing.eligible_for_first_month_promo;
+  const payLabel = promoEligible === false
+    ? "Przedłuż o 30 dni — 299 zł (BLIK / przelew / karta)"
+    : "Opłać 30 dni — 199 zł (BLIK / przelew / karta)";
+  const payDisabled = billing.paynow_enabled === false;
+  const statusLabel = billingStatusLabel(billing, plan);
+  const history = renderPaymentHistory(billing.payments || []);
   panel.innerHTML = `
     <h3>Aktualny abonament</h3>
-    <p class="trial-flag ${kind}">${escapeHtml(plan.message)}</p>
+    <p class="trial-flag ${kind}">${escapeHtml(statusLabel)}</p>
+    <p class="note">${escapeHtml(plan.message)}</p>
     <div class="plan-meta">
       <div><span>Plan</span><b>${escapeHtml(plan.plan_name || "")}</b></div>
-      <div><span>Status</span><b>${plan.active ? "aktywny" : "wygasły"}</b></div>
+      <div><span>Status</span><b>${escapeHtml(statusLabel)}</b></div>
       <div><span>Pozostało</span><b>${escapeHtml(String(plan.days_remaining ?? 0))} dni</b></div>
       <div><span>Kolejne odnowienie</span><b>${escapeHtml(nextAmount)} · ${escapeHtml(nextWhen)}</b></div>
       <div><span>Rabat na 1. miesiąc</span><b>${plan.promo_available ? "przysługuje" : "wykorzystany"}</b></div>
     </div>
     <p class="note">${escapeHtml(promo)}</p>
-    <p class="note">${escapeHtml(plan.payments_note || "Płatności online są w trybie testowym i nie pobierają realnych środków.")}</p>
-    <div class="plan-actions">${actions.join("")}</div>`;
-  panel.querySelectorAll("[data-plan]").forEach((button) => {
-    button.addEventListener("click", () => activateTestPlan(button.getAttribute("data-plan"), button));
-  });
+    <div class="plan-actions">
+      <button type="button" class="filterbtn accent" id="plan-pay-btn"${payDisabled ? " disabled" : ""}>${escapeHtml(payLabel)}</button>
+      <p class="note pay-subtitle">${payDisabled
+        ? "Płatności online Paynow są w trakcie aktywacji."
+        : "Paynow (mBank): BLIK, szybki przelew, karta, Apple Pay, Google Pay."}</p>
+    </div>
+    ${history}`;
+  const payBtn = document.getElementById("plan-pay-btn");
+  if (payBtn) payBtn.addEventListener("click", () => startCheckout(payBtn));
+}
+
+function billingStatusLabel(billing, plan) {
+  const status = billing && billing.billing_status;
+  if (status === "active" && billing.paid_until) {
+    return `aktywny dostęp do ${formatPlanDate(billing.paid_until)}`;
+  }
+  if (status === "expired") return "wygasły dostęp";
+  if (status === "trial" || (plan && plan.plan_code === "trial" && plan.active)) {
+    return "7-dniowy okres próbny";
+  }
+  if (plan && plan.active) return "aktywny dostęp";
+  return "wygasły dostęp";
+}
+
+function renderPaymentHistory(payments) {
+  if (!payments || !payments.length) return "";
+  const rows = payments.map((item) => {
+    const when = item.date ? formatPlanDate(item.date) : "";
+    return `<li>${escapeHtml(when)} · ${escapeHtml(String(item.amount_pln))} zł · ${escapeHtml(paymentStatusLabel(item.status))}</li>`;
+  }).join("");
+  return `<div class="payment-history"><h3>Historia płatności</h3><ul>${rows}</ul></div>`;
+}
+
+function paymentStatusLabel(status) {
+  const map = {
+    NEW: "nowa",
+    PENDING: "oczekuje",
+    CONFIRMED: "potwierdzona",
+    REJECTED: "odrzucona",
+    ERROR: "błąd",
+    EXPIRED: "wygasła",
+    ABANDONED: "porzucona",
+  };
+  return map[status] || status || "";
 }
 
 function formatPlanDate(value) {
@@ -1034,29 +1081,135 @@ function formatPlanDate(value) {
   return date.toLocaleDateString("pl-PL");
 }
 
-async function activateTestPlan(plan, button) {
-  if (!plan) return;
-  button.disabled = true;
+async function loadBillingConfig() {
   try {
-    const response = await fetch("/api/subscription/test-plan", {
-      method: "POST",
-      headers: authHeaders(),
-      credentials: "same-origin",
-      body: JSON.stringify({ plan }),
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(errorDetail(payload));
-    showSubscribe(payload.message || "Etap abonamentu został zmieniony w trybie testowym.", false);
-    if (payload.plan) renderPlan(payload.plan);
-    if (payload.telegram) renderTelegram(payload.telegram);
-  } catch (error) {
-    showSubscribe(error.message || "Nie udało się przełączyć etapu abonamentu.", true);
-  } finally {
-    button.disabled = false;
+    const response = await fetch("/api/billing/config", { credentials: "same-origin" });
+    if (!response.ok) return;
+    billingConfig = await response.json();
+    updatePlansPayButton();
+  } catch {
+    /* Cennik płatności pojawi się przy kolejnym odświeżeniu. */
   }
 }
 
+function updatePlansPayButton() {
+  const button = document.getElementById("plans-pay-btn");
+  const note = document.getElementById("plans-pay-note");
+  if (!button) return;
+  const promoEligible = !billingConfig || billingConfig.eligible_for_first_month_promo !== false;
+  button.textContent = promoEligible
+    ? "Opłać 30 dni — 199 zł (BLIK / przelew / karta)"
+    : "Przedłuż o 30 dni — 299 zł (BLIK / przelew / karta)";
+  const enabled = Boolean(billingConfig && billingConfig.paynow_enabled);
+  button.disabled = Boolean(currentAccount) && !enabled;
+  if (note) {
+    note.textContent = enabled
+      ? "Paynow (mBank): BLIK, szybki przelew, karta, Apple Pay, Google Pay."
+      : "Płatności online Paynow są w trakcie aktywacji.";
+  }
+}
+
+async function startCheckout(button) {
+  if (!currentAccount) {
+    closePlansModal();
+    openAuthModal("login", "Aby opłacić dostęp, należy się zalogować lub założyć konto.");
+    return;
+  }
+  if (!billingConfig || !billingConfig.paynow_enabled) {
+    showSubscribe("Płatności online Paynow są w trakcie aktywacji.", true);
+    return;
+  }
+  if (button) button.disabled = true;
+  try {
+    const response = await fetch("/api/billing/checkout", {
+      method: "POST",
+      credentials: "same-origin",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      openAuthModal("login", "Aby opłacić dostęp, należy się zalogować lub założyć konto.");
+      return;
+    }
+    if (!response.ok) throw new Error(errorDetail(payload) || "Nie udało się uruchomić płatności.");
+    if (!payload.redirect_url) throw new Error("Nie udało się uruchomić płatności.");
+    window.location.href = payload.redirect_url;
+  } catch (error) {
+    showSubscribe(error.message || "Nie udało się uruchomić płatności.", true);
+    if (button) button.disabled = false;
+  }
+}
+
+function showPaymentBanner(message, kind) {
+  const banner = document.getElementById("payment-banner");
+  if (!banner) return;
+  banner.hidden = false;
+  banner.className = `payment-banner ${kind || "wait"}`;
+  banner.innerHTML = `<span>${escapeHtml(message)}</span><button type="button" id="payment-banner-close">Zamknij</button>`;
+  const closeBtn = document.getElementById("payment-banner-close");
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => {
+      banner.hidden = true;
+    });
+  }
+}
+
+async function handlePaymentReturn() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("payment") !== "return") return;
+  const orderId = params.get("order");
+  const clean = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("payment");
+    url.searchParams.delete("order");
+    window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+  };
+  if (!orderId) {
+    clean();
+    return;
+  }
+  if (!currentAccount) {
+    showPaymentBanner("Aby sprawdzić status płatności, należy się zalogować.", "wait");
+    clean();
+    return;
+  }
+  let lastStatus = "";
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch(`/api/billing/orders/${encodeURIComponent(orderId)}`, {
+        credentials: "same-origin",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok) {
+        lastStatus = payload.status || "";
+        if (lastStatus === "CONFIRMED") {
+          showPaymentBanner("Płatność została potwierdzona. Dostęp został przedłużony o 30 dni.", "yes");
+          await loadBillingConfig();
+          await refreshSubscription();
+          clean();
+          return;
+        }
+        if (lastStatus === "REJECTED" || lastStatus === "ERROR" || lastStatus === "EXPIRED" || lastStatus === "ABANDONED") {
+          showPaymentBanner("Płatność nie została potwierdzona. Dostęp nie został przedłużony.", "no");
+          clean();
+          return;
+        }
+      }
+    } catch {
+      /* Kolejna próba sprawdzi status jeszcze raz. */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+  }
+  showPaymentBanner(
+    lastStatus === "PENDING" || lastStatus === "NEW"
+      ? "Płatność oczekuje na potwierdzenie. Status zostanie odświeżony po zaksięgowaniu."
+      : "Status płatności nie został jeszcze potwierdzony.",
+    "wait",
+  );
+  clean();
+}
+
 let plansCatalog = null;
+let billingConfig = null;
 
 function bindPlansPanel() {
   const modal = document.getElementById("plans-modal");
@@ -1070,6 +1223,8 @@ function bindPlansPanel() {
   modal.addEventListener("click", (event) => {
     if (event.target === modal) closePlansModal();
   });
+  const payBtn = document.getElementById("plans-pay-btn");
+  if (payBtn) payBtn.addEventListener("click", () => startCheckout(payBtn));
 }
 
 async function loadPlansCatalog() {

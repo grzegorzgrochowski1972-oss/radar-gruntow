@@ -37,6 +37,10 @@ services:
       LEGAL_ADDRESS: ${LEGAL_ADDRESS:-ul. Brzozowa 4, 05-503 Baszkówka}
       LEGAL_EMAIL: ${LEGAL_EMAIL:-kontakt@radargruntow.pl}
       LEGAL_PHONE: ${LEGAL_PHONE:-+48 603 621 735}
+      LEGAL_REGON: ${LEGAL_REGON:-}
+      PAYNOW_API_KEY: ${PAYNOW_API_KEY:-}
+      PAYNOW_SIGNATURE_KEY: ${PAYNOW_SIGNATURE_KEY:-}
+      PAYNOW_ENV: ${PAYNOW_ENV:-production}
     ports:
       - "8000:8000"
 

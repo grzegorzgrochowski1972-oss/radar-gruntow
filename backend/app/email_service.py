@@ -102,6 +102,42 @@ def send_welcome_email(to: str) -> dict[str, Any]:
     return send_email(to=to, subject=subject, html=html, text=text)
 
 
+def send_payment_confirmation_email(to: str, *, amount_pln: int, paid_until) -> dict[str, Any]:
+    from app.trial import pl_date
+
+    base = public_base_url()
+    until_label = ""
+    if paid_until is not None:
+        until_label = pl_date(paid_until) if hasattr(paid_until, "astimezone") or hasattr(paid_until, "tzinfo") else str(paid_until)
+        try:
+            until_label = pl_date(paid_until)
+        except Exception:
+            until_label = str(paid_until)
+    subject = "Płatność za dostęp do serwisu Ar — Radar gruntów została potwierdzona"
+    text = (
+        "Płatność została potwierdzona.\n\n"
+        f"Kwota: {amount_pln} zł.\n"
+        f"Dostęp został przedłużony o 30 dni"
+        + (f" (do {until_label})" if until_label else "")
+        + ".\n\n"
+        "Usługa cyfrowa jest aktywowana automatycznie po potwierdzeniu płatności.\n"
+        "Fakturę można zamówić, pisząc na kontakt@radargruntow.pl.\n\n"
+        f"Serwis: {base}/\n"
+    )
+    html = f"""
+    <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <h1 style="font-size:20px;margin:0 0 12px">Płatność została potwierdzona</h1>
+      <p>Kwota: <strong>{amount_pln} zł</strong>.</p>
+      <p>Dostęp został przedłużony o 30 dni{f" (do {until_label})" if until_label else ""}.</p>
+      <p>Usługa cyfrowa jest aktywowana automatycznie po potwierdzeniu płatności.</p>
+      <p>Fakturę można zamówić, pisząc na <a href="mailto:kontakt@radargruntow.pl">kontakt@radargruntow.pl</a>.</p>
+      <p><a href="{base}/" style="color:#0D5C5C">Otwórz serwis</a></p>
+    </div>
+    """
+    return send_email(to=to, subject=subject, html=html, text=text)
+
+
 def send_password_reset_email(to: str, token: str) -> dict[str, Any]:
     base = public_base_url()
     link = f"{base}/?reset_token={token}"
