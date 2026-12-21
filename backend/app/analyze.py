@@ -63,7 +63,11 @@ def lookup(query: str | None = None, lon: float | None = None, lat: float | None
         except ValueError as exc:
             raise AnalysisError(str(exc), 400) from exc
         except Exception as exc:
-            raise AnalysisError(f"ULDK nie odpowiedziało: {exc}", 502) from exc
+            log.warning("ULDK nie odpowiedziało: %s", exc)
+            raise AnalysisError(
+                "Nie udało się pobrać danych działki. Warto spróbować ponownie za chwilę.",
+                502,
+            ) from exc
         if "candidates" in found:
             return {"candidates": found["candidates"]}
         return _build(http, found["parcel"])

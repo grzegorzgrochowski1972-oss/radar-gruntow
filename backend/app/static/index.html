@@ -46,6 +46,7 @@
         </span>
         <label class="sr" for="query">Identyfikator działki</label>
         <input id="query" name="query" autocomplete="off" placeholder="TERYT, np. 140605_5.0041.26, albo obręb i numer" />
+        <button type="button" id="search-clear" class="search-clear" hidden aria-label="Wyczyść wyszukiwanie">×</button>
         <button type="submit" id="search-btn">Prześwietl</button>
       </form>
       <div class="top-actions">
@@ -63,6 +64,12 @@
         <p class="ghostlink">Wersja testowa</p>
       </div>
     </header>
+    <div id="status" class="status" role="status" hidden>
+      <p id="status-text" class="status-text"></p>
+      <div id="status-progress" class="status-progress" hidden>
+        <div id="status-progress-bar" class="status-progress-bar"></div>
+      </div>
+    </div>
     <div class="workspace">
       <aside class="side">
         <div class="sidehead">
@@ -129,7 +136,6 @@
             <p id="layer-note" class="note">EGiB widać przy dużym zbliżeniu. Plan ogólny i MPZP są brane z usług gminy, gdy są w EZiUDP. Podział strefowy maluje przecięcie analizowanej działki, nawet gdy warstwy planu są wyłączone.</p>
           </div>
         </aside>
-        <p id="status" class="status" role="status" hidden></p>
         <p class="map-hint">Kliknij mapę, żeby pobrać działkę z ULDK.</p>
         <div id="empty" class="empty">
           <h2>Wpisz działkę albo kliknij mapę</h2>
