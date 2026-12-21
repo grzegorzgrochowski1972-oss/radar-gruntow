@@ -8,8 +8,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse, Response
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -19,6 +19,13 @@ from app.flip import flip_account, verdict_for_price
 from app.services import client, fetch_parcel
 from app.wms_proxy import map_layers_for_gmina, render_tile
 from app.config import STATIC_DIR
+from app.seo import (
+    ROBOTS_TXT,
+    SITEMAP_XML,
+    canonical_redirect_url,
+    request_host,
+    should_redirect_to_canonical,
+)
 from app.db import (
     activate_subscriber_plan,
     create_link_code,
@@ -75,6 +82,15 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 log = logging.getLogger(__name__)
 
 app = FastAPI(title="Ar — Radar gruntów", version="0.1.0")
+
+
+@app.middleware("http")
+async def canonical_host_redirect(request: Request, call_next):
+    host = request_host(request.headers)
+    if should_redirect_to_canonical(host, request.url.path):
+        target = canonical_redirect_url(request.url.path, request.url.query)
+        return RedirectResponse(url=target, status_code=301)
+    return await call_next(request)
 
 
 class AnalyzeIn(BaseModel):
@@ -859,6 +875,16 @@ def _format_threshold(value: float | None) -> str:
 def index():
     page = Path(STATIC_DIR) / "index.html"
     return FileResponse(page)
+
+
+@app.get("/robots.txt")
+def robots_txt():
+    return PlainTextResponse(ROBOTS_TXT, media_type="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml():
+    return Response(content=SITEMAP_XML, media_type="application/xml")
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
