@@ -61,7 +61,7 @@
         <p class="hint">Filtr ceny używa mediany z RCN dopiero wtedy, gdy są co najmniej 3 porównywalne transakcje. Działka bez rozstrzygnięcia MPZP nie wpada w filtr „bez MPZP”.</p>
         <section class="subscribe" id="subscribe">
           <h2>Abonament i Telegram</h2>
-          <p class="note">Zapis adresu uruchamia 7-dniowy trial za 0 zł. Potem pierwszy miesiąc kosztuje 199 zł (rabat 100 zł od 299 zł), a kolejne miesiące 299 zł. Adres zostaje w bazie i służy do rozpoznania zapisu. Nie wysyłamy maili i nie ma hasła. Płatności online są w trybie testowym.</p>
+          <p class="note">Zapis adresu uruchamia 7-dniowy trial za 0 zł. Potem pierwszy miesiąc kosztuje 199 zł (rabat 100 zł od 299 zł), a kolejne miesiące 299 zł. Adres zostaje w bazie i służy do rozpoznania zapisu. Maile nie są wysyłane i nie ma hasła. Płatności online są w trybie testowym.</p>
           <button type="button" id="plans-open-panel" class="filterbtn">Zobacz 3 etapy abonamentu</button>
           <form id="subscribe-form">
             <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
@@ -73,7 +73,7 @@
           <div id="plan-panel" class="plan-panel" hidden></div>
           <div id="trial-panel" class="trial-panel" hidden></div>
           <div id="telegram-panel" class="telegram-panel"></div>
-          <p class="note">Jeśli lista ma ustawione filtry, zapiszę je razem z adresem. Domyślny próg to 30% poniżej mediany RCN. Ten sam adres nie przedłuża trialu. Pusty obszar nie wyklucza działek. Wpisany obszar musi pasować do powiatu, gminy albo obrębu. Alert wymaga aktywnego planu oraz dojazdu, braku gleby I–III, braku strefy zalewowej i braku Natury 2000. Sensowny podział jest wymagany tylko wtedy, gdy symulator go policzył.</p>
+          <p class="note">Jeśli lista ma ustawione filtry, zostaną zapisane razem z adresem. Domyślny próg to 30% poniżej mediany RCN. Ten sam adres nie przedłuża trialu. Pusty obszar nie wyklucza działek. Wpisany obszar musi pasować do powiatu, gminy albo obrębu. Alert wymaga aktywnego planu oraz dojazdu, braku gleby I–III, braku strefy zalewowej i braku Natury 2000. Sensowny podział jest wymagany tylko wtedy, gdy symulator go policzył.</p>
         </section>
         <section class="tenders" id="tenders"></section>
       </aside>
@@ -99,7 +99,7 @@
             <label class="layer-opacity">Przezroczystość planów
               <input id="planning-opacity" type="range" min="15" max="100" value="62" />
             </label>
-            <p id="layer-note" class="note">EGiB widać przy dużym zbliżeniu. Plan ogólny i MPZP biorę z usług gminy, gdy są w EZiUDP. Podział strefowy maluje przecięcie analizowanej działki, nawet gdy warstwy planu są wyłączone.</p>
+            <p id="layer-note" class="note">EGiB widać przy dużym zbliżeniu. Plan ogólny i MPZP są brane z usług gminy, gdy są w EZiUDP. Podział strefowy maluje przecięcie analizowanej działki, nawet gdy warstwy planu są wyłączone.</p>
           </div>
         </aside>
         <p id="status" class="status" role="status" hidden></p>
@@ -133,7 +133,7 @@
       <div class="listings-drawer-head">
         <div>
           <h2>Ogłoszenia prywatne i alerty</h2>
-          <p class="note">Wklej link albo treść oferty, którą sam otworzyłeś. Nie skanuję portali w tle i nie zgaduję ceny, powierzchni ani TERYT.</p>
+          <p class="note">Wklej link albo treść oferty, którą sam otworzyłeś. Portale nie są skanowane w tle, a cena, powierzchnia ani TERYT nie są zgadywane.</p>
         </div>
         <button type="button" id="listings-close" class="layer-toggle">Zamknij</button>
       </div>

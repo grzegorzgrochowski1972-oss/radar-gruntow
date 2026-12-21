@@ -89,7 +89,7 @@ bindPlansPanel();
 loadPlansCatalog();
 
 async function runAnalyze(body) {
-  setBusy(true, "Pobieram działkę z ULDK i usług publicznych. To zwykle kilkanaście sekund.");
+  setBusy(true, "Trwa pobieranie działki z ULDK i usług publicznych. To zwykle kilkanaście sekund.");
   hideCard();
   try {
     const response = await fetch("/api/analyze", {
@@ -253,7 +253,7 @@ function zoningSummary(zoning) {
 function zoningBlock(zoning) {
   const item = zoning || {};
   if (!item.available) {
-    return section("Podział stref na działce", `<p>brak danych</p><p class="note">${escapeHtml(item.note || "Nie pobrano gminnego WFS planu ogólnego ani MPZP. Nie podstawiam stref z głowy.")}</p>`);
+    return section("Podział stref na działce", `<p>brak danych</p><p class="note">${escapeHtml(item.note || "Nie pobrano gminnego WFS planu ogólnego ani MPZP. Strefy nie są podstawiane z głowy.")}</p>`);
   }
   const rows = (item.zones || []).map((zone) => {
     const kind = zoneKindFromClass(zone.class);
@@ -305,11 +305,11 @@ function offerBlock(report) {
   const ready = Boolean(valuation.ready && valuation.median_per_m2 != null);
   const hint = ready
     ? `Porównanie z medianą RCN ${rateFmt.format(valuation.median_per_m2)} zł/m². Okazja to cena za m² co najmniej 30% poniżej tej mediany.`
-    : "Porównanie włączę dopiero przy co najmniej 3 porównywalnych transakcjach. Bez tego nie liczę rabatu.";
+    : "Porównanie zostanie włączone dopiero przy co najmniej 3 porównywalnych transakcjach. Bez tego rabat nie jest liczony.";
   return `
     <section class="section offer" id="offer">
       <h3>Cena ofertowa</h3>
-      <p class="note">${escapeHtml(hint)} Wpisz cenę z oferty albo oceń ogłoszenie w panelu „Ogłoszenia prywatne i alerty”. Nie skanuję portali w tle.</p>
+      <p class="note">${escapeHtml(hint)} Wpisz cenę z oferty albo oceń ogłoszenie w panelu „Ogłoszenia prywatne i alerty”. Portale nie są skanowane w tle.</p>
       <form id="offer-form" class="offer-form">
         <label class="field">Cena w zł
           <input name="asking_price_pln" inputmode="decimal" required placeholder="np. 80000" maxlength="18" />
@@ -318,7 +318,7 @@ function offerBlock(report) {
           <input name="extra_costs_pln" inputmode="decimal" placeholder="puste = 0" maxlength="18" />
         </label>
         ${mixedRateFields(report)}
-        <p class="note">Geodeta, droga, notariusz i odrolnienie. Puste pole to zero: tych kosztów nie odejmuję. Wpisana kwota jest założeniem z tego formularza, nie wyceną prac.</p>
+        <p class="note">Geodeta, droga, notariusz i odrolnienie. Puste pole to zero: te koszty nie są odejmowane. Wpisana kwota jest założeniem z tego formularza, nie wyceną prac.</p>
         <button type="submit" class="offerbtn">Porównaj z medianą RCN</button>
       </form>
       <div id="offer-result" aria-live="polite"></div>
@@ -351,7 +351,7 @@ function mixedRateFields(report) {
         <label class="field zone-field zone-farm">${zoneDot("farm")}Stawka części rolnej, zł/m²
           <input name="agricultural_rate_per_m2" inputmode="decimal" placeholder="puste = RCN, jeśli jest" maxlength="12" />
         </label>
-        <p class="note">${escapeHtml(farmHint)}. Bez mediany i bez wpisu nie liczę wartości tej części.</p>`;
+        <p class="note">${escapeHtml(farmHint)}. Bez mediany i bez wpisu wartość tej części nie jest liczona.</p>`;
 }
 
 function scheduleFlipPreview(teryt) {
@@ -407,7 +407,7 @@ async function submitOffer(event, teryt) {
     return;
   }
   if (costs == null || costs < 0) {
-    result.innerHTML = `<p class="offer-flag wait">Koszty podaj jako liczbę zero albo większą. Puste pole znaczy, że ich nie odejmuję.</p>`;
+    result.innerHTML = `<p class="offer-flag wait">Koszty podaj jako liczbę zero albo większą. Puste pole znaczy, że nie są odejmowane.</p>`;
     return;
   }
   if ((buildingRaw && (buildingRate == null || buildingRate <= 0)) || (farmRaw && (farmRate == null || farmRate <= 0))) {
@@ -475,16 +475,16 @@ function renderVerdict(verdict) {
 
 function renderSubdivision(subdivision) {
   const item = subdivision || {};
-  const plots = item.status === "ok" && item.plots != null ? String(item.plots) : "nie szacuję";
-  const share = item.road_share_pct != null ? `${pctFmt.format(item.road_share_pct)}%` : "nie liczę";
-  const road = item.road_area_m2 != null ? `${areaFmt.format(item.road_area_m2)} m²` : "nie liczę";
+  const plots = item.status === "ok" && item.plots != null ? String(item.plots) : "brak szacunku";
+  const share = item.road_share_pct != null ? `${pctFmt.format(item.road_share_pct)}%` : "brak wyliczenia";
+  const road = item.road_area_m2 != null ? `${areaFmt.format(item.road_area_m2)} m²` : "brak wyliczenia";
   const assumptions = (item.assumptions || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
   const mixed = item.scope === "strefa_budowlana";
   return `
     <section class="section" id="subdivision">
       <h3>Symulator podziału</h3>
       <div class="offer-rows">
-        ${offerRow("Docelowa działka", "1000–1200 m², liczę od 1100 m²")}
+        ${offerRow("Docelowa działka", "1000–1200 m², liczba od 1100 m²")}
         ${mixed ? offerRow("Zakres podziału", "tylko strefa budowlana", "building") : ""}
         ${mixed && item.building_area_m2 != null ? offerRow("Część budowlana", `${areaFmt.format(item.building_area_m2)} m²`, "building") : ""}
         ${mixed && item.agricultural_area_m2 != null ? offerRow("Część rolna / niebudowlana", `${areaFmt.format(item.agricultural_area_m2)} m²`, "farm") : ""}
@@ -507,7 +507,7 @@ function renderFlip(flip) {
     (item.parts || []).forEach((part) => {
       const rate = part.rate_per_m2 != null ? `${rateFmt.format(part.rate_per_m2)} zł/m²` : "brak stawki";
       const source = part.rate_source === "user" ? "wpis użytkownika" : part.rate_source === "rcn" ? "RCN" : (part.rate_label || "");
-      const value = part.value_pln != null ? formatMoney(part.value_pln) : "nie liczę";
+      const value = part.value_pln != null ? formatMoney(part.value_pln) : "brak wyliczenia";
       rows.push(offerRow(part.label, `${value} · ${rate}${source ? " · " + source : ""}`, zoneKindFromLabel(part.label)));
     });
   }
@@ -519,7 +519,7 @@ function renderFlip(flip) {
   }
   const flag = item.ready
     ? ""
-    : `<p class="offer-flag wait">${escapeHtml(item.reason || "Marży nie liczę.")}</p>`;
+    : `<p class="offer-flag wait">${escapeHtml(item.reason || "Marża nie jest liczona.")}</p>`;
   return `
     <section class="section" id="flip">
       <h3>Rachunek flipa</h3>
@@ -583,7 +583,7 @@ function zoneKindFromLabel(label) {
 
 function offerFlag(item) {
   if (!item.comparable || item.meets_threshold == null) {
-    return `<p class="offer-flag wait">${escapeHtml(item.reason || "Nie porównuję z medianą RCN.")}</p>`;
+    return `<p class="offer-flag wait">${escapeHtml(item.reason || "Brak porównania z medianą RCN.")}</p>`;
   }
   const threshold = pctFmt.format(item.threshold_pct ?? 30);
   if (item.meets_threshold) {
@@ -685,7 +685,7 @@ async function refreshSubscription() {
     document.getElementById("trial-panel").hidden = true;
     document.getElementById("plan-panel").hidden = true;
     if (configured) {
-      telegramPanel.innerHTML = `<p class="note">Zapisz adres, a potem pokażę jednorazowy kod. Otworzysz nim bota i naciśniesz Start.</p>`;
+      telegramPanel.innerHTML = `<p class="note">Zapisz adres, a potem zostanie pokazany jednorazowy kod. Otworzysz nim bota i naciśniesz Start.</p>`;
     }
     return;
   }
@@ -1071,7 +1071,7 @@ async function loadList(activeTeryt) {
 }
 
 async function openSaved(teryt) {
-  setBusy(true, "Wczytuję zapisane prześwietlenie.");
+  setBusy(true, "Trwa wczytywanie zapisanego prześwietlenia.");
   const response = await fetch("/api/parcel?teryt=" + encodeURIComponent(teryt));
   const payload = await response.json();
   if (!response.ok) {
@@ -1391,7 +1391,7 @@ async function evaluateListing(event) {
     return;
   }
   button.disabled = true;
-  setListingStatus("Odczytuję ogłoszenie. Przy linku pobieram stronę tylko raz.", null);
+  setListingStatus("Trwa odczytywanie ogłoszenia. Przy linku strona jest pobierana tylko raz.", null);
   try {
     const response = await fetch("/api/listings/evaluate", {
       method: "POST",
@@ -1404,14 +1404,14 @@ async function evaluateListing(event) {
     }
     const items = body.items || (body.item ? [body.item] : []);
     if (!items.length) {
-      throw new Error("Nie znalazłem danych ogłoszenia w wklejonym tekście.");
+      throw new Error("Nie znaleziono danych ogłoszenia w wklejonym tekście.");
     }
     currentListing = items[0];
     renderListingReview(currentListing, items.length);
     const extra = items.length > 1
-      ? ` Alert zawiera ${items.length} ${plural(items.length, "ofertę", "oferty", "ofert")}. Pokazuję pierwszą; pozostałe możesz ocenić po kolei, wklejając je osobno albo zapisując z alertu.`
+      ? ` Alert zawiera ${items.length} ${plural(items.length, "ofertę", "oferty", "ofert")}. Pokazywana jest pierwsza; pozostałe możesz ocenić po kolei, wklejając je osobno albo zapisując z alertu.`
       : "";
-    setListingStatus((body.fetch_note || "Odczytałem ogłoszenie. Sprawdź liczby przed zapisem.") + extra, "ok");
+    setListingStatus((body.fetch_note || "Ogłoszenie zostało odczytane. Sprawdź liczby przed zapisem.") + extra, "ok");
   } catch (error) {
     currentListing = null;
     document.getElementById("listing-review").hidden = true;
@@ -1488,7 +1488,7 @@ async function recomputeListing(event) {
     location_text: form.location_text.value.trim() || null,
     teryt: form.teryt.value.trim() || null,
   };
-  setListingStatus("Przeliczam poprawione liczby.", null);
+  setListingStatus("Trwa przeliczanie poprawionych liczb.", null);
   try {
     const response = await fetch("/api/listings/evaluate", {
       method: "POST",
@@ -1499,7 +1499,7 @@ async function recomputeListing(event) {
     if (!response.ok) throw new Error(detailText(body.detail) || "Nie udało się przeliczyć ogłoszenia.");
     currentListing = { ...currentListing, ...(body.item || {}) };
     renderListingReview(currentListing, 1);
-    setListingStatus("Zaktualizowałem porównanie po poprawkach.", "ok");
+    setListingStatus("Porównanie zostało zaktualizowane po poprawkach.", "ok");
   } catch (error) {
     setListingStatus(error.message, "err");
   }
@@ -1508,7 +1508,7 @@ async function recomputeListing(event) {
 async function saveCurrentListing() {
   if (!currentListing) return;
   const payload = listingSavePayload(currentListing);
-  setListingStatus("Zapisuję ogłoszenie.", null);
+  setListingStatus("Trwa zapisywanie ogłoszenia.", null);
   try {
     const response = await fetch("/api/listings", {
       method: "POST",
@@ -1534,10 +1534,10 @@ async function applyCurrentListing() {
     return;
   }
   if (price == null || Number(price) <= 0) {
-    setListingStatus("Brak ceny ofertowej, więc nie zapisuję jej przy działce.", "err");
+    setListingStatus("Brak ceny ofertowej, więc nie jest zapisywana przy działce.", "err");
     return;
   }
-  setListingStatus("Prześwietlam działkę i zapisuję cenę ofertową.", null);
+  setListingStatus("Trwa prześwietlanie działki i zapisywanie ceny ofertowej.", null);
   try {
     const response = await fetch("/api/listings/apply-parcel", {
       method: "POST",

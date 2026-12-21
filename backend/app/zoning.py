@@ -73,7 +73,7 @@ def analyze_zoning(
     radius_m: float = 80.0,
 ) -> dict:
     gmina = gmina_teryt_from_parcel(parcel_teryt)
-    empty = unavailable_zoning("Brak kodu TERYT gminy, więc nie pobieram usług planistycznych.")
+    empty = unavailable_zoning("Brak kodu TERYT gminy, więc usługi planistyczne nie są pobierane.")
     if not gmina:
         return empty
     discovered = discover_gmina_services(gmina, http=http)

@@ -222,8 +222,8 @@ def handle_update(update: dict, client: TelegramClient | None = None) -> None:
             client,
             int(chat_id),
             "Ten czat jest powiązany z zapisem na Radarze gruntów. "
-            "W trakcie aktywnego okresu próbnego wyślę tu powiadomienie o okazji. "
-            "Tej samej okazji nie wyślę drugi raz.",
+            "W trakcie aktywnego okresu próbnego zostanie tu wysłane powiadomienie o okazji. "
+            "Ta sama okazja nie zostanie wysłana drugi raz.",
         )
         return
     if result.get("reason") == "used":

@@ -293,14 +293,14 @@ def compare_asking_price(
     if not valuation_ready:
         result["reason"] = (
             "Porównanie z medianą RCN jest możliwe dopiero wtedy, gdy są co najmniej "
-            "3 porównywalne transakcje. Bez tego nie liczę rabatu."
+            "3 porównywalne transakcje. Bez tego rabat nie jest liczony."
         )
         return result
     if median_per_m2 is None or Decimal(str(median_per_m2)) <= 0:
-        result["reason"] = "Brak mediany RCN, więc nie liczę rabatu."
+        result["reason"] = "Brak mediany RCN, więc rabat nie jest liczony."
         return result
     if asking_per_m2 is None:
-        result["reason"] = "Brak powierzchni działki, więc nie liczę ceny za m² ani rabatu."
+        result["reason"] = "Brak powierzchni działki, więc cena za m² ani rabat nie są liczone."
         return result
 
     median = Decimal(str(median_per_m2))
@@ -328,7 +328,7 @@ def zone_valuation(deals: list[dict], *, area_m2: float | None, today: date, mon
         summary["median_per_m2"] = None
         summary["empty_note"] = (
             "Za mało porównywalnych transakcji w tej strefie (potrzeba co najmniej 3), "
-            "więc nie podaję mediany. Stawki nie wymyślam."
+            "więc mediana nie jest podawana. Stawka nie jest wymyślana."
         )
     return summary
 
@@ -350,5 +350,5 @@ def _range_from(deals: list[dict], area_m2: float | None) -> dict:
         "value_high": None if not ready or p75 is None else round(p75 * area_m2),
         "empty_note": None
         if ready
-        else "Za mało porównywalnych transakcji (potrzeba co najmniej 3), więc nie liczę widełek. Poniżej są transakcje, które usługa faktycznie zwróciła.",
+        else "Za mało porównywalnych transakcji (potrzeba co najmniej 3), więc widełki nie są liczone. Poniżej są transakcje, które usługa faktycznie zwróciła.",
     }

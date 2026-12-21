@@ -408,7 +408,7 @@ def evaluate_listing(body: ListingEvaluateIn):
     if not items:
         raise HTTPException(
             status_code=400,
-            detail="Nie znalazłem treści ogłoszenia. Wklej link albo tekst oferty lub alertu.",
+            detail="Nie znaleziono treści ogłoszenia. Wklej link albo tekst oferty lub alertu.",
         )
     overrides = {
         "title": body.title,
@@ -659,7 +659,7 @@ def map_tile(layer_id: str, z: int, x: int, y: int, gmina: str | None = None):
     try:
         png = render_tile(layer_id, z, x, y, code)
     except KeyError:
-        raise HTTPException(status_code=404, detail="Nie znam takiej warstwy mapy.")
+        raise HTTPException(status_code=404, detail="Nie rozpoznano takiej warstwy mapy.")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=300"})
@@ -807,7 +807,7 @@ def _subscriber_from_authorization(authorization: str | None) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
     if saved is None:
-        raise HTTPException(status_code=401, detail="Nie rozpoznaję tego zapisu. Zapisz adres jeszcze raz.")
+        raise HTTPException(status_code=401, detail="Ten zapis nie został rozpoznany. Zapisz adres jeszcze raz.")
     return saved
 
 
@@ -816,7 +816,7 @@ def _bearer(authorization: str | None) -> str:
         raise HTTPException(status_code=401, detail="Najpierw zapisz adres e-mail. To uruchamia okres próbny.")
     scheme, _, value = authorization.strip().partition(" ")
     if scheme.lower() != "bearer" or not value.strip():
-        raise HTTPException(status_code=401, detail="Nie rozpoznaję tego zapisu. Zapisz adres jeszcze raz.")
+        raise HTTPException(status_code=401, detail="Ten zapis nie został rozpoznany. Zapisz adres jeszcze raz.")
     return value.strip()
 
 

@@ -428,7 +428,7 @@ def test_subdivision_counts_plots_and_refuses_to_guess():
     narrow = estimate_subdivision(7200, 18, 400)
     assert narrow["status"] == "za_waska"
     assert narrow["plots"] is None
-    assert "Nie szacuję" in narrow["note"]
+    assert "nie jest szacowana" in narrow["note"]
 
     missing = estimate_subdivision(None, None, None)
     assert missing["status"] == "brak_danych"
@@ -547,7 +547,7 @@ def test_verdict_uses_known_facts_and_does_not_guess_ouz():
     inside = parcel_verdict({**good, "plan_ogolny": {"in_ouz": True, "status": "w_ouz"}})
     assert inside["code"] == "nadaje_sie"
     assert "obszarze uzupełnienia zabudowy" in inside["reason"]
-    assert "Nie twierdzę" in inside["reason"]
+    assert "To nie oznacza" in inside["reason"]
 
     for key, value, needle in (
         ("flood", True, "zalew"),
