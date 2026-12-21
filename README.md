@@ -2,7 +2,7 @@
 
 Aplikacja do prześwietlenia działki dla inwestora gruntowego. Na start jest pomyślana o Warszawie i powiatach wokół (piaseczyński, pruszkowski, warszawski zachodni, legionowski, wołomiński, otwocki, grodziski, grójecki), ale wyszukiwanie idzie przez krajową usługę ULDK, więc numer TERYT z innej gminy też da się sprawdzić.
 
-Nie ma kont użytkowników. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online są na razie w trybie testowym i nie pobierają realnych środków. Otodom, OLX ani podobne portale nie są skanowane w tle i oferty nie są z nich zbierane masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
+Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada się adresem e-mail i hasłem; rejestracja uruchamia trial. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online są na razie w trybie testowym i nie pobierają realnych środków. Otodom, OLX ani podobne portale nie są skanowane w tle i oferty nie są z nich zbierane masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
 
 ## Co widać na karcie
 
@@ -100,7 +100,8 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 - **Natura 2000**, jeśli GDOŚ odetnie zapytanie (przy budowie tej wersji WFS odpowiadał HTTP 403).
 - **Portal ofert KOWR** (`nieruchomoscikowr.gov.pl`). Blokuje automatyczne pobranie, więc lista nie bierze z niego pozycji. Harmonogram OT Warszawa pochodzi z PDF na gov.pl.
 - **Masowe pobieranie ogłoszeń z portali komercyjnych.** Nie ma crawlera ani harmonogramu Otodom, OLX czy Gratki.
-- **Wysyłka maili i prawdziwe płatności.** Zapis trzyma adres w bazie. Nic nie wychodzi na skrzynkę. Stripe, Przelewy24 i BLIK są oznaczone jako tryb testowy i nie pobierają realnych środków.
+- **Prawdziwe płatności.** Stripe, Przelewy24 i BLIK są oznaczone jako tryb testowy i nie pobierają realnych środków.
+- **Poczta bez klucza Resend.** Bez `RESEND_API_KEY` konto i reset hasła działają, ale wiadomość powitalna ani link do zmiany hasła nie wychodzą na skrzynkę.
 - **Telegram bez tokena.** Bez zmiennej `TELEGRAM_BOT_TOKEN` powiadomienia nie wychodzą. Reszta aplikacji działa, a w panelu widać, że Telegram nie jest jeszcze podłączony.
 
 ## Przetargi
@@ -167,7 +168,9 @@ Cennik jest w górnym pasku (**Cennik**) i w panelu abonamentu. Panel pokazuje a
 
 Katalog planów: `GET /api/plans`. Podgląd zapisu: `GET /api/subscription`. Testowe przełączenie etapu: `POST /api/subscription/test-plan` z `{ "plan": "promo" }` albo `{ "plan": "regular" }`.
 
-Adres jest identyfikatorem zapisu. Przeglądarka dostaje losowy klucz i trzyma go u siebie. W bazie jest tylko skrót tego klucza. Hasła nie ma. Maile nie są wysyłane i nie ma publicznej listy adresów.
+Adres jest identyfikatorem zapisu. Można zapisać sam e-mail (przeglądarka dostaje losowy klucz, w bazie jest tylko jego skrót) albo założyć konto z hasłem. Hasło jest przechowywane jako skrót `scrypt`. Po zalogowaniu trial, Telegram i alerty są powiązane z kontem. Istniejący zapis jest łączony z kontem po adresie e-mail, bez względu na wielkość liter. Nie ma publicznej listy adresów.
+
+Rejestracja: `POST /api/auth/register`. Logowanie: `POST /api/auth/login`. Sesja: `GET /api/auth/me`. Reset hasła: `POST /api/auth/forgot-password` i `POST /api/auth/reset-password`. Regulamin: `/regulamin`. Polityka prywatności: `/polityka-prywatnosci`.
 
 Powiadomienia o okazjach wychodzą przy aktywnym trialu, aktywnym miesiącu za 199 zł i aktywnym planie 299 zł. Po wygaśnięciu etapu alerty nie wychodzą, dopóki nie zostanie aktywowany kolejny okres.
 

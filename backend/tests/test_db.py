@@ -17,7 +17,8 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
               AND table_name IN (
                 'asking_prices', 'subscribers', 'parcels',
                 'telegram_link_codes', 'opportunity_notifications',
-                'private_listings'
+                'private_listings', 'users', 'user_sessions',
+                'password_reset_tokens'
               )
             """
         ).fetchall()
@@ -40,6 +41,9 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
         "telegram_link_codes",
         "opportunity_notifications",
         "private_listings",
+        "users",
+        "user_sessions",
+        "password_reset_tokens",
     }
     assert {row["column_name"] for row in columns} == {
         "trial_started_at",

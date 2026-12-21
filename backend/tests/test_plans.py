@@ -319,6 +319,7 @@ def test_alerts_follow_active_trial_promo_and_regular(client, monkeypatch):
 def _wipe():
     with connect() as conn:
         conn.execute("DELETE FROM parcels WHERE teryt LIKE 'TEST_%'")
+        conn.execute("DELETE FROM users WHERE email LIKE 'test-%@example.com'")
         conn.execute("DELETE FROM subscribers WHERE email LIKE 'test-%@example.com'")
         conn.commit()
 

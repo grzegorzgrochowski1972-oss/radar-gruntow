@@ -51,6 +51,15 @@
       <div class="top-actions">
         <button type="button" id="plans-open" class="listings-open">Cennik</button>
         <button type="button" id="listings-open" class="listings-open">Ogłoszenia prywatne i alerty</button>
+        <div id="auth-controls" class="auth-controls">
+          <button type="button" id="login-open" class="auth-link">Zaloguj się</button>
+          <button type="button" id="register-open" class="listings-open">Załóż konto</button>
+        </div>
+        <div id="auth-user" class="auth-user" hidden>
+          <span id="auth-email" class="auth-email"></span>
+          <span id="auth-plan-badge" class="auth-plan-badge"></span>
+          <button type="button" id="logout-btn" class="auth-link">Wyloguj</button>
+        </div>
         <p class="ghostlink">Wersja testowa</p>
       </div>
     </header>
@@ -78,7 +87,7 @@
         <p class="hint">Filtr ceny używa mediany z RCN dopiero wtedy, gdy są co najmniej 3 porównywalne transakcje. Działka bez rozstrzygnięcia MPZP nie wpada w filtr „bez MPZP”.</p>
         <section class="subscribe" id="subscribe">
           <h2>Abonament i Telegram</h2>
-          <p class="note">Zapis adresu uruchamia 7-dniowy trial za 0 zł. Potem pierwszy miesiąc kosztuje 199 zł (rabat 100 zł od 299 zł), a kolejne miesiące 299 zł. Adres zostaje w bazie i służy do rozpoznania zapisu. Maile nie są wysyłane i nie ma hasła. Płatności online są w trybie testowym.</p>
+          <p class="note">Zapis adresu albo założenie konta uruchamia 7-dniowy trial za 0 zł. Potem pierwszy miesiąc kosztuje 199 zł (rabat 100 zł od 299 zł), a kolejne miesiące 299 zł. Po zalogowaniu adres, trial, Telegram i alerty są powiązane z kontem. Płatności online są w trybie testowym.</p>
           <button type="button" id="plans-open-panel" class="filterbtn">Zobacz 3 etapy abonamentu</button>
           <form id="subscribe-form">
             <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
@@ -133,6 +142,11 @@
         <article id="card" class="card" hidden></article>
       </div>
     </div>
+    <footer class="site-footer">
+      <a href="/regulamin">Regulamin</a>
+      <a href="/polityka-prywatnosci">Polityka prywatności</a>
+      <a href="mailto:{{LEGAL_EMAIL}}">{{LEGAL_EMAIL}}</a>
+    </footer>
     <div id="plans-modal" class="plans-modal" hidden>
       <div class="plans-dialog" role="dialog" aria-modal="true" aria-labelledby="plans-title">
         <div class="plans-dialog-head">
@@ -144,6 +158,46 @@
         </div>
         <p class="trial-flag wait" id="plans-test-note">Płatności online (Stripe, Przelewy24, BLIK) są w trybie testowym i nie pobierają realnych środków.</p>
         <div id="plans-cards" class="plans-cards"></div>
+      </div>
+    </div>
+    <div id="auth-modal" class="plans-modal" hidden>
+      <div class="plans-dialog auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+        <div class="plans-dialog-head">
+          <div>
+            <h2 id="auth-title">Logowanie</h2>
+            <p class="note" id="auth-lead">Konto łączy trial, alerty i Telegram z adresem e-mail.</p>
+          </div>
+          <button type="button" id="auth-close" class="layer-toggle">Zamknij</button>
+        </div>
+        <div class="auth-tabs">
+          <button type="button" id="auth-tab-login" class="auth-tab active">Zaloguj się</button>
+          <button type="button" id="auth-tab-register" class="auth-tab">Załóż konto</button>
+        </div>
+        <form id="login-form" class="auth-form">
+          <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
+          <label class="field">Hasło<input type="password" name="password" autocomplete="current-password" required maxlength="200" /></label>
+          <button type="submit" class="filterbtn accent">Zaloguj się</button>
+          <button type="button" id="forgot-open" class="auth-link">Nie pamiętasz hasła?</button>
+        </form>
+        <form id="register-form" class="auth-form" hidden>
+          <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
+          <label class="field">Hasło (min. 8 znaków)<input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="200" /></label>
+          <label class="auth-terms">
+            <input type="checkbox" name="accepted_terms" required />
+            <span>Akceptuję <a href="/regulamin" target="_blank" rel="noopener">Regulamin</a> i <a href="/polityka-prywatnosci" target="_blank" rel="noopener">Politykę prywatności</a>.</span>
+          </label>
+          <button type="submit" class="filterbtn accent">Załóż konto i uruchom trial 7 dni</button>
+        </form>
+        <form id="forgot-form" class="auth-form" hidden>
+          <label class="field">E-mail konta<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
+          <button type="submit" class="filterbtn accent">Wyślij link do zmiany hasła</button>
+        </form>
+        <form id="reset-form" class="auth-form" hidden>
+          <input type="hidden" name="token" id="reset-token" />
+          <label class="field">Nowe hasło (min. 8 znaków)<input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="200" /></label>
+          <button type="submit" class="filterbtn accent">Zapisz nowe hasło</button>
+        </form>
+        <p id="auth-status" class="note" hidden></p>
       </div>
     </div>
     <aside id="listings-drawer" class="listings-drawer" hidden aria-label="Ogłoszenia prywatne i alerty">

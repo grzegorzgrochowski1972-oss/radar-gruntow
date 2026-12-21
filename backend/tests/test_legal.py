@@ -1,0 +1,100 @@
+"""Regulamin, polityka prywatności, stopka i sitemap."""
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+def test_regulamin_renders_provider_details_and_required_sections(monkeypatch):
+    monkeypatch.setenv("LEGAL_COMPANY_NAME", "Testowa Firma JDG")
+    monkeypatch.setenv("LEGAL_NIP", "1234567890")
+    monkeypatch.setenv("LEGAL_ADDRESS", "ul. Testowa 1, 00-001 Warszawa")
+    monkeypatch.setenv("LEGAL_EMAIL", "prawo@example.com")
+    monkeypatch.setenv("LEGAL_PHONE", "+48 111 222 333")
+    client = TestClient(app)
+    response = client.get("/regulamin")
+    assert response.status_code == 200
+    html = response.text
+    assert "Regulamin świadczenia usług drogą elektroniczną" in html
+    assert "Ar — Radar gruntów" in html
+    assert "https://radargruntow.pl" in html
+    assert "Testowa Firma JDG" in html
+    assert "1234567890" in html
+    assert "ul. Testowa 1, 00-001 Warszawa" in html
+    assert "prawo@example.com" in html
+    assert "+48 111 222 333" in html
+    assert "Geoportal" in html
+    assert "EGiB" in html
+    assert "RCN" in html
+    assert "MPZP" in html
+    assert "Plan Ogólny" in html
+    assert "symulator podziału" in html
+    assert "Telegram" in html
+    assert "7-dniowy bezpłatny okres próbny" in html
+    assert "199 zł" in html
+    assert "299 zł" in html
+    assert "operatu szacunkowego" in html
+    assert "14 dni" in html
+    assert "/static/ar-logo.svg" in html
+    assert "#0D5C5C" in html
+    assert 'href="/"' in html
+    lowered = html.lower()
+    assert "pokazujemy" not in lowered
+    assert "wysłaliśmy" not in lowered
+
+
+def test_privacy_policy_covers_rodo_and_cookies(monkeypatch):
+    monkeypatch.setenv("LEGAL_COMPANY_NAME", "Ewa Grochowska")
+    monkeypatch.setenv("LEGAL_EMAIL", "kontakt@radargruntow.pl")
+    client = TestClient(app)
+    response = client.get("/polityka-prywatnosci")
+    assert response.status_code == 200
+    html = response.text
+    assert "Polityka prywatności i plików cookies" in html
+    assert "RODO" in html
+    assert "Ewa Grochowska" in html
+    assert "art. 6 ust. 1 lit. b" in html
+    assert "art. 6 ust. 1 lit. c" in html
+    assert "art. 6 ust. 1 lit. f" in html
+    assert "Render" in html
+    assert "Neon" in html
+    assert "Resend" in html
+    assert "Telegram" in html
+    assert "Stripe" in html
+    assert "Prezesa" in html
+    assert "cookies sesyjnych" in html
+    assert "tracker" in html.lower()
+    assert "href=\"/\"" in html
+
+
+def test_homepage_footer_and_auth_controls_use_legal_email(monkeypatch):
+    monkeypatch.setenv("LEGAL_EMAIL", "biuro@example.com")
+    client = TestClient(app)
+    page = client.get("/")
+    assert page.status_code == 200
+    html = page.text
+    assert 'href="/regulamin"' in html
+    assert 'href="/polityka-prywatnosci"' in html
+    assert 'href="mailto:biuro@example.com"' in html
+    assert "Zaloguj się" in html
+    assert "Załóż konto" in html
+    assert "Wyloguj" in html
+    assert "{{LEGAL_EMAIL}}" not in html
+
+
+def test_sitemap_lists_legal_pages():
+    client = TestClient(app)
+    body = client.get("/sitemap.xml").text
+    assert "<loc>https://radargruntow.pl/</loc>" in body
+    assert "<loc>https://radargruntow.pl/regulamin</loc>" in body
+    assert "<loc>https://radargruntow.pl/polityka-prywatnosci</loc>" in body
+
+
+def test_public_search_stays_available_without_login():
+    client = TestClient(app)
+    page = client.get("/")
+    assert page.status_code == 200
+    analyze = client.post("/api/analyze", json={})
+    assert analyze.status_code == 400
+    me = client.get("/api/auth/me")
+    assert me.status_code == 401
