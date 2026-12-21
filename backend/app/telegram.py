@@ -86,7 +86,7 @@ def opportunity_message(
     median_per_m2: float | None = None,
 ) -> str:
     lines = [
-        "Okazja na Radarze gruntów",
+        "Okazja · Ar — Radar gruntów",
         "",
         f"Działka: {teryt}",
         f"Cena ofertowa: {_pl_amount(asking_price_pln)} zł",
@@ -213,7 +213,7 @@ def handle_update(update: dict, client: TelegramClient | None = None) -> None:
         _reply(
             client,
             int(chat_id),
-            "Aby powiązać ten czat, otwórz link z Radaru gruntów i naciśnij Start. Kod jest jednorazowy.",
+            "Aby powiązać ten czat, otwórz link z Ar — Radar gruntów i naciśnij Start. Kod jest jednorazowy.",
         )
         return
     result = consume_link_code(hash_secret(payload), int(chat_id), datetime.now(timezone.utc))
@@ -221,7 +221,7 @@ def handle_update(update: dict, client: TelegramClient | None = None) -> None:
         _reply(
             client,
             int(chat_id),
-            "Ten czat jest powiązany z zapisem na Radarze gruntów. "
+            "Ten czat jest powiązany z zapisem w Ar — Radar gruntów. "
             "W trakcie aktywnego okresu próbnego zostanie tu wysłane powiadomienie o okazji. "
             "Ta sama okazja nie zostanie wysłana drugi raz.",
         )

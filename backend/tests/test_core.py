@@ -372,6 +372,7 @@ def test_opportunity_message_and_start_code_do_not_need_a_token():
     assert "35,5%" in text
     assert "Rejestru Cen Nieruchomości" in text
     assert "nie operat szacunkowy" in text
+    assert text.startswith("Okazja · Ar — Radar gruntów")
     assert start_payload("/start AB12CD34") == "AB12CD34"
     assert start_payload("/start@RadarBot AB12CD34") == "AB12CD34"
     assert start_payload("/start") == ""

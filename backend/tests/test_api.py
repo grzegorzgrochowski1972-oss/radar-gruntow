@@ -17,6 +17,26 @@ def test_analyze_requires_a_query_or_a_click():
     assert response.status_code == 400
 
 
+def test_homepage_uses_ar_brand_and_svg_logo():
+    client = TestClient(app)
+    page = client.get("/")
+    assert page.status_code == 200
+    html = page.text
+    assert "<title>Ar — Radar gruntów</title>" in html
+    assert 'rel="icon"' in html
+    assert 'type="image/svg+xml"' in html
+    assert 'href="/static/ar-logo.svg"' in html
+    assert 'src="/static/ar-logo.svg"' in html
+    assert ">RG<" not in html
+    assert "<strong>Ar</strong>" in html
+    assert "Radar gruntów" in html
+    logo = client.get("/static/ar-logo.svg")
+    assert logo.status_code == 200
+    assert "svg" in logo.headers.get("content-type", "")
+    assert "#0D5C5C" in logo.text
+    assert "#2EE6B8" in logo.text
+
+
 def _walk_geojson_coords(node, acc):
     if not node:
         return
