@@ -1759,6 +1759,7 @@ function renderTenders() {
       <a href="${escapeAttr(item.url)}" target="_blank" rel="noreferrer">${escapeHtml(item.title)}</a>
       <p class="note">${escapeHtml(item.source_name || "źródło publiczne")} · ${escapeHtml(place)} · ${escapeHtml(price)} · ${escapeHtml(area)} · ${escapeHtml(deadline)}</p>
       <p class="note">${escapeHtml(rcnLine)}</p>
+      ${item.enrichment_note ? `<p class="note">${escapeHtml(item.enrichment_note)}</p>` : ""}
       ${teryt}
       ${analyze}
     </article>`;
