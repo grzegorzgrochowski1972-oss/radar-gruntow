@@ -625,3 +625,44 @@ def test_enrichment_resolves_teryt_and_opportunity(monkeypatch):
     cheaper = _with_threshold(_with_opportunity(enriched), 20)
     assert cheaper["is_opportunity"] is True
 
+
+def test_tender_stats_count_comparable_items(monkeypatch):
+    class Known:
+        id = "stats-source"
+        name = "BIP test"
+        url = "https://bip.example.pl/lista"
+
+        def fetch(self):
+            return [
+                {
+                    "title": "Sprzedaż działki w Grójcu",
+                    "url": "https://bip.example.pl/stats",
+                    "source_name": self.name,
+                    "price_total": 70000,
+                    "area_m2": 1000,
+                    "teryt": "140605_5.0041.26",
+                    "deadline": "2027-05-01",
+                    "county": "grójecki",
+                    "gmina": "Grójec",
+                }
+            ]
+
+    monkeypatch.setattr("app.tenders.PROVIDERS", [Known()])
+    monkeypatch.setattr(
+        "app.tenders._rcn_lookup_impl",
+        lambda item: {
+            "ready": True,
+            "median_per_m2": 100,
+            "transactions": 4,
+            "label": "mediana RCN działek niezabudowanych wokół działki (4 transakcje)",
+        },
+    )
+    reset_tender_cache()
+    body = TestClient(app).get("/api/tenders").json()
+    assert body["stats"]["with_both"] == 1
+    assert body["stats"]["with_teryt"] == 1
+    assert body["stats"]["comparable"] == 1
+    assert body["stats"]["opportunities"] == 1
+    assert body["items"][0]["rcn_transactions"] == 4
+    reset_tender_cache()
+

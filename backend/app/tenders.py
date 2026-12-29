@@ -1247,7 +1247,13 @@ def _resolve_item_parcels(item: dict) -> dict:
         return updated
     resolved = []
     for number in numbers:
-        teryt = _lookup_parcel_teryt(updated.get("gmina"), updated.get("obreb"), number)
+        teryt = _lookup_parcel_teryt(
+            updated.get("gmina"),
+            updated.get("obreb"),
+            number,
+            county=updated.get("powiat") or updated.get("county"),
+            teryt_prefix=updated.get("teryt_gmina"),
+        )
         if teryt:
             resolved.append({"parcel_number": number, "teryt": teryt})
     updated["parcels"] = resolved
@@ -1261,7 +1267,13 @@ def _resolve_item_parcels(item: dict) -> dict:
     return updated
 
 
-def _lookup_parcel_teryt(gmina: str | None, obreb: str | None, number: str) -> str | None:
+def _lookup_parcel_teryt(
+    gmina: str | None,
+    obreb: str | None,
+    number: str,
+    county: str | None = None,
+    teryt_prefix: str | None = None,
+) -> str | None:
     if _teryt_lookup_impl is not None:
         return _teryt_lookup_impl(gmina, obreb, number)
     if os.environ.get("TENDERS_ENRICH", "1") == "0":
@@ -1271,31 +1283,26 @@ def _lookup_parcel_teryt(gmina: str | None, obreb: str | None, number: str) -> s
     global _uldk_unreachable
     if _uldk_unreachable:
         return None
-    query = " ".join(part for part in (gmina, obreb, number) if part)
+    query = f"{obreb} {number}"
     try:
-        from app.services import client, fetch_parcel
+        from app.services import client, resolve_named_parcel
         with client() as http:
-            found = fetch_parcel(http, query=query, lon=None, lat=None)
+            found = resolve_named_parcel(
+                http,
+                obreb=obreb,
+                number=number,
+                gmina=gmina,
+                county=county,
+                teryt_prefix=teryt_prefix,
+            )
     except Exception as exc:
         text = str(exc).lower()
         if "ssl" in text or "connect" in text or "timed out" in text:
             _uldk_unreachable = True
         log.info("Nie ustalono TERYT dla %s: %s", query, exc)
         return None
-    parcel = found.get("parcel")
-    if parcel and parcel.get("teryt"):
-        return parcel["teryt"]
-    candidates = found.get("candidates") or []
-    if gmina:
-        needle = gmina.lower()
-        candidates = [row for row in candidates if needle in str(row.get("commune") or "").lower()]
-    if obreb:
-        needle = obreb.lower()
-        narrowed = [row for row in candidates if needle in str(row.get("precinct") or "").lower()]
-        if narrowed:
-            candidates = narrowed
-    if len(candidates) == 1:
-        return candidates[0].get("teryt")
+    if found and found.get("teryt"):
+        return found["teryt"]
     return None
 
 
@@ -1488,7 +1495,7 @@ def _live_parcel_median(teryt: str, area_m2: float | None) -> dict | None:
     from app.services import fetch_parcel, fetch_rcn
     from app.valuation import build_valuation
 
-    with httpx.Client(timeout=12.0, headers={"User-Agent": TENDER_USER_AGENT}) as http:
+    with httpx.Client(timeout=45.0, headers={"User-Agent": TENDER_USER_AGENT}) as http:
         found = fetch_parcel(http, query=teryt, lon=None, lat=None)
         parcel = found.get("parcel") or {}
         raw_wkt = parcel.get("geom_wkt")
@@ -1562,6 +1569,20 @@ def _saved_place_median(item: dict) -> dict | None:
     }
 
 
+def _tender_stats(items: list[dict]) -> dict:
+    return {
+        "in_area": sum(1 for item in items if item.get("in_target_area")),
+        "with_price": sum(1 for item in items if item.get("price_total") is not None),
+        "with_area": sum(1 for item in items if item.get("area_m2") is not None),
+        "with_both": sum(
+            1 for item in items if item.get("price_total") is not None and item.get("area_m2") is not None
+        ),
+        "with_teryt": sum(1 for item in items if item.get("teryt")),
+        "comparable": sum(1 for item in items if item.get("discount_pct") is not None),
+        "opportunities": sum(1 for item in items if item.get("is_opportunity") is True),
+    }
+
+
 def _effective_threshold(min_discount: float | None) -> float:
     from app.valuation import OPPORTUNITY_DISCOUNT_PCT
 
@@ -1611,6 +1632,7 @@ def _scoped_snapshot(
     scoped["only_opportunities"] = bool(only_opportunities)
     scoped["min_discount"] = threshold
     scoped["items_outside"] = outside
+    scoped["stats"] = _tender_stats(items)
     if wanted != "all":
         scoped["message"] = (
             (snapshot.get("message") or "")

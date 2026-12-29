@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 import time
+import unicodedata
 from urllib.parse import quote
 from xml.etree import ElementTree as ET
 
@@ -87,6 +89,67 @@ def fetch_parcel(http: httpx.Client, *, query: str | None, lon: float | None, la
     if is_full_teryt(query):
         return {"parcel": _parcel_by_id(http, query)}
 
+    rows = _named_parcel_rows(http, query)
+    if not rows:
+        raise LookupError("Nie znaleziono działki")
+    if len(rows) == 1:
+        return {"parcel": _parcel_by_id(http, rows[0]["teryt"])}
+    return {"candidates": [_candidate(row) for row in rows[:50]]}
+
+
+def resolve_named_parcel(
+    http: httpx.Client,
+    *,
+    obreb: str,
+    number: str,
+    gmina: str | None = None,
+    county: str | None = None,
+    teryt_prefix: str | None = None,
+) -> dict | None:
+    """Jedna działka z zapytania „obręb numer”, po dopasowaniu gminy. None, gdy wynik nie jest jeden."""
+    query = f"{obreb} {number}".strip()
+    rows = _uldk_rows(http, query)
+    rows = _filter_parcel_rows(rows, gmina=gmina, county=county, teryt_prefix=teryt_prefix, obreb=obreb)
+    if len(rows) != 1:
+        return None
+    return rows[0]
+
+
+def _named_parcel_rows(http: httpx.Client, query: str) -> list[dict]:
+    rows = _uldk_rows(http, query)
+    parsed = _split_named_query(query)
+    if rows:
+        if parsed and parsed["gmina"]:
+            filtered = _filter_parcel_rows(rows, gmina=parsed["gmina"], obreb=parsed["obreb"])
+            return filtered or rows
+        return rows
+    if not parsed:
+        return []
+    # ULDK nie znajduje działki, gdy zapytanie zaczyna się od nazwy gminy.
+    # Najpierw najdłuższy obręb, potem krótszy, np. „Łęg 325”.
+    names = parsed["names"]
+    for width in range(len(names), 0, -1):
+        obreb = " ".join(names[-width:])
+        gmina = " ".join(names[:-width]) or None
+        found = _uldk_rows(http, f"{obreb} {parsed['number']}")
+        found = _filter_parcel_rows(found, gmina=gmina, obreb=obreb)
+        if found:
+            return found
+    return []
+
+
+def _split_named_query(query: str) -> dict | None:
+    parts = [part for part in re.split(r"\s+", query.strip()) if part]
+    if len(parts) < 2 or not re.fullmatch(r"\d+(?:/\d+)?", parts[-1]):
+        return None
+    number = parts[-1]
+    names = parts[:-1]
+    # Ostatni człon przed numerem bywa obrębem, a wcześniejsze — gminą.
+    # Dłuższy obręb, np. „Zakrzewska Wola”, jest sprawdzany dopiero gdy krótszy nic nie da.
+    return {"gmina": " ".join(names[:-1]) or None, "obreb": names[-1], "number": number, "names": names}
+
+
+def _uldk_rows(http: httpx.Client, query: str) -> list[dict]:
     text = _uldk(
         http,
         {
@@ -98,21 +161,62 @@ def fetch_parcel(http: httpx.Client, *, query: str | None, lon: float | None, la
     )
     parsed = parse_uldk(text, counted=True)
     if not parsed["ok"]:
-        raise LookupError(parsed.get("error") or "Nie znaleziono działki")
-    rows = [row_to_parcel(row, ULDK_LIST_FIELDS) for row in parsed["rows"]]
-    if len(rows) == 1:
-        return {"parcel": _parcel_by_id(http, rows[0]["teryt"])}
+        return []
+    return [row_to_parcel(row, ULDK_LIST_FIELDS) for row in parsed["rows"]]
+
+
+def _filter_parcel_rows(
+    rows: list[dict],
+    *,
+    gmina: str | None = None,
+    county: str | None = None,
+    teryt_prefix: str | None = None,
+    obreb: str | None = None,
+) -> list[dict]:
+    filtered = list(rows)
+    if obreb:
+        needle = _place_key(obreb)
+        matched = [row for row in filtered if _place_key(row.get("region")) == needle]
+        if matched:
+            filtered = matched
+    if gmina:
+        needle = _place_key(gmina)
+        matched = [row for row in filtered if needle and needle in _place_key(row.get("commune"))]
+        if matched:
+            filtered = matched
+        elif filtered and needle:
+            return []
+    if county:
+        needle = _place_key(county)
+        matched = [row for row in filtered if needle and needle in _place_key(row.get("county"))]
+        if matched:
+            filtered = matched
+    if teryt_prefix:
+        prefix = re.sub(r"\D", "", teryt_prefix)[:6]
+        matched = [row for row in filtered if prefix and str(row.get("teryt") or "").startswith(prefix)]
+        if matched:
+            filtered = matched
+    return filtered
+
+
+def _place_key(value: str | None) -> str:
+    text = unicodedata.normalize("NFKD", value or "")
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    text = text.lower().replace("ł", "l")
+    for suffix in (" - obszar wiejski", " obszar wiejski", " - miasto", " miasto"):
+        if text.endswith(suffix):
+            text = text[: -len(suffix)]
+            break
+    return re.sub(r"[^a-z0-9]+", "", text)
+
+
+def _candidate(row: dict) -> dict:
     return {
-        "candidates": [
-            {
-                "teryt": row["teryt"],
-                "parcel_number": row.get("parcel") or "",
-                "precinct": row.get("region") or "",
-                "commune": row.get("commune") or "",
-                "county": row.get("county") or "",
-            }
-            for row in rows[:20]
-        ]
+        "teryt": row["teryt"],
+        "parcel_number": row.get("parcel") or "",
+        "precinct": row.get("region") or "",
+        "commune": row.get("commune") or "",
+        "county": row.get("county") or "",
     }
 
 
