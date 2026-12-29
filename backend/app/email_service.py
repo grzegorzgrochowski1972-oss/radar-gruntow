@@ -138,6 +138,67 @@ def send_payment_confirmation_email(to: str, *, amount_pln: int, paid_until) -> 
     return send_email(to=to, subject=subject, html=html, text=text)
 
 
+def send_market_listing_email(to: str, item: dict[str, Any]) -> dict[str, Any]:
+    base = public_base_url()
+    listing_link = f"{base}/?ogloszenie={item.get('id')}"
+    title = item.get("title") or "Ogłoszenie działki"
+    price = _pl_money(item.get("price_pln"))
+    rate = _pl_money(item.get("price_per_m2"))
+    median = _pl_money(item.get("rcn_median_per_m2"))
+    discount = _pl_money(item.get("discount_pct"))
+    source = item.get("source_url") or ""
+    subject = "Nowe ogłoszenie działki spełnia zapisany próg rabatu"
+    parcel_line = ""
+    if item.get("teryt"):
+        parcel_line = f"Działka: {base}/?teryt={item['teryt']}\n"
+    text = (
+        "Pojawiło się nowe ogłoszenie działki, które spełnia zapisany próg rabatu.\n\n"
+        f"{title}\n"
+        f"Cena: {price} zł\n"
+        f"Stawka: {rate} zł/m²\n"
+        f"Mediana RCN: {median} zł/m²\n"
+        f"Rabat względem mediany RCN: {discount}%\n"
+        f"Lokalizacja: {item.get('location_text') or item.get('gmina') or 'brak w ogłoszeniu'}\n\n"
+        f"Źródło: {source}\n"
+        f"Karta w serwisie: {listing_link}\n"
+        f"{parcel_line}\n"
+        "To jest orientacja z Rejestru Cen Nieruchomości, a nie operat szacunkowy.\n"
+    )
+    html = f"""
+    <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <h1 style="font-size:20px;margin:0 0 12px">Nowe ogłoszenie działki</h1>
+      <p>Pojawiło się ogłoszenie, które spełnia zapisany próg rabatu.</p>
+      <p><strong>{_escape(title)}</strong></p>
+      <p>Cena: {price} zł<br/>Stawka: {rate} zł/m²<br/>Mediana RCN: {median} zł/m²<br/>
+      Rabat względem mediany RCN: {discount}%</p>
+      <p><a href="{_escape(source)}" style="color:#0D5C5C">Otwórz źródło ogłoszenia</a><br/>
+      <a href="{listing_link}" style="color:#0D5C5C">Otwórz kartę w serwisie</a></p>
+      <p>To jest orientacja z Rejestru Cen Nieruchomości, a nie operat szacunkowy.</p>
+    </div>
+    """
+    return send_email(to=to, subject=subject, html=html, text=text)
+
+
+def _pl_money(value) -> str:
+    if value is None:
+        return "brak"
+    number = float(value)
+    if abs(number - round(number)) < 0.001:
+        return f"{int(round(number)):,}".replace(",", " ")
+    return f"{number:,.2f}".replace(",", " ").replace(".", ",")
+
+
+def _escape(value: str) -> str:
+    return (
+        str(value or "")
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+
+
 def send_password_reset_email(to: str, token: str) -> dict[str, Any]:
     base = public_base_url()
     link = f"{base}/?reset_token={token}"

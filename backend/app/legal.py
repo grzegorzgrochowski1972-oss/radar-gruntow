@@ -123,7 +123,8 @@ def _regulamin_body(legal: dict[str, str]) -> str:
 
       <h2>2. Zakres usług świadczonych drogą elektroniczną</h2>
       <p>W Serwisie udostępniana jest analiza działek na podstawie publicznych rejestrów i usług, w szczególności Geoportalu, EGiB, RCN, MPZP oraz Planu Ogólnego. Dostępne są także: orientacyjny symulator podziału działki, alerty cenowe oraz powiadomienia Telegram po powiązaniu czatu.</p>
-      <p>Publiczne wyszukiwanie działek i podgląd mapy pozostają dostępne bez logowania. Część funkcji abonamentu, w tym alerty i powiązanie Telegrama, wymaga zapisu albo Konta.</p>
+      <p>Publiczne wyszukiwanie działek i podgląd mapy pozostają dostępne bez logowania. Część funkcji abonamentu, w tym alerty, powiązanie Telegrama i lista ogłoszeń z rynku, wymaga zapisu albo Konta z aktywnym planem.</p>
+      <p>Automatyczny skan ogłoszeń działek korzysta wyłącznie ze źródeł, które pozwalają na taki odczyt, w szczególności z otwartych danych i kanałów RSS. Z ogłoszenia zapisywane są link oraz pola kluczowe: tytuł, cena, powierzchnia, lokalizacja, data i źródło. Zdjęcia i pełne opisy nie są kopiowane. Portale, których regulamin zabrania automatycznego pobierania, nie są skanowane; ofertę z takiego portalu można ocenić po wklejeniu linku albo treści.</p>
 
       <h2>3. Wymagania techniczne, rejestracja konta i zasady korzystania</h2>
       <p>Do korzystania z Serwisu potrzebne są: urządzenie z dostępem do Internetu, aktualna przeglądarka z włączoną obsługą JavaScript oraz cookies niezbędnych do sesji po zalogowaniu.</p>
@@ -170,6 +171,7 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>identyfikatory płatności, kwota, waluta i status transakcji Paynow;</li>
         <li>powiązany identyfikator czatu Telegram, jeśli powiadomienia zostaną włączone;</li>
         <li>zapisane filtry, alerty i ogłoszenia prywatne przekazane przez Usługobiorcę;</li>
+        <li>ustawienia obserwacji ogłoszeń z rynku: obszar, widełki ceny i powierzchni oraz to, czy alerty automatyczne są włączone;</li>
         <li>logi techniczne niezbędne do działania i bezpieczeństwa Serwisu.</li>
       </ul>
 

@@ -107,7 +107,9 @@ let currentAccount = null;
 bindAuthPanel();
 refreshAuth().then(() => refreshSubscription()).then(() => handlePaymentReturn());
 bindListingsPanel();
+bindMarketPanel();
 bindPlansPanel();
+loadMarketWatch();
 loadPlansCatalog();
 loadBillingConfig();
 
@@ -474,7 +476,7 @@ function offerBlock(report) {
   return `
     <section class="section offer" id="offer">
       <h3>Cena ofertowa</h3>
-      <p class="note">${escapeHtml(hint)} Wpisz cenę z oferty albo oceń ogłoszenie w panelu „Ogłoszenia prywatne i alerty”. Portale nie są skanowane w tle.</p>
+      <p class="note">${escapeHtml(hint)} Cenę z oferty można wpisać tutaj albo ocenić ogłoszenie w panelu „Ogłoszenia prywatne i alerty”. Portale komercyjne nie są skanowane w tle.</p>
       <form id="offer-form" class="offer-form">
         <label class="field">Cena w zł
           <input name="asking_price_pln" inputmode="decimal" required placeholder="np. 80000" maxlength="18" />
@@ -2386,6 +2388,209 @@ async function deleteListing(listingId) {
     loadListings();
   } catch (error) {
     setListingStatus(error.message, "err");
+  }
+}
+
+function bindMarketPanel() {
+  const openBtn = document.getElementById("market-open");
+  const closeBtn = document.getElementById("market-close");
+  const drawer = document.getElementById("market-drawer");
+  const filters = document.getElementById("market-filters");
+  const watchForm = document.getElementById("market-watch-form");
+  if (!openBtn || !drawer) return;
+  openBtn.addEventListener("click", () => {
+    drawer.hidden = false;
+    loadMarketListings();
+    loadMarketWatch();
+  });
+  if (closeBtn) closeBtn.addEventListener("click", () => { drawer.hidden = true; });
+  if (filters) filters.addEventListener("submit", (event) => {
+    event.preventDefault();
+    loadMarketListings();
+  });
+  if (watchForm) watchForm.addEventListener("submit", saveMarketWatch);
+  const params = new URLSearchParams(window.location.search);
+  const listingId = params.get("ogloszenie");
+  const teryt = params.get("teryt");
+  if (teryt && queryEl) {
+    queryEl.value = teryt;
+  }
+  if (listingId) {
+    drawer.hidden = false;
+    loadMarketListings().then(() => highlightMarketListing(listingId));
+  }
+}
+
+function setMarketStatus(message, kind) {
+  const el = document.getElementById("market-status");
+  if (!el) return;
+  el.hidden = !message;
+  el.textContent = message || "";
+  el.classList.toggle("ok", kind === "ok");
+  el.classList.toggle("err", kind === "err");
+}
+
+function marketQuery() {
+  const params = new URLSearchParams();
+  const gmina = (document.getElementById("market-filter-gmina") || {}).value || "";
+  const powiat = (document.getElementById("market-filter-powiat") || {}).value || "";
+  const minPrice = (document.getElementById("market-filter-min-price") || {}).value || "";
+  const maxPrice = (document.getElementById("market-filter-max-price") || {}).value || "";
+  const minArea = (document.getElementById("market-filter-min-area") || {}).value || "";
+  const maxArea = (document.getElementById("market-filter-max-area") || {}).value || "";
+  if (gmina.trim()) params.set("gmina", gmina.trim());
+  if (powiat.trim()) params.set("powiat", powiat.trim());
+  if (minPrice.trim()) params.set("min_price", minPrice.trim().replace(",", "."));
+  if (maxPrice.trim()) params.set("max_price", maxPrice.trim().replace(",", "."));
+  if (minArea.trim()) params.set("min_area", minArea.trim().replace(",", "."));
+  if (maxArea.trim()) params.set("max_area", maxArea.trim().replace(",", "."));
+  params.set("only_opportunities", document.getElementById("market-filter-opportunities").checked ? "true" : "false");
+  params.set("watch_only", document.getElementById("market-filter-watch").checked ? "true" : "false");
+  return params;
+}
+
+async function loadMarketListings() {
+  const list = document.getElementById("market-list");
+  const countEl = document.getElementById("market-count");
+  const gate = document.getElementById("market-gate");
+  const sourcesEl = document.getElementById("market-sources");
+  if (!list || !countEl) return;
+  try {
+    const response = await fetch("/api/market/listings?" + marketQuery().toString(), {
+      headers: authHeaders(),
+      credentials: "same-origin",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 401 || response.status === 403) {
+      if (gate) {
+        gate.hidden = false;
+        gate.textContent = "Ogłoszenia z rynku są dostępne po zalogowaniu, przy aktywnym okresie próbnym albo abonamencie.";
+      }
+      const filters = document.getElementById("market-filters");
+      if (filters) filters.hidden = true;
+      const head = document.getElementById("market-list-head");
+      if (head) head.hidden = true;
+      const limitNote = document.getElementById("market-limit");
+      if (limitNote) limitNote.hidden = true;
+      list.innerHTML = "";
+      countEl.textContent = "0";
+      return;
+    }
+    if (!response.ok) throw new Error(payload.detail || "Nie udało się odczytać ogłoszeń z rynku.");
+    if (gate) gate.hidden = true;
+    const filters = document.getElementById("market-filters");
+    if (filters) filters.hidden = false;
+    const head = document.getElementById("market-list-head");
+    if (head) head.hidden = false;
+    const items = payload.items || [];
+    countEl.textContent = String(items.length);
+    const limitNote = document.getElementById("market-limit");
+    if (limitNote) limitNote.hidden = items.length < 200;
+    const enabled = (payload.sources || []).filter((item) => item.enabled).map((item) => item.name);
+    if (sourcesEl) {
+      sourcesEl.textContent = enabled.length
+        ? "Włączone źródła: " + enabled.join("; ") + ". Pozostałe portale zostają wyłączone, a link z nich można wkleić ręcznie."
+        : "Brak włączonych źródeł automatycznego skanu.";
+    }
+    if (!items.length) {
+      list.innerHTML = `<li class="note">Brak ogłoszeń dla tego filtra. Skan w tle uzupełnia listę co kilka godzin.</li>`;
+      return;
+    }
+    list.innerHTML = "";
+    items.forEach((item) => {
+      const li = document.createElement("li");
+      li.className = "listing-item market-item";
+      li.id = "market-item-" + item.id;
+      const price = item.price_pln != null ? formatMoney(item.price_pln) : "brak ceny";
+      const rate = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)} zł/m²` : "brak zł/m²";
+      const discount = item.discount_pct != null ? ` · rabat ${pctFmt.format(item.discount_pct)}%` : "";
+      const note = item.rcn_note || "";
+      li.innerHTML = `
+        <div class="chips">
+          ${item.is_opportunity ? `<span class="chip opportunity">okazja ≥${pctFmt.format(item.opportunity_threshold_pct ?? opportunityThreshold)}%</span>` : ""}
+        </div>
+        <strong>${escapeHtml(item.title || "Ogłoszenie bez tytułu")}</strong>
+        <span class="meta">${escapeHtml(item.location_text || item.gmina || "brak lokalizacji")}${item.listed_at ? " · " + escapeHtml(item.listed_at) : ""}</span>
+        <span class="price">${escapeHtml(price)} · ${escapeHtml(rate)}${escapeHtml(discount)}</span>
+        <span class="meta">${escapeHtml(note)}</span>
+        <div class="listing-item-actions">
+          ${item.source_url ? `<a href="${escapeAttr(item.source_url)}" target="_blank" rel="noreferrer">Źródło ogłoszenia</a>` : ""}
+          ${item.teryt ? `<button type="button" data-market-teryt="${escapeAttr(item.teryt)}">Prześwietl działkę</button>` : ""}
+        </div>
+      `;
+      const analyze = li.querySelector("[data-market-teryt]");
+      if (analyze) {
+        analyze.addEventListener("click", () => {
+          queryEl.value = item.teryt;
+          document.getElementById("market-drawer").hidden = true;
+          document.getElementById("search-form").requestSubmit();
+        });
+      }
+      list.appendChild(li);
+    });
+  } catch (error) {
+    countEl.textContent = "0";
+    list.innerHTML = `<li class="note">${escapeHtml(error.message || "Nie udało się odczytać ogłoszeń z rynku.")}</li>`;
+  }
+}
+
+function highlightMarketListing(listingId) {
+  const node = document.getElementById("market-item-" + listingId);
+  if (node) node.scrollIntoView({ block: "center" });
+}
+
+async function loadMarketWatch() {
+  const form = document.getElementById("market-watch-form");
+  if (!form) return;
+  try {
+    const response = await fetch("/api/market/watch", { headers: authHeaders(), credentials: "same-origin" });
+    if (!response.ok) return;
+    const payload = await response.json();
+    const watch = payload.watch || {};
+    document.getElementById("market-auto-alerts").checked = watch.auto_alerts !== false;
+    document.getElementById("market-areas").value = (watch.areas || []).join(", ");
+    document.getElementById("market-min-price").value = watch.min_price_pln ?? "";
+    document.getElementById("market-max-price").value = watch.max_price_pln ?? "";
+    document.getElementById("market-min-area").value = watch.min_area_m2 ?? "";
+    document.getElementById("market-max-area").value = watch.max_area_m2 ?? "";
+  } catch {
+    /* Ustawienia obserwacji zostają przy wartościach formularza. */
+  }
+}
+
+async function saveMarketWatch(event) {
+  event.preventDefault();
+  const status = document.getElementById("market-watch-status");
+  const areas = String(document.getElementById("market-areas").value || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const payload = {
+    auto_alerts: document.getElementById("market-auto-alerts").checked,
+    areas,
+    min_price_pln: optionalNumber(document.getElementById("market-min-price").value),
+    max_price_pln: optionalNumber(document.getElementById("market-max-price").value),
+    min_area_m2: optionalNumber(document.getElementById("market-min-area").value),
+    max_area_m2: optionalNumber(document.getElementById("market-max-area").value),
+  };
+  try {
+    const response = await fetch("/api/market/watch", {
+      method: "PUT",
+      headers: authHeaders(),
+      credentials: "same-origin",
+      body: JSON.stringify(payload),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.detail || "Nie udało się zapisać obserwacji rynku.");
+    if (status) {
+      status.hidden = false;
+      status.textContent = body.message || "Ustawienia obserwacji ogłoszeń z rynku zostały zapisane.";
+    }
+  } catch (error) {
+    if (status) {
+      status.hidden = false;
+      status.textContent = error.message;
+    }
   }
 }
 

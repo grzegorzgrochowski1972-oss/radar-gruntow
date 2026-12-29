@@ -24,6 +24,10 @@ LISTING_MAX_REDIRECTS = 3
 NO_RCN_LOCATION = (
     "Brak wystarczających danych RCN dla tej lokalizacji — wpisz TERYT działki, żeby porównać"
 )
+SANITY_NOTE = "Cena lub powierzchnia wymaga sprawdzenia w ogłoszeniu"
+# Ten sam przedział co przy przetargach: stawka poza nim nie idzie do porównania z RCN.
+MIN_PLAUSIBLE_PER_M2 = 0.5
+MAX_PLAUSIBLE_PER_M2 = 20000
 BLOCKED_FETCH_MESSAGE = (
     "Portal zablokował automatyczne pobranie tej strony. "
     "Wklej treść ogłoszenia albo treść alertu — tekst zostanie oceniony bez zgadywania danych."
@@ -528,6 +532,7 @@ def compare_listing_to_rcn(
         "rcn_sample_size": None,
         "rcn_note": None,
         "threshold_pct": threshold_pct,
+        "sanity_ok": True,
     }
     if price is None or float(price) <= 0:
         result["rcn_note"] = "Brak ceny w ogłoszeniu, więc nie ma porównania z RCN."
@@ -535,6 +540,12 @@ def compare_listing_to_rcn(
     if area is None or float(area) <= 0:
         result["rcn_note"] = "Brak powierzchni w ogłoszeniu, więc zł/m² ani rabat nie są liczone."
         return result
+    if per_m2 is not None and (float(per_m2) > MAX_PLAUSIBLE_PER_M2 or float(per_m2) < MIN_PLAUSIBLE_PER_M2):
+        result["price_per_m2"] = None
+        result["rcn_note"] = SANITY_NOTE
+        result["sanity_ok"] = False
+        return result
+    result["sanity_ok"] = True
 
     teryt = (listing.get("teryt") or "").strip() or None
     if teryt:
@@ -562,6 +573,12 @@ def compare_listing_to_rcn(
                 "Porównanie z medianą RCN tej działki jest możliwe dopiero przy co najmniej "
                 "3 porównywalnych transakcjach."
             )
+            return result
+        discount = comparison.get("discount_pct")
+        if discount is not None and float(discount) < -95:
+            result["price_per_m2"] = comparison.get("asking_per_m2") or per_m2
+            result["rcn_note"] = SANITY_NOTE
+            result["sanity_ok"] = False
             return result
         result.update(
             {
@@ -601,6 +618,13 @@ def compare_listing_to_rcn(
         threshold_pct=threshold_pct,
     )
     place = listing.get("gmina") or listing.get("powiat") or listing.get("location_text") or "tej lokalizacji"
+    discount = comparison.get("discount_pct")
+    if discount is not None and float(discount) < -95:
+        result["rcn_scope"] = "location"
+        result["price_per_m2"] = comparison.get("asking_per_m2") or per_m2
+        result["rcn_note"] = SANITY_NOTE
+        result["sanity_ok"] = False
+        return result
     result.update(
         {
             "rcn_scope": "location",

@@ -61,6 +61,8 @@ from app.db import (
     delete_user_sessions,
     get_parcel,
     get_password_reset_token,
+    get_market_listing,
+    get_market_watch,
     get_private_listing,
     get_subscriber_by_email,
     get_subscriber_by_token_hash,
@@ -71,10 +73,12 @@ from app.db import (
     latest_asking_input,
     link_subscriber_user,
     list_parcels,
+    list_market_listings,
     list_private_listings,
     mark_password_reset_used,
     parcels_with_rcn_for_location,
     save_asking_price,
+    save_market_watch,
     save_private_listing,
     update_user_password,
     upsert_parcel,
@@ -112,6 +116,14 @@ from app.plans import (
     paid_window,
     plan_status,
 )
+from app.market import (
+    apply_user_threshold,
+    default_watch,
+    listing_matches_watch,
+    market_status_payload,
+    start_market_scan,
+)
+from app.market_sources import public_source_catalog
 from app.tenders import start_tender_refresh, tender_status
 from app.trial import trial_status, trial_window
 from app.valuation import OPPORTUNITY_DISCOUNT_PCT, asking_context, compare_asking_price
@@ -216,6 +228,15 @@ class ListingApplyIn(BaseModel):
     listing_id: int | None = Field(default=None, ge=1)
 
 
+class MarketWatchIn(BaseModel):
+    auto_alerts: bool = True
+    areas: list[str] | None = None
+    min_price_pln: float | None = Field(default=None, ge=0, le=1_000_000_000_000)
+    max_price_pln: float | None = Field(default=None, ge=0, le=1_000_000_000_000)
+    min_area_m2: float | None = Field(default=None, ge=0, le=100_000_000)
+    max_area_m2: float | None = Field(default=None, ge=0, le=100_000_000)
+
+
 class RegisterIn(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=200)
@@ -250,6 +271,10 @@ def startup() -> None:
         start_tender_refresh()
     except Exception as exc:
         log.warning("Odświeżanie przetargów nie wystartowało: %s", exc)
+    try:
+        start_market_scan()
+    except Exception as exc:
+        log.warning("Skan ogłoszeń z rynku nie wystartował: %s", exc)
 
 
 @app.post("/api/auth/register")
@@ -755,6 +780,138 @@ def tenders(
     wanted = (only_opportunities or "").strip().lower() in {"1", "true", "yes"}
     threshold = _discount_threshold(request, authorization, min_discount)
     return tender_status(scope=scope, only_opportunities=wanted, min_discount=threshold)
+
+
+def _premium_subscriber(request: Request, authorization: str | None) -> dict:
+    saved = _subscriber_from_request(request, authorization)
+    plan = plan_status(saved)
+    if not plan.get("active"):
+        raise HTTPException(
+            status_code=403,
+            detail="Ogłoszenia z rynku są dostępne przy aktywnym okresie próbnym albo abonamencie.",
+        )
+    return saved
+
+
+@app.get("/api/market/sources")
+def market_sources():
+    return {"sources": public_source_catalog()}
+
+
+@app.get("/api/market/listings")
+def market_listings(
+    request: Request,
+    gmina: str | None = Query(default=None, max_length=120),
+    powiat: str | None = Query(default=None, max_length=120),
+    min_price: float | None = Query(default=None, ge=0),
+    max_price: float | None = Query(default=None, ge=0),
+    min_area: float | None = Query(default=None, ge=0),
+    max_area: float | None = Query(default=None, ge=0),
+    only_opportunities: bool = Query(default=False),
+    min_discount: float | None = Query(default=None, ge=0, le=100),
+    watch_only: bool = Query(default=False),
+    authorization: str | None = Header(default=None),
+):
+    saved = _premium_subscriber(request, authorization)
+    threshold = _discount_threshold(request, authorization, min_discount)
+    try:
+        rows = list_market_listings(
+            gmina=gmina,
+            powiat=powiat,
+            min_price=min_price,
+            max_price=max_price,
+            min_area=min_area,
+            max_area=max_area,
+            only_opportunities=only_opportunities,
+            min_discount=threshold if only_opportunities else None,
+        )
+        watch = get_market_watch(saved["id"]) or default_watch(saved)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    items = []
+    for row in rows:
+        view = apply_user_threshold(row, threshold)
+        if watch_only and not listing_matches_watch(view, watch, saved):
+            continue
+        view["card_url"] = f"/?ogloszenie={view['id']}"
+        items.append(view)
+    payload = market_status_payload()
+    payload.update(
+        {
+            "items": items,
+            "min_discount": threshold,
+            "watch": watch,
+        }
+    )
+    return payload
+
+
+@app.get("/api/market/listings/{listing_id}")
+def market_listing_card(
+    listing_id: int,
+    request: Request,
+    authorization: str | None = Header(default=None),
+):
+    saved = _premium_subscriber(request, authorization)
+    try:
+        row = get_market_listing(listing_id)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if row is None:
+        raise HTTPException(status_code=404, detail="Tego ogłoszenia nie ma na liście rynku.")
+    threshold = float(saved.get("discount_threshold_pct") or OPPORTUNITY_DISCOUNT_PCT)
+    view = apply_user_threshold(row, threshold)
+    view["card_url"] = f"/?ogloszenie={view['id']}"
+    return {"item": view}
+
+
+@app.get("/api/market/watch")
+def market_watch_get(request: Request, authorization: str | None = Header(default=None)):
+    saved = _premium_subscriber(request, authorization)
+    try:
+        watch = get_market_watch(saved["id"]) or default_watch(saved)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return {
+        "watch": watch,
+        "discount_threshold_pct": saved.get("discount_threshold_pct"),
+        "area": saved.get("area"),
+    }
+
+
+@app.put("/api/market/watch")
+def market_watch_put(
+    body: MarketWatchIn,
+    request: Request,
+    authorization: str | None = Header(default=None),
+):
+    saved = _premium_subscriber(request, authorization)
+    areas = []
+    for raw in body.areas or []:
+        text = (raw or "").strip()
+        if text:
+            areas.append(text[:120])
+    if not areas and saved.get("area"):
+        areas = [saved["area"]]
+    watch = {
+        "auto_alerts": bool(body.auto_alerts),
+        "areas": areas,
+        "min_price_pln": body.min_price_pln,
+        "max_price_pln": body.max_price_pln,
+        "min_area_m2": body.min_area_m2,
+        "max_area_m2": body.max_area_m2,
+    }
+    try:
+        stored = save_market_watch(saved["id"], watch)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return {
+        "ok": True,
+        "watch": stored,
+        "message": "Ustawienia obserwacji ogłoszeń z rynku zostały zapisane.",
+    }
 
 
 @app.post("/api/listings/evaluate")
