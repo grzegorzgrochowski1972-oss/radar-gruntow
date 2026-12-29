@@ -44,6 +44,7 @@ PLAN_CATALOG = (
         "features": [
             "Pełny dostęp do prześwietleń i kart działek",
             "Alerty Telegram o okazjach",
+            "Alerty o zmianach MPZP i planu ogólnego",
             "Bez opłaty na start",
         ],
     },
@@ -60,7 +61,7 @@ PLAN_CATALOG = (
         "price_label": "199 zł zamiast 299 zł",
         "summary": "Jednorazowy rabat 100 zł na pierwszy płatny miesiąc. Potem 299 zł/mies.",
         "features": [
-            "Ten sam pełny dostęp i alerty Telegram",
+            "Ten sam pełny dostęp, alerty Telegram i alerty o zmianach planów",
             "Rabat 100 zł tylko raz",
             "Okres ważności 30 dni",
         ],
@@ -78,7 +79,7 @@ PLAN_CATALOG = (
         "price_label": "299 zł / mies.",
         "summary": "Standardowa cena miesięczna po zakończeniu promocyjnego pierwszego miesiąca.",
         "features": [
-            "Pełny dostęp i alerty Telegram",
+            "Pełny dostęp, alerty Telegram i alerty o zmianach planów",
             "Odnowienie co 30 dni",
             "Cena 299 zł za miesiąc",
         ],

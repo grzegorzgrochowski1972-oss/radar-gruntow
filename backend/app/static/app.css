@@ -744,6 +744,38 @@ h2 {
 .tender a { font-weight: 600; }
 .tenders span.note { display: block; margin: 0 0 8px; }
 
+.plan-changes { margin-top: 18px; }
+.plan-changes h2 { margin-bottom: 8px; }
+.plan-watch-settings { margin-top: 14px; }
+.plan-watch-settings h2 { margin-bottom: 6px; font-size: 16px; }
+.plan-watch-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.plan-watch-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.plan-timeline { list-style: none; padding: 0; margin: 12px 0 0; }
+.plan-event {
+  border-left: 3px solid var(--accent);
+  padding: 0 0 14px 12px;
+  margin: 0 0 4px;
+}
+.plan-event.changed { border-left-color: #b45309; }
+.plan-event h3 { margin: 0 0 4px; font-size: 15px; }
+.plan-flag {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #fff4e5;
+  color: #9a3412;
+  font-size: 12px;
+  font-weight: 700;
+}
+.watch-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
 .tenders { margin-top: 18px; }
 .tenders h2 { margin-bottom: 8px; }
 .tenders a {

@@ -75,6 +75,8 @@ map.on("load", () => {
     if (listingThreshold && !opportunityThresholdChosen) listingThreshold.value = String(opportunityThreshold);
     loadTenders();
     loadListings();
+    loadPlanChanges();
+    loadPlanWatchSettings();
   });
 });
 
@@ -110,6 +112,7 @@ bindListingsPanel();
 bindMarketPanel();
 bindPlansPanel();
 loadMarketWatch();
+bindPlanChangesPanel();
 loadPlansCatalog();
 loadBillingConfig();
 
@@ -304,6 +307,8 @@ function showReport(report) {
   if (report.teryt) queryEl.value = report.teryt;
   cardEl.innerHTML = renderCard(report);
   bindOffer(report);
+  bindPlanWatch(report);
+  loadParcelPlanContext(report);
   if (report.geojson && map.getSource("parcel")) {
     map.getSource("parcel").setData(report.geojson);
     const bounds = bbox(report.geojson);
@@ -332,6 +337,12 @@ function renderCard(report) {
     <p class="kicker">TERYT ${escapeHtml(report.teryt || "")}</p>
     <h2>${escapeHtml(report.parcel_number || "działka")} · ${escapeHtml(report.precinct || "")}</h2>
     <p class="place">${escapeHtml(place)}</p>
+    <div class="watch-row">
+      <button type="button" class="filterbtn" id="watch-parcel-btn">Obserwuj</button>
+      <button type="button" class="filterbtn" id="watch-gmina-btn">Obserwuj gminę</button>
+    </div>
+    <p id="watch-parcel-status" class="note" hidden></p>
+    <div id="parcel-plan-context"></div>
     ${renderVerdict(report.verdict)}
     <div class="metrics">
       <div class="metric"><b>${ewid}</b><span>powierzchnia ewidencyjna</span></div>
@@ -947,6 +958,7 @@ async function refreshAuth() {
       if (payload.subscription.plan) renderPlan(payload.subscription.plan);
       if (payload.subscription.telegram) renderTelegram(payload.subscription.telegram);
     }
+    loadPlanWatchSettings();
   } catch {
     currentAccount = null;
     renderAuthState();
@@ -2608,6 +2620,268 @@ function listingSavePayload(item) {
     gmina: item.gmina || null,
     powiat: item.powiat || null,
   };
+}
+
+let planEventsPayload = null;
+let planGminy = [];
+
+function bindPlanChangesPanel() {
+  const openBtn = document.getElementById("plan-changes-open");
+  const closeBtn = document.getElementById("plan-changes-close");
+  const drawer = document.getElementById("plan-changes-drawer");
+  if (openBtn && drawer) {
+    openBtn.addEventListener("click", () => {
+      drawer.hidden = false;
+      loadPlanChanges();
+    });
+  }
+  if (closeBtn && drawer) {
+    closeBtn.addEventListener("click", () => {
+      drawer.hidden = true;
+    });
+  }
+  ["plan-filter-county", "plan-filter-gmina", "plan-filter-kind", "plan-filter-type"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("change", () => {
+      if (id === "plan-filter-county") fillGminaSelects();
+      renderPlanTimeline();
+    });
+  });
+  const form = document.getElementById("plan-watch-gmina-form");
+  if (form) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const select = document.getElementById("plan-watch-gmina");
+      const teryt = select ? select.value : "";
+      await savePlanWatch({ kind: "gmina", gmina_teryt: teryt }, "plan-watch-status");
+    });
+  }
+}
+
+async function loadPlanGminy() {
+  if (planGminy.length) return planGminy;
+  try {
+    const response = await fetch("/api/plan-gminy");
+    const payload = await readApiJson(response, "Nie udało się odczytać listy gmin.");
+    planGminy = payload.items || [];
+  } catch {
+    planGminy = [];
+  }
+  fillGminaSelects();
+  return planGminy;
+}
+
+function fillGminaSelects() {
+  const county = (document.getElementById("plan-filter-county") || {}).value || "";
+  const watchOptions = planGminy
+    .map((item) => `<option value="${escapeAttr(item.teryt)}">${escapeHtml(item.name)} · ${escapeHtml(item.county || "")}</option>`)
+    .join("");
+  const filterOptions = planGminy
+    .filter((item) => !county || item.county === county)
+    .map((item) => `<option value="${escapeAttr(item.teryt)}">${escapeHtml(item.name)} · ${escapeHtml(item.county || "")}</option>`)
+    .join("");
+  const watch = document.getElementById("plan-watch-gmina");
+  if (watch) watch.innerHTML = `<option value="">wybierz gminę</option>${watchOptions}`;
+  const filter = document.getElementById("plan-filter-gmina");
+  if (filter) {
+    const previous = filter.value;
+    filter.innerHTML = `<option value="">wszystkie</option>${filterOptions}`;
+    if ([...filter.options].some((option) => option.value === previous)) filter.value = previous;
+  }
+}
+
+async function loadPlanChanges() {
+  await loadPlanGminy();
+  const box = document.getElementById("plan-changes");
+  const status = document.getElementById("plan-changes-status");
+  try {
+    const response = await fetch("/api/plan-events");
+    planEventsPayload = await readApiJson(response, "Nie udało się odczytać zmian planów.");
+  } catch (error) {
+    if (box) box.innerHTML = `<h2>Zmiany planów</h2><p class="note">${escapeHtml(error.message)}</p>`;
+    if (status) status.textContent = error.message;
+    return;
+  }
+  renderPlanSidebar();
+  renderPlanTimeline();
+}
+
+function renderPlanSidebar() {
+  const box = document.getElementById("plan-changes");
+  if (!box) return;
+  const items = ((planEventsPayload && planEventsPayload.items) || []).slice(0, 6);
+  const rows = items.map((item) => planEventHtml(item, false)).join("") || "<p class=\"note\">Na osi czasu nie ma jeszcze zdarzeń. Pierwszy udany odczyt zapisuje stan rejestrów.</p>";
+  box.innerHTML = `<h2>Zmiany planów</h2>
+    <p class="note">MPZP i plan ogólny z rejestrów oraz BIP. Pełna oś czasu jest w panelu Zmiany planów.</p>
+    ${rows}
+    <button type="button" class="filterbtn" id="plan-changes-more">Otwórz oś czasu</button>`;
+  const more = document.getElementById("plan-changes-more");
+  if (more) {
+    more.addEventListener("click", () => {
+      const drawer = document.getElementById("plan-changes-drawer");
+      if (drawer) drawer.hidden = false;
+      renderPlanTimeline();
+    });
+  }
+}
+
+function renderPlanTimeline() {
+  const list = document.getElementById("plan-changes-timeline");
+  const status = document.getElementById("plan-changes-status");
+  if (!list) return;
+  const county = (document.getElementById("plan-filter-county") || {}).value || "";
+  const gmina = (document.getElementById("plan-filter-gmina") || {}).value || "";
+  const kind = (document.getElementById("plan-filter-kind") || {}).value || "";
+  const stage = (document.getElementById("plan-filter-type") || {}).value || "";
+  const items = ((planEventsPayload && planEventsPayload.items) || [])
+    .filter((item) => !county || item.county === county)
+    .filter((item) => !gmina || item.gmina_teryt === gmina)
+    .filter((item) => !kind || item.plan_kind === kind)
+    .filter((item) => !stage || item.event_type === stage);
+  list.innerHTML = items.map((item) => `<li>${planEventHtml(item, true)}</li>`).join("")
+    || "<li class=\"note\">Brak zdarzeń dla wybranych filtrów.</li>";
+  if (status) {
+    const errors = ((planEventsPayload && planEventsPayload.sources) || []).filter((item) => item.last_error);
+    status.textContent = errors.length
+      ? `Część źródeł nie odpowiedziała (${errors.length}). Poprzedni udany odczyt zostaje na osi czasu.`
+      : `${items.length} zdarzeń na osi czasu.`;
+  }
+}
+
+function planEventHtml(item, detailed) {
+  const changed = (item.impacts || []).some((impact) => impact.przeznaczenie_changed);
+  const deadline = item.deadline ? `Termin uwag / wniosków: ${escapeHtml(item.deadline)}` : "Termin uwag nie został odczytany z ogłoszenia.";
+  const link = item.source_url
+    ? `<a class="link" href="${escapeAttr(item.source_url)}" target="_blank" rel="noreferrer">Źródło</a>`
+    : "";
+  const impacts = detailed
+    ? (item.impacts || []).map((impact) => {
+        const flag = impact.przeznaczenie_changed ? `<span class="plan-flag">zmiana przeznaczenia</span>` : "";
+        return `<p>${flag} ${escapeHtml(impact.teryt)}: ${escapeHtml(impact.old_zone || "brak danych")} → ${escapeHtml(impact.new_zone || "brak danych")}</p>`;
+      }).join("")
+    : "";
+  return `<article class="plan-event${changed ? " changed" : ""}">
+    ${changed ? `<span class="plan-flag">zmiana przeznaczenia</span>` : ""}
+    <h3>${escapeHtml(item.commune || item.gmina_teryt || "")} · ${escapeHtml(item.plan_kind_label || item.plan_kind || "")}</h3>
+    <p>${escapeHtml(item.event_type_label || item.event_type || "")}</p>
+    <p>${escapeHtml(item.title || "")}</p>
+    <p class="note">${deadline}</p>
+    ${impacts}
+    ${link}
+  </article>`;
+}
+
+async function loadPlanWatchSettings() {
+  await loadPlanGminy();
+  const list = document.getElementById("plan-watch-list");
+  if (!list) return;
+  try {
+    const response = await fetch("/api/plan-watches", { headers: authHeaders(), credentials: "same-origin" });
+    if (response.status === 401) {
+      list.innerHTML = "<li class=\"note\">Obserwacje zapisuje się po zalogowaniu albo zapisie adresu.</li>";
+      return;
+    }
+    const payload = await readApiJson(response, "Nie udało się odczytać obserwacji.");
+    const items = payload.items || [];
+    list.innerHTML = items.map((item) => {
+      const label = item.kind === "parcel"
+        ? `Działka ${item.teryt}`
+        : `Gmina ${item.commune || item.gmina_teryt}`;
+      return `<li><span>${escapeHtml(label)}</span><button type="button" class="auth-link" data-watch-id="${item.id}">Usuń</button></li>`;
+    }).join("") || "<li class=\"note\">Nie obserwuje się jeszcze żadnej gminy ani działki.</li>";
+    list.querySelectorAll("[data-watch-id]").forEach((button) => {
+      button.addEventListener("click", () => removePlanWatch(button.getAttribute("data-watch-id")));
+    });
+  } catch (error) {
+    list.innerHTML = `<li class="note">${escapeHtml(error.message)}</li>`;
+  }
+}
+
+async function savePlanWatch(body, statusId) {
+  const status = document.getElementById(statusId || "plan-watch-status") || document.getElementById("watch-parcel-status");
+  try {
+    const response = await fetch("/api/plan-watches", {
+      method: "POST",
+      headers: authHeaders(),
+      credentials: "same-origin",
+      body: JSON.stringify(body),
+    });
+    const payload = await readApiJson(response, "Nie udało się zapisać obserwacji.");
+    if (status) {
+      status.hidden = false;
+      status.textContent = payload.message || "Obserwacja została zapisana.";
+    }
+    await loadPlanWatchSettings();
+  } catch (error) {
+    if (status) {
+      status.hidden = false;
+      status.textContent = error.message;
+    }
+  }
+}
+
+async function removePlanWatch(watchId) {
+  try {
+    const response = await fetch("/api/plan-watches/" + encodeURIComponent(watchId), {
+      method: "DELETE",
+      headers: authHeaders(),
+      credentials: "same-origin",
+    });
+    await readApiJson(response, "Nie udało się usunąć obserwacji.");
+    await loadPlanWatchSettings();
+  } catch (error) {
+    const status = document.getElementById("plan-watch-status");
+    if (status) {
+      status.hidden = false;
+      status.textContent = error.message;
+    }
+  }
+}
+
+function bindPlanWatch(report) {
+  const parcelBtn = document.getElementById("watch-parcel-btn");
+  const gminaBtn = document.getElementById("watch-gmina-btn");
+  if (parcelBtn) {
+    parcelBtn.addEventListener("click", () => {
+      savePlanWatch({
+        kind: "parcel",
+        teryt: report.teryt,
+        commune: report.commune,
+        county: report.county,
+      }, "watch-parcel-status");
+    });
+  }
+  if (gminaBtn) {
+    gminaBtn.addEventListener("click", () => {
+      savePlanWatch({
+        kind: "gmina",
+        teryt: report.teryt,
+        commune: report.commune,
+        county: report.county,
+      }, "watch-parcel-status");
+    });
+  }
+}
+
+async function loadParcelPlanContext(report) {
+  const box = document.getElementById("parcel-plan-context");
+  if (!box || !report.teryt) return;
+  try {
+    const response = await fetch("/api/plan-events/parcel?teryt=" + encodeURIComponent(report.teryt));
+    const payload = await readApiJson(response, "Nie udało się odczytać procedur planu dla tej gminy.");
+    const pending = payload.pending || [];
+    const change = payload.latest_change;
+    const flag = change
+      ? `<p class="plan-flag">zmiana przeznaczenia: ${escapeHtml(change.old_zone || "brak danych")} → ${escapeHtml(change.new_zone || "brak danych")}</p>`
+      : "";
+    const rows = pending.slice(0, 5).map((item) => {
+      const deadline = item.deadline ? ` · termin ${escapeHtml(item.deadline)}` : "";
+      return `<p>${escapeHtml(item.plan_kind_label || item.plan_kind || "")}: ${escapeHtml(item.event_type_label || item.event_type || "")}${deadline}<br><span class="note">${escapeHtml(item.title || "")}</span></p>`;
+    }).join("") || "<p class=\"note\">Dla tej gminy nie widać teraz otwartej procedury planu w odczytanych źródłach.</p>";
+    box.innerHTML = `${flag}<div class="section"><h3>Procedury planu w gminie</h3>${rows}</div>`;
+  } catch (error) {
+    box.innerHTML = `<p class="note">${escapeHtml(error.message)}</p>`;
+  }
 }
 
 function optionalNumber(value) {
