@@ -125,6 +125,10 @@ from app.market import (
 )
 from app.market_sources import public_source_catalog
 from app.tenders import start_tender_refresh, tender_status
+from app.plan_catalog import catalog_gminy, extra_gmina_stub, gmina_by_name, gmina_by_teryt
+from app.plan_monitor import monitor_status, parcel_plan_context, run_plan_monitor, start_plan_monitor
+from app.plan_store import delete_watch, list_events, list_watches, source_status, upsert_watch
+from app.eziudp import gmina_teryt_from_parcel as _gmina_from_parcel
 from app.trial import trial_status, trial_window
 from app.valuation import OPPORTUNITY_DISCOUNT_PCT, asking_context, compare_asking_price
 
@@ -257,6 +261,14 @@ class ResetPasswordIn(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
+class PlanWatchIn(BaseModel):
+    kind: str = Field(min_length=4, max_length=12)
+    gmina_teryt: str | None = Field(default=None, max_length=12)
+    teryt: str | None = Field(default=None, max_length=80)
+    commune: str | None = Field(default=None, max_length=120)
+    county: str | None = Field(default=None, max_length=120)
+
+
 @app.on_event("startup")
 def startup() -> None:
     try:
@@ -275,6 +287,10 @@ def startup() -> None:
         start_market_scan()
     except Exception as exc:
         log.warning("Skan ogłoszeń z rynku nie wystartował: %s", exc)
+    try:
+        start_plan_monitor()
+    except Exception as exc:
+        log.warning("Skan zmian planów nie wystartował: %s", exc)
 
 
 @app.post("/api/auth/register")
@@ -767,6 +783,166 @@ def _discount_threshold(request: Request, authorization: str | None, min_discoun
     if saved and saved.get("discount_threshold_pct") is not None:
         return float(saved["discount_threshold_pct"])
     return float(OPPORTUNITY_DISCOUNT_PCT)
+
+
+def _require_plan_alerts(saved: dict) -> dict:
+    status = plan_status(saved)
+    if not status.get("alerts_enabled"):
+        raise HTTPException(
+            status_code=403,
+            detail="Obserwowanie zmian planów wymaga aktywnego trialu albo abonamentu.",
+        )
+    return status
+
+
+@app.get("/api/plan-gminy")
+def plan_gminy():
+    return {"items": catalog_gminy()}
+
+
+@app.get("/api/plan-events")
+def plan_events(
+    gmina: str | None = Query(default=None),
+    county: str | None = Query(default=None),
+    plan_kind: str | None = Query(default=None),
+    event_type: str | None = Query(default=None),
+):
+    try:
+        items = list_events(
+            gmina_teryt=gmina,
+            county=county,
+            plan_kind=plan_kind,
+            event_type=event_type,
+        )
+        sources = source_status()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    from app.plan_classify import event_type_label, plan_kind_label
+
+    for item in items:
+        item["plan_kind_label"] = plan_kind_label(item.get("plan_kind"))
+        item["event_type_label"] = event_type_label(item.get("event_type"))
+        item["pending"] = item.get("event_type") in {"przystapienie", "wylozenie", "konsultacje"}
+    return {
+        "items": items,
+        "sources": sources,
+        "monitor": monitor_status(),
+        "note": "Oś czasu pochodzi z EZiUDP, Rejestru Urbanistycznego, usług ATOM i BIP gmin. Nieudany odczyt nie jest traktowany jako brak planu.",
+    }
+
+
+@app.get("/api/plan-events/parcel")
+def plan_events_for_parcel(teryt: str):
+    cleaned = _normalize_parcel_id(teryt)
+    report = None
+    try:
+        report = get_parcel(cleaned)
+    except Exception:
+        report = None
+    try:
+        payload = parcel_plan_context(cleaned, report)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    from app.plan_classify import event_type_label, plan_kind_label
+
+    for item in payload.get("pending") or []:
+        item["plan_kind_label"] = plan_kind_label(item.get("plan_kind"))
+        item["event_type_label"] = event_type_label(item.get("event_type"))
+    return payload
+
+
+@app.get("/api/plan-watches")
+def plan_watches(request: Request, authorization: str | None = Header(default=None)):
+    saved = _subscriber_from_request(request, authorization)
+    try:
+        items = list_watches(saved["id"])
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return {"items": items, "premium": bool(plan_status(saved).get("alerts_enabled"))}
+
+
+@app.post("/api/plan-watches")
+def plan_watch_add(
+    body: PlanWatchIn,
+    request: Request,
+    authorization: str | None = Header(default=None),
+):
+    saved = _subscriber_from_request(request, authorization)
+    _require_plan_alerts(saved)
+    kind = (body.kind or "").strip().lower()
+    if kind not in {"gmina", "parcel"}:
+        raise HTTPException(status_code=400, detail="Obserwacja dotyczy gminy albo działki.")
+    teryt = _normalize_parcel_id(body.teryt) if body.teryt else None
+    gmina = "".join(ch for ch in (body.gmina_teryt or "") if ch.isdigit())[:6]
+    commune = body.commune
+    county = body.county
+    if kind == "parcel":
+        if not teryt:
+            raise HTTPException(status_code=400, detail="Podaj identyfikator działki.")
+        gmina = gmina or (_gmina_from_parcel(teryt) or "")
+        report = None
+        try:
+            report = get_parcel(teryt)
+        except Exception:
+            report = None
+        if report:
+            commune = commune or report.get("commune")
+            county = county or report.get("county")
+    if not gmina and body.commune:
+        found = gmina_by_name(body.commune)
+        if found:
+            gmina = found["teryt"]
+            commune = commune or found["name"]
+            county = county or found["county"]
+    if len(gmina) != 6:
+        raise HTTPException(status_code=400, detail="Podaj gminę albo działkę z kodem TERYT.")
+    known = gmina_by_teryt(gmina) or extra_gmina_stub(gmina, name=commune, county=county)
+    try:
+        watch = upsert_watch(
+            saved["id"],
+            kind=kind,
+            gmina_teryt=gmina,
+            teryt=teryt,
+            commune=commune or known.get("name"),
+            county=county or known.get("county"),
+        )
+        if kind == "parcel":
+            upsert_watch(
+                saved["id"],
+                kind="gmina",
+                gmina_teryt=gmina,
+                commune=commune or known.get("name"),
+                county=county or known.get("county"),
+            )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return {"ok": True, "watch": watch, "message": "Obserwacja została zapisana."}
+
+
+@app.delete("/api/plan-watches/{watch_id}")
+def plan_watch_delete(
+    watch_id: int,
+    request: Request,
+    authorization: str | None = Header(default=None),
+):
+    saved = _subscriber_from_request(request, authorization)
+    try:
+        removed = delete_watch(saved["id"], watch_id)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if not removed:
+        raise HTTPException(status_code=404, detail="Nie znaleziono tej obserwacji.")
+    return {"ok": True, "message": "Obserwacja została usunięta."}
+
+
+@app.post("/api/plan-monitor/run")
+def plan_monitor_run(request: Request, authorization: str | None = Header(default=None)):
+    saved = _subscriber_from_request(request, authorization)
+    _require_plan_alerts(saved)
+    try:
+        return run_plan_monitor()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Skan planów nie powiódł się: {exc}") from exc
 
 
 @app.get("/api/tenders")

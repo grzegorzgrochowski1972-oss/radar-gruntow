@@ -104,6 +104,14 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 - **Poczta bez klucza Resend.** Bez `RESEND_API_KEY` konto i reset hasła działają, ale wiadomość powitalna ani link do zmiany hasła nie wychodzą na skrzynkę.
 - **Telegram bez tokena.** Bez zmiennej `TELEGRAM_BOT_TOKEN` powiadomienia nie wychodzą. Reszta aplikacji działa, a w panelu widać, że Telegram nie jest jeszcze podłączony.
 
+## Zmiany planów
+
+Alerty o zmianach MPZP i planu ogólnego są funkcją aktywnego trialu albo abonamentu. Na karcie działki jest przycisk **Obserwuj**. Obserwowana działka dopisuje też gminę. Lista obserwacji jest w panelu abonamentu. Sekcja **Zmiany planów** pokazuje oś czasu zdarzeń z filtrami powiatu, gminy, rodzaju planu i etapu. Na karcie widać otwarte procedury gminy. Gdy da się porównać strefy obserwowanej działki, zmiana przeznaczenia (np. SR → SJ albo rolne → budowlane) jest oznaczona osobno.
+
+Skan w procesie strony czyta EZiUDP, WFS Rejestru Urbanistycznego, usługi ATOM APP oraz BIP gmin z tej samej listy co przetargi. Klasyfikacja ogłoszeń szuka planu ogólnego, POG, MPZP, studium, przystąpienia, wyłożenia, konsultacji i uchwalenia. Termin uwag albo wniosków jest pokazywany tylko wtedy, gdy da się go odczytać z tekstu. Pierwszy udany odczyt źródła jest linią bazową i nie wysyła alertu. Nieudane pobranie nie jest zapisywane jako pusty wynik. Obowiązuje robots.txt i odstęp między zapytaniami do tego samego hosta. Alert wychodzi raz na zdarzenie i abonenta: Telegram, gdy czat jest powiązany, oraz e-mail.
+
+`PLAN_MONITOR_BACKGROUND=0` wyłącza skan w tle. Testy nie odpytują rejestrów.
+
 ## Przetargi
 
 W panelu bocznym jest lista ogłoszeń odczytanych ze stron publicznych oraz linki do biuletynów. Źródła są w tabeli `backend/app/tender_sources.py`: gminy powiatów piaseczyńskiego i grójeckiego, pierścień Warszawy, starostwa, ETO Warszawy, województwo, KOWR, AMW, PKP, Lasy Państwowe, KZN i licytacje komornicze. Harmonogram KOWR OT Warszawa jest pobierany z pliku PDF podlinkowanego na gov.pl. Na listę wchodzi sprzedaż działki albo gruntu. Dzierżawa, najem i lokale są pomijane. Cena, powierzchnia, termin i TERYT pojawiają się wyłącznie wtedy, gdy są w tekście. Numer działki bez pełnego identyfikatora nie łączy ogłoszenia z kartą.

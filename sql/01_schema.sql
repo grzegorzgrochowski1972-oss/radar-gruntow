@@ -315,3 +315,88 @@ CREATE TABLE IF NOT EXISTS market_fetch_cache (
     body TEXT NOT NULL,
     fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Obserwowane gminy i działki. Alert o zmianie planu jest funkcją abonamentu.
+CREATE TABLE IF NOT EXISTS plan_watches (
+    id BIGSERIAL PRIMARY KEY,
+    subscriber_id BIGINT NOT NULL REFERENCES subscribers (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('gmina', 'parcel')),
+    gmina_teryt TEXT NOT NULL,
+    teryt TEXT NOT NULL DEFAULT '',
+    commune TEXT,
+    county TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT plan_watches_once UNIQUE (subscriber_id, kind, gmina_teryt, teryt)
+);
+
+CREATE INDEX IF NOT EXISTS idx_plan_watches_gmina
+    ON plan_watches (gmina_teryt, kind);
+CREATE INDEX IF NOT EXISTS idx_plan_watches_subscriber
+    ON plan_watches (subscriber_id, created_at DESC);
+
+-- Ostatni udany odczyt źródła. Nieudane pobranie nie nadpisuje fingerprintu pustką.
+CREATE TABLE IF NOT EXISTS plan_source_snapshots (
+    source_key TEXT PRIMARY KEY,
+    fingerprint TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_error TEXT,
+    last_error_at TIMESTAMPTZ
+);
+
+-- Zdarzenie planistyczne: zmiana zbioru APP albo ogłoszenie BIP.
+CREATE TABLE IF NOT EXISTS plan_events (
+    id BIGSERIAL PRIMARY KEY,
+    event_key TEXT NOT NULL UNIQUE,
+    gmina_teryt TEXT NOT NULL,
+    commune TEXT,
+    county TEXT,
+    plan_kind TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    source_url TEXT,
+    source_name TEXT,
+    deadline DATE,
+    published_at TIMESTAMPTZ,
+    detected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    baseline BOOLEAN NOT NULL DEFAULT FALSE,
+    payload JSONB
+);
+
+CREATE INDEX IF NOT EXISTS idx_plan_events_gmina
+    ON plan_events (gmina_teryt, detected_at DESC);
+CREATE INDEX IF NOT EXISTS idx_plan_events_type
+    ON plan_events (event_type, plan_kind, detected_at DESC);
+
+-- Porównanie stref obserwowanej działki przy zdarzeniu.
+CREATE TABLE IF NOT EXISTS plan_parcel_impacts (
+    id BIGSERIAL PRIMARY KEY,
+    event_id BIGINT NOT NULL REFERENCES plan_events (id) ON DELETE CASCADE,
+    teryt TEXT NOT NULL,
+    old_zone TEXT,
+    new_zone TEXT,
+    old_class TEXT,
+    new_class TEXT,
+    change_kind TEXT NOT NULL,
+    details JSONB,
+    computed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT plan_parcel_impacts_once UNIQUE (event_id, teryt)
+);
+
+CREATE INDEX IF NOT EXISTS idx_plan_parcel_impacts_teryt
+    ON plan_parcel_impacts (teryt, computed_at DESC);
+
+-- Jedna wysyłka na abonenta i zdarzenie. Ponowienie po błędzie obu kanałów zwalnia rezerwację.
+CREATE TABLE IF NOT EXISTS plan_alert_deliveries (
+    id BIGSERIAL PRIMARY KEY,
+    subscriber_id BIGINT NOT NULL REFERENCES subscribers (id) ON DELETE CASCADE,
+    event_id BIGINT NOT NULL REFERENCES plan_events (id) ON DELETE CASCADE,
+    telegram_sent_at TIMESTAMPTZ,
+    email_sent_at TIMESTAMPTZ,
+    telegram_message_id BIGINT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT plan_alert_deliveries_once UNIQUE (subscriber_id, event_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_plan_alert_deliveries_subscriber
+    ON plan_alert_deliveries (subscriber_id, created_at DESC);

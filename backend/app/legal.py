@@ -122,7 +122,7 @@ def _regulamin_body(legal: dict[str, str]) -> str:
       </ul>
 
       <h2>2. Zakres usług świadczonych drogą elektroniczną</h2>
-      <p>W Serwisie udostępniana jest analiza działek na podstawie publicznych rejestrów i usług, w szczególności Geoportalu, EGiB, RCN, MPZP oraz Planu Ogólnego. Dostępne są także: orientacyjny symulator podziału działki, alerty cenowe oraz powiadomienia Telegram po powiązaniu czatu.</p>
+      <p>W Serwisie udostępniana jest analiza działek na podstawie publicznych rejestrów i usług, w szczególności Geoportalu, EGiB, RCN, MPZP oraz Planu Ogólnego. Dostępne są także: orientacyjny symulator podziału działki, alerty cenowe, powiadomienia Telegram po powiązaniu czatu oraz alerty o zmianach planów miejscowych i planów ogólnych.</p>
       <p>Publiczne wyszukiwanie działek i podgląd mapy pozostają dostępne bez logowania. Część funkcji abonamentu, w tym alerty, powiązanie Telegrama i lista ogłoszeń z rynku, wymaga zapisu albo Konta z aktywnym planem.</p>
       <p>Automatyczny skan ogłoszeń działek korzysta wyłącznie ze źródeł, które pozwalają na taki odczyt, w szczególności z otwartych danych i kanałów RSS. Z ogłoszenia zapisywane są link oraz pola kluczowe: tytuł, cena, powierzchnia, lokalizacja, data i źródło. Zdjęcia i pełne opisy nie są kopiowane. Portale, których regulamin zabrania automatycznego pobierania, nie są skanowane; ofertę z takiego portalu można ocenić po wklejeniu linku albo treści.</p>
 
@@ -170,7 +170,7 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>status subskrypcji, etap planu i daty okresu próbnego albo płatnego;</li>
         <li>identyfikatory płatności, kwota, waluta i status transakcji Paynow;</li>
         <li>powiązany identyfikator czatu Telegram, jeśli powiadomienia zostaną włączone;</li>
-        <li>zapisane filtry, alerty i ogłoszenia prywatne przekazane przez Usługobiorcę;</li>
+        <li>zapisane filtry, alerty, obserwowane gminy i działki oraz ogłoszenia prywatne przekazane przez Usługobiorcę;</li>
         <li>ustawienia obserwacji ogłoszeń z rynku: obszar, widełki ceny i powierzchni oraz to, czy alerty automatyczne są włączone;</li>
         <li>logi techniczne niezbędne do działania i bezpieczeństwa Serwisu.</li>
       </ul>

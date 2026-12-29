@@ -51,6 +51,7 @@
       </form>
       <div class="top-actions">
         <button type="button" id="plans-open" class="listings-open">Cennik</button>
+        <button type="button" id="plan-changes-open" class="listings-open">Zmiany planów</button>
         <button type="button" id="listings-open" class="listings-open">Ogłoszenia prywatne i alerty</button>
         <button type="button" id="market-open" class="listings-open">Ogłoszenia z rynku</button>
         <div id="auth-controls" class="auth-controls">
@@ -108,6 +109,18 @@
           <div id="plan-panel" class="plan-panel" hidden></div>
           <div id="trial-panel" class="trial-panel" hidden></div>
           <div id="telegram-panel" class="telegram-panel"></div>
+          <div id="plan-watch-settings" class="plan-watch-settings">
+            <h2>Obserwowane gminy i działki</h2>
+            <p class="note">Alerty o zmianach MPZP i planu ogólnego wymagają aktywnego trialu albo abonamentu. Obserwowana działka dopisuje też gminę.</p>
+            <form id="plan-watch-gmina-form">
+              <label class="field">Gmina
+                <select name="gmina_teryt" id="plan-watch-gmina"></select>
+              </label>
+              <button type="submit" class="filterbtn">Obserwuj gminę</button>
+            </form>
+            <ul id="plan-watch-list" class="plan-watch-list"></ul>
+            <p id="plan-watch-status" class="note" hidden></p>
+          </div>
           <p class="note">Jeśli lista ma ustawione filtry, zostaną zapisane razem z adresem. Domyślny próg to 30% poniżej mediany RCN. Ten sam adres nie przedłuża trialu. Pusty obszar nie wyklucza działek. Wpisany obszar musi pasować do powiatu, gminy albo obrębu. Alert wymaga aktywnego planu oraz dojazdu, braku gleby I–III, braku strefy zalewowej i braku Natury 2000. Sensowny podział jest wymagany tylko wtedy, gdy symulator go policzył.</p>
           <form id="market-watch-form" class="market-watch-form">
             <h3>Alerty ogłoszeń z rynku</h3>
@@ -126,6 +139,7 @@
             <p id="market-watch-status" class="note" hidden></p>
           </form>
         </section>
+        <section class="plan-changes" id="plan-changes"></section>
         <section class="tenders" id="tenders"></section>
       </aside>
       <div class="stage">
@@ -229,6 +243,49 @@
         <p id="auth-status" class="note" hidden></p>
       </div>
     </div>
+    <aside id="plan-changes-drawer" class="listings-drawer" hidden aria-label="Zmiany planów">
+      <div class="listings-drawer-head">
+        <div>
+          <h2>Zmiany planów</h2>
+          <p class="note">Oś czasu zdarzeń MPZP i planu ogólnego z rejestrów przestrzennych oraz BIP gmin. Termin uwag pojawia się tylko wtedy, gdy jest w ogłoszeniu.</p>
+        </div>
+        <button type="button" id="plan-changes-close" class="layer-toggle">Zamknij</button>
+      </div>
+      <div class="tender-filters">
+        <label class="field">Powiat
+          <select id="plan-filter-county">
+            <option value="">wszystkie</option>
+            <option value="piaseczyński">piaseczyński</option>
+            <option value="grójecki">grójecki</option>
+          </select>
+        </label>
+        <label class="field">Gmina
+          <select id="plan-filter-gmina"><option value="">wszystkie</option></select>
+        </label>
+        <label class="field">Rodzaj planu
+          <select id="plan-filter-kind">
+            <option value="">wszystkie</option>
+            <option value="pog">plan ogólny</option>
+            <option value="mpzp">MPZP</option>
+            <option value="studium">studium</option>
+            <option value="zpi">ZPI</option>
+          </select>
+        </label>
+        <label class="field">Etap
+          <select id="plan-filter-type">
+            <option value="">wszystkie</option>
+            <option value="przystapienie">przystąpienie</option>
+            <option value="wylozenie">wyłożenie</option>
+            <option value="konsultacje">konsultacje</option>
+            <option value="uchwalenie">uchwalenie</option>
+            <option value="dataset_changed">zmiana zbioru</option>
+            <option value="dataset_new">nowy zbiór</option>
+          </select>
+        </label>
+      </div>
+      <p id="plan-changes-status" class="note"></p>
+      <ol id="plan-changes-timeline" class="plan-timeline"></ol>
+    </aside>
     <aside id="listings-drawer" class="listings-drawer" hidden aria-label="Ogłoszenia prywatne i alerty">
       <div class="listings-drawer-head">
         <div>
