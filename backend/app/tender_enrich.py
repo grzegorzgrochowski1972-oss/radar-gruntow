@@ -18,8 +18,10 @@ PRICE_LABEL_RE = re.compile(
     r"cena\s+wywoławcza|cena\s+wywolawcza|cena\s+wywołania|cena\s+wywolania",
     re.IGNORECASE,
 )
+SPACE = r"[ \u00a0\u202f\u2009]"
 AMOUNT_RE = re.compile(
-    r"(\d{1,3}(?:[ .\u00a0]\d{3})+(?:,\d{2})?|\d+,\d{2}|\d{4,})\s*(?:zł|pln)",
+    rf"(?<![\d,.])(\d{{1,3}}(?:{SPACE}\d{{3}})+(?:[.,]\d{{1,2}})?|\d{{1,3}}(?:\.\d{{3}})+(?:,\d{{1,2}})?|\d+(?:[.,]\d{{1,2}})?)"
+    rf"\s*(?:zł|zl|pln|złotych|zlotych)\b",
     re.IGNORECASE,
 )
 PARCEL_RE = re.compile(
@@ -49,6 +51,44 @@ ATTACH_RE = re.compile(
 _host_lock = threading.Lock()
 _host_next: dict[str, float] = {}
 HOST_DELAY_S = 0.7
+
+
+def parse_pln_amount(raw: str) -> float | None:
+    """Kwota w zł. Przecinek dziesiętny nie jest sklejany z częścią całkowitą."""
+    text = (raw or "").replace("\u00a0", " ").replace("\u202f", " ").replace("\u2009", " ").strip()
+    text = re.sub(r"\s+", "", text)
+    if not text:
+        return None
+    if "," in text and "." in text:
+        if text.rfind(",") > text.rfind("."):
+            text = text.replace(".", "").replace(",", ".")
+        else:
+            return None
+    elif "," in text:
+        left, _, right = text.partition(",")
+        if not left.isdigit() or not right.isdigit() or len(right) > 2:
+            return None
+        text = left + "." + right
+    elif text.count(".") > 1:
+        parts = text.split(".")
+        if not all(part.isdigit() for part in parts) or any(len(part) != 3 for part in parts[1:]):
+            return None
+        text = "".join(parts)
+    elif "." in text:
+        left, _, right = text.partition(".")
+        if len(right) == 3 and left.isdigit():
+            text = left + right
+        elif right.isdigit() and len(right) <= 2:
+            text = left + "." + right
+        else:
+            return None
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    if value <= 0:
+        return None
+    return round(value, 2)
 
 
 def normalize_text(value: str) -> str:
@@ -134,12 +174,8 @@ def _labeled_price(blob: str) -> tuple[float | None, str | None]:
     match = AMOUNT_RE.search(window) if window else None
     if not match:
         return None, None
-    raw = match.group(1).replace("\u00a0", " ").replace(" ", "").replace(".", "").replace(",", ".")
-    try:
-        value = float(raw)
-    except ValueError:
-        return None, None
-    if value <= 0:
+    value = parse_pln_amount(match.group(1))
+    if value is None:
         return None, None
     note = None
     around = window[match.end(): match.end() + 24].lower()

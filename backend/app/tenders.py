@@ -889,39 +889,13 @@ def _teryt(text: str) -> str | None:
 
 
 def _price_pln(text: str) -> float | None:
+    from app.tender_enrich import AMOUNT_RE, parse_pln_amount
+
     blob = text or ""
-    dotted = re.search(r"(\d{1,3}(?:\.\d{3})+)(?:,\d{2})?\s*(?:zł|pln)", blob, re.I)
-    if dotted:
-        raw = dotted.group(1).replace(".", "")
-        try:
-            value = float(raw)
-        except ValueError:
-            value = None
-        if value and value > 0:
-            return round(value, 2)
-    match = PRICE_PLAIN_RE.search(blob) or PRICE_RE.search(blob)
+    match = AMOUNT_RE.search(blob)
     if not match:
-        if dotted:
-            raw = dotted.group(1).replace(".", "")
-            try:
-                value = float(raw)
-            except ValueError:
-                return None
-            return round(value, 2) if value > 0 else None
-        loose = re.search(r"(\d{1,3}(?:[ \u00a0]\d{3})+,\d{2})", blob)
-        if not loose:
-            return None
-        raw = loose.group(1)
-    else:
-        raw = match.group(1)
-    raw = raw.replace("\u00a0", " ").replace(" ", "").replace(",", ".")
-    try:
-        value = float(raw)
-    except ValueError:
         return None
-    if value <= 0:
-        return None
-    return round(value, 2)
+    return parse_pln_amount(match.group(1))
 
 
 def _area_before_price(text: str) -> float | None:
@@ -1082,6 +1056,23 @@ def _enrich_items(items: list[dict]) -> list[dict]:
     return result
 
 
+def _sum_stated_parcel_areas(text: str) -> float | None:
+    """Suma powierzchni, gdy ogłoszenie podaje osobną powierzchnię każdej działki."""
+    found = {}
+    pattern = re.compile(
+        r"(?:dz\.?\s*)?(?:ew\.?\s*)?(\d+(?:/\d+)?)\s+o\s+powierzchni\s+(\d+[.,]\d+)\s*ha",
+        re.IGNORECASE,
+    )
+    for match in pattern.finditer(text or ""):
+        area = _area_m2(match.group(2) + " ha")
+        if area is None:
+            return None
+        found[match.group(1)] = area
+    if len(found) < 2:
+        return None
+    return _plausible_area(sum(found.values()))
+
+
 def _sum_title_areas(title: str) -> float | None:
     matches = list(AREA_UNIT_RE.finditer(title or ""))
     if len(matches) < 2:
@@ -1198,7 +1189,12 @@ def _enrich_one(item: dict) -> dict:
         notes.append("Strona zbiorcza nie została użyta do odczytu ceny i powierzchni.")
     elif title_parcels:
         fields["parcel_numbers"] = title_parcels
-    fields["area_m2"] = _sum_title_areas(item.get("title") or "") or title_area or page_area
+    fields["area_m2"] = (
+        _sum_stated_parcel_areas(combined)
+        or _sum_title_areas(item.get("title") or "")
+        or title_area
+        or page_area
+    )
     if notes:
         fields["enrichment_note"] = notes[0]
     _store_detail(url, fields)
@@ -1307,8 +1303,9 @@ def _lookup_parcel_teryt(
 
 
 def _cached_detail(url: str) -> dict | None:
-    if url in _detail_memory:
-        return _detail_memory[url]
+    cached = _detail_memory.get(url)
+    if cached and cached.get("parser_version") == 2:
+        return cached
     try:
         from app.db import get_tender_detail_cache
         row = get_tender_detail_cache(url)
@@ -1317,6 +1314,8 @@ def _cached_detail(url: str) -> dict | None:
     if not row:
         return None
     extracted = row.get("extracted") or {}
+    if extracted.get("parser_version") != 2:
+        return None
     _detail_memory[url] = extracted
     return extracted
 
@@ -1326,6 +1325,7 @@ def _store_detail(url: str, fields: dict) -> None:
         "price_total", "price_note", "area_m2", "parcel_numbers", "obreb", "gmina",
         "kw_number", "location_text", "enrichment_note",
     )}
+    stored["parser_version"] = 2
     _detail_memory[url] = stored
     try:
         from app.db import save_tender_detail_cache
@@ -1355,6 +1355,10 @@ def _with_opportunity(item: dict) -> dict:
     enriched.update(_empty_opportunity(price_per_m2))
     if price is None or area is None or price_per_m2 is None:
         return enriched
+    if price_per_m2 > 20000 or price_per_m2 < 0.5:
+        enriched["price_per_m2"] = None
+        enriched["rcn_note"] = "Cena lub powierzchnia wymaga sprawdzenia w ogłoszeniu"
+        return enriched
     lookup = _cached_rcn_lookup(item)
     if not lookup or not lookup.get("ready") or lookup.get("median_per_m2") is None:
         return enriched
@@ -1369,6 +1373,11 @@ def _with_opportunity(item: dict) -> dict:
         threshold_pct=OPPORTUNITY_DISCOUNT_PCT,
     )
     if not comparison.get("comparable"):
+        return enriched
+    discount = comparison.get("discount_pct")
+    if discount is not None and discount < -95:
+        enriched["price_per_m2"] = price_per_m2
+        enriched["rcn_note"] = "Cena lub powierzchnia wymaga sprawdzenia w ogłoszeniu"
         return enriched
     enriched.update(
         {

@@ -528,6 +528,52 @@ def test_tender_opportunity_threshold_is_configurable(monkeypatch):
     reset_tender_cache()
 
 
+def test_price_parser_keeps_polish_decimals():
+    from app.tender_enrich import extract_fields, parse_pln_amount
+    from app.tenders import _price_pln
+
+    assert parse_pln_amount("118 080,00") == 118080.00
+    assert parse_pln_amount("118.080,00") == 118080.00
+    assert parse_pln_amount("118\u00a0080,00") == 118080.00
+    assert parse_pln_amount("118\u202f080,00") == 118080.00
+    assert parse_pln_amount("118080,50") == 118080.50
+    assert parse_pln_amount("11.808.000,00") == 11808000.00
+    assert parse_pln_amount("11.808.000,50") == 11808000.50
+    assert _price_pln("Cena wywoławcza 118 080,00 zł") == 118080.00
+    assert _price_pln("Cena wywoławcza 118.080,00 zł netto") == 118080.00
+    assert _price_pln("Cena wywoławcza 118 080 złotych") == 118080.00
+    assert _price_pln("11.808.000,00 zł") == 11808000.00
+    labeled = extract_fields("Cena wywoławcza obu nieruchomości łącznie wynosi: 11.808.000,00 zł brutto")
+    assert labeled["price_total"] == 11808000.00
+    assert labeled["price_note"] == "brutto"
+
+
+def test_implausible_rate_hides_discount(monkeypatch):
+    from app.tenders import _with_opportunity
+
+    monkeypatch.setattr(
+        "app.tenders._rcn_lookup_impl",
+        lambda item: {
+            "ready": True,
+            "median_per_m2": 100,
+            "transactions": 5,
+            "label": "mediana RCN",
+        },
+    )
+    item = {
+        "title": "Sprzedaż",
+        "price_total": 11808000,
+        "area_m2": 131,
+        "teryt": "141802_5.0014.1",
+        "gmina": "Piaseczno",
+    }
+    result = _with_opportunity(item)
+    assert result["discount_pct"] is None
+    assert result["rcn_median_per_m2"] is None
+    assert result["is_opportunity"] is None
+    assert result["rcn_note"] == "Cena lub powierzchnia wymaga sprawdzenia w ogłoszeniu"
+
+
 def test_detail_text_reads_price_area_parcel_and_obreb():
     from app.tender_enrich import extract_fields
     from app.tenders import _area_m2
