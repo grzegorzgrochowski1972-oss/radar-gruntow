@@ -589,6 +589,7 @@ def list_private_listings(
     only_private: bool = False,
     only_opportunities: bool = False,
     subscriber_id: int | None = None,
+    min_discount: float | None = None,
 ) -> list[dict]:
     ensure_db()
     clauses = ["TRUE"]
@@ -596,7 +597,11 @@ def list_private_listings(
     if only_private:
         clauses.append("seller_type = 'prywatne'")
     if only_opportunities:
-        clauses.append("is_opportunity = TRUE")
+        if min_discount is None:
+            clauses.append("is_opportunity = TRUE")
+        else:
+            clauses.append("discount_pct IS NOT NULL AND discount_pct >= %(min_discount)s")
+            params["min_discount"] = min_discount
     if subscriber_id is not None:
         clauses.append("(subscriber_id = %(subscriber_id)s OR subscriber_id IS NULL)")
         params["subscriber_id"] = subscriber_id
@@ -661,7 +666,7 @@ def parcels_with_rcn_for_location(
     with connect() as conn:
         rows = conn.execute(
             """
-            SELECT teryt, commune, county, rcn_median_per_m2
+            SELECT teryt, commune, county, precinct, rcn_median_per_m2
             FROM parcels
             WHERE rcn_median_per_m2 IS NOT NULL
             ORDER BY analyzed_at DESC
@@ -672,6 +677,7 @@ def parcels_with_rcn_for_location(
     for row in rows:
         row_commune = _place_key(row.get("commune"))
         row_county = _place_key(row.get("county"))
+        row_precinct = _place_key(row.get("precinct"))
         hit = False
         if commune and row_commune and (commune == row_commune or commune in row_commune or row_commune in commune):
             hit = True
@@ -682,12 +688,15 @@ def parcels_with_rcn_for_location(
                 hit = True
             elif row_county and row_county in blob:
                 hit = True
+            elif row_precinct and (row_precinct in blob or blob in row_precinct):
+                hit = True
         if hit:
             matched.append(
                 {
                     "teryt": row["teryt"],
                     "commune": row["commune"],
                     "county": row["county"],
+                    "precinct": row.get("precinct"),
                     "rcn_median_per_m2": _num(row["rcn_median_per_m2"]),
                 }
             )

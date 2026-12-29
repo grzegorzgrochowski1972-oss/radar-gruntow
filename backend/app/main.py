@@ -735,9 +735,26 @@ def telegram_link(request: Request, authorization: str | None = Header(default=N
     }
 
 
+def _discount_threshold(request: Request, authorization: str | None, min_discount: float | None) -> float:
+    if min_discount is not None:
+        return float(min_discount)
+    saved = _optional_subscriber(request, authorization)
+    if saved and saved.get("discount_threshold_pct") is not None:
+        return float(saved["discount_threshold_pct"])
+    return float(OPPORTUNITY_DISCOUNT_PCT)
+
+
 @app.get("/api/tenders")
-def tenders():
-    return tender_status()
+def tenders(
+    request: Request,
+    scope: str | None = Query(default=None),
+    only_opportunities: str | None = Query(default=None),
+    min_discount: float | None = Query(default=None, ge=0, le=100),
+    authorization: str | None = Header(default=None),
+):
+    wanted = (only_opportunities or "").strip().lower() in {"1", "true", "yes"}
+    threshold = _discount_threshold(request, authorization, min_discount)
+    return tender_status(scope=scope, only_opportunities=wanted, min_discount=threshold)
 
 
 @app.post("/api/listings/evaluate")
@@ -801,20 +818,30 @@ def listings(
     request: Request,
     only_private: bool = Query(default=True),
     only_opportunities: bool = Query(default=False),
+    min_discount: float | None = Query(default=None, ge=0, le=100),
     authorization: str | None = Header(default=None),
 ):
     saved_subscriber = _optional_subscriber(request, authorization)
+    threshold = _discount_threshold(request, authorization, min_discount)
     try:
         rows = list_private_listings(
             only_private=only_private,
             only_opportunities=only_opportunities,
             subscriber_id=None if saved_subscriber is None else saved_subscriber["id"],
+            min_discount=threshold if only_opportunities else None,
         )
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    from app.valuation import meets_discount_threshold
+
     for row in rows:
         row["seller_badge"] = seller_badge(row.get("seller_type"))
-    return {"items": rows}
+        if row.get("discount_pct") is None:
+            row["is_opportunity"] = False
+        else:
+            row["is_opportunity"] = meets_discount_threshold(row.get("discount_pct"), threshold)
+        row["opportunity_threshold_pct"] = threshold
+    return {"items": rows, "min_discount": threshold}
 
 
 @app.delete("/api/listings/{listing_id}")
