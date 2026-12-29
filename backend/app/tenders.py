@@ -1056,21 +1056,82 @@ def _enrich_items(items: list[dict]) -> list[dict]:
     return result
 
 
-def _sum_stated_parcel_areas(text: str) -> float | None:
-    """Suma powierzchni, gdy ogłoszenie podaje osobną powierzchnię każdej działki."""
+def _is_partial_sale(text: str) -> bool:
+    return bool(
+        re.search(
+            r"częś[ćci]{1,2}\s+(?:nieruchomości|działki)|wydzielon\w+\s+częś|pow(?:\.|ierzchnia)\s+do\s+sprzedaży",
+            text or "",
+            re.IGNORECASE,
+        )
+    )
+
+
+def _is_joint_sale(text: str) -> bool:
+    return bool(
+        re.search(
+            r"obu\s+(?:nieruchomości|działek)|sprzedaż\s+obu|łącznie\s+w\s+jednym\s+przetargu|nieruchomości\s+łącznie",
+            text or "",
+            re.IGNORECASE,
+        )
+    )
+
+
+def _subject_parcel_areas(text: str) -> dict[str, float]:
     found = {}
     pattern = re.compile(
-        r"(?:dz\.?\s*)?(?:ew\.?\s*)?(\d+(?:/\d+)?)\s+o\s+powierzchni\s+(\d+[.,]\d+)\s*ha",
+        r"(?:dz\.?\s*)?(?:ew\.?\s*)?(\d+(?:/\d+)?)\s+o\s+powierzchni\s+(\d+(?:[.,]\d+)?)\s*(ha|m(?:2|²)|m\.?\s*kw\.?)",
         re.IGNORECASE,
     )
     for match in pattern.finditer(text or ""):
-        area = _area_m2(match.group(2) + " ha")
-        if area is None:
-            return None
-        found[match.group(1)] = area
-    if len(found) < 2:
+        area = _area_m2(f"{match.group(2)} {match.group(3)}")
+        if area is not None:
+            found[match.group(1)] = area
+    return found
+
+
+def _announcement_subject(title: str, text: str) -> str:
+    """Zdanie o przedmiocie sprzedaży, bez bocznych linków do innych ogłoszeń."""
+    match = re.search(
+        r"ogłasza.{0,1800}?(?:cena wywoławcza|zwanych dalej|wysokość wadium)",
+        text or "",
+        re.IGNORECASE | re.DOTALL,
+    )
+    if match:
+        subject = match.group(0)
+    else:
+        start = re.search(r"ogłasza", text or "", re.IGNORECASE)
+        subject = (text or "")[start.start(): start.start() + 1800] if start else ""
+    return f"{title or ''} {subject}".strip()
+
+
+def _sold_area_m2(title: str, text: str) -> float | None:
+    """Powierzchnia sprzedawanej części albo suma działek wskazanych w przedmiocie sprzedaży."""
+    subject = _announcement_subject(title, text)
+    areas = _subject_parcel_areas(subject)
+    partial = _is_partial_sale(f"{title or ''} {subject}")
+    joint = _is_joint_sale(f"{title or ''} {text or ''}") or len(areas) >= 2
+    if len(areas) == 1:
+        return next(iter(areas.values()))
+    if len(areas) >= 2 and joint and not (partial and _has_separate_part_area(subject, areas)):
+        return _plausible_area(sum(areas.values()))
+    if partial:
+        title_area = _area_m2(title or "")
+        if title_area is not None and len(AREA_UNIT_RE.findall(title or "")) == 1:
+            return title_area
         return None
-    return _plausible_area(sum(found.values()))
+    return _sum_title_areas(title or "") or _area_m2(title or "") or _area_m2(text or "")
+
+
+def _has_separate_part_area(subject: str, parcel_areas: dict[str, float]) -> bool:
+    """Osobna powierzchnia części, mniejsza od powierzchni wskazanych działek."""
+    stated = []
+    for match in AREA_UNIT_RE.finditer(subject or ""):
+        area = _area_m2(match.group(0))
+        if area is not None:
+            stated.append(area)
+    known = set(parcel_areas.values())
+    parcel_total = sum(parcel_areas.values())
+    return any(area not in known and area < parcel_total - 1 for area in stated)
 
 
 def _sum_title_areas(title: str) -> float | None:
@@ -1175,7 +1236,6 @@ def _enrich_one(item: dict) -> dict:
     combined = " ".join(texts)
     fields = extract_fields(combined)
     title_area = _area_m2(item.get("title") or "")
-    page_area = _area_m2(combined)
     title_parcels = extract_fields(item.get("title") or "").get("parcel_numbers") or []
     collective = (
         combined.lower().count("cena wywoławcza") + combined.lower().count("cena wywolawcza") > 2
@@ -1185,19 +1245,19 @@ def _enrich_one(item: dict) -> dict:
         fields["price_total"] = extract_fields(item.get("title") or "").get("price_total")
         fields["price_note"] = None
         fields["parcel_numbers"] = title_parcels
-        page_area = title_area
         notes.append("Strona zbiorcza nie została użyta do odczytu ceny i powierzchni.")
-    elif title_parcels:
-        fields["parcel_numbers"] = title_parcels
-    fields["area_m2"] = (
-        _sum_stated_parcel_areas(combined)
-        or _sum_title_areas(item.get("title") or "")
-        or title_area
-        or page_area
+        fields["area_m2"] = title_area
+    else:
+        if title_parcels:
+            fields["parcel_numbers"] = title_parcels
+        fields["area_m2"] = _sold_area_m2(item.get("title") or "", combined)
+    fields["partial_sale"] = _is_partial_sale(item.get("title") or "") or _is_partial_sale(
+        _announcement_subject(item.get("title") or "", combined)
     )
     if notes:
         fields["enrichment_note"] = notes[0]
-    _store_detail(url, fields)
+    if len(texts) > 2:
+        _store_detail(url, fields)
     return _apply_fields(updated, fields)
 
 
@@ -1220,6 +1280,10 @@ def _apply_fields(item: dict, fields: dict) -> dict:
         updated["location_text"] = fields["location_text"]
     if fields.get("enrichment_note"):
         updated["enrichment_note"] = fields["enrichment_note"]
+    if fields.get("partial_sale"):
+        updated["partial_sale"] = True
+    if fields.get("area_m2") is not None and updated.get("partial_sale"):
+        updated["area_m2"] = _plausible_area(fields.get("area_m2"))
     # Title often already names the parcel even when the detail page was not fetched.
     title_fields = extract_fields(updated.get("title") or "")
     if not updated.get("parcel_numbers") and title_fields.get("parcel_numbers"):
@@ -1304,7 +1368,7 @@ def _lookup_parcel_teryt(
 
 def _cached_detail(url: str) -> dict | None:
     cached = _detail_memory.get(url)
-    if cached and cached.get("parser_version") == 2:
+    if cached and cached.get("parser_version") == 3:
         return cached
     try:
         from app.db import get_tender_detail_cache
@@ -1314,7 +1378,7 @@ def _cached_detail(url: str) -> dict | None:
     if not row:
         return None
     extracted = row.get("extracted") or {}
-    if extracted.get("parser_version") != 2:
+    if extracted.get("parser_version") != 3:
         return None
     _detail_memory[url] = extracted
     return extracted
@@ -1323,9 +1387,9 @@ def _cached_detail(url: str) -> dict | None:
 def _store_detail(url: str, fields: dict) -> None:
     stored = {key: fields.get(key) for key in (
         "price_total", "price_note", "area_m2", "parcel_numbers", "obreb", "gmina",
-        "kw_number", "location_text", "enrichment_note",
+        "kw_number", "location_text", "enrichment_note", "partial_sale",
     )}
-    stored["parser_version"] = 2
+    stored["parser_version"] = 3
     _detail_memory[url] = stored
     try:
         from app.db import save_tender_detail_cache
@@ -1375,7 +1439,8 @@ def _with_opportunity(item: dict) -> dict:
     if not comparison.get("comparable"):
         return enriched
     discount = comparison.get("discount_pct")
-    if discount is not None and discount < -95:
+    partial = bool(item.get("partial_sale")) or _is_partial_sale(item.get("title") or "")
+    if discount is not None and (discount < -95 or (partial and discount > 90)):
         enriched["price_per_m2"] = price_per_m2
         enriched["rcn_note"] = "Cena lub powierzchnia wymaga sprawdzenia w ogłoszeniu"
         return enriched

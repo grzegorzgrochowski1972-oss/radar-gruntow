@@ -712,3 +712,100 @@ def test_tender_stats_count_comparable_items(monkeypatch):
     assert body["items"][0]["rcn_transactions"] == 4
     reset_tender_cache()
 
+
+GLOSKOW_TITLE = (
+    "Sprzedaż części nieruchomości gruntowej niezabudowanej położonej w Głoskowie, "
+    "oznaczonej jako działka..."
+)
+GLOSKOW_TEXT = (
+    "ogłasza przetarg pisemny ograniczony na sprzedaż części nieruchomości gruntowej "
+    "niezabudowanej (dalej „nieruchomości”), położonej w Głoskowie, oznaczonej jako "
+    "działka ew. 241/7 o powierzchni 321m.kw. , dla której Sąd Rejonowy w Piasecznie "
+    "prowadzi księgę wieczystą. Cena wywoławcza nieruchomości wynosi: 73.800,00 zł. "
+    "Nieruchomości Trzeci przetarg na sprzedaż części nieruchomości gruntowej działka "
+    "ew. 539/8 o powierzchni 0,0131 ha oraz dz. ew. 539/10 o powierzchni 1,1395 ha"
+)
+TRZECI_TITLE = "Trzeci przetarg na sprzedaż części nieruchomości gruntowej działka ew. 539/8 o..."
+TRZECI_TEXT = (
+    "ogłasza trzeci przetarg pisemny nieograniczony na sprzedaż części nieruchomości "
+    "gruntowej niezabudowanej (dalej „nieruchomości”) , położonej w obrębie 3 m. Piaseczno, "
+    "oznaczonej jako działka ew. 539/8 o powierzchni 0,0131ha oraz dz. ew. 539/10 o "
+    "powierzchni 1,1395ha dla których Sąd Rejonowy w Piasecznie prowadzi księgę wieczystą. "
+    "Cena wywoławcza nieruchomości wynosi: 11.808.000,00 zł."
+)
+CZWARTY_TITLE = "Czwarty przetarg na sprzedaż części nieruchomości gruntowej działka ew. 539/8 o..."
+CZWARTY_TEXT = (
+    "Ogłasza czwarty przetarg pisemny nieograniczony na sprzedaż położonych w obrębie 3 m. Piaseczno, "
+    "części nieruchomości gruntowej niezabudowanej oznaczonej jako działka ew. 539/8 o powierzchni 0,0131ha, "
+    "dla której Sąd Rejonowy w Piasecznie prowadzi księgę wieczystą nr WA1I/00003626/5 oraz nieruchomości "
+    "gruntowej oznaczonej jako dz. ew. 539/10 o powierzchni 1,1395ha, dla której Sąd Rejonowy prowadzi "
+    "księgę wieczystą nr WA1I/00061816/8, zwanych dalej łącznie „nieruchomościami”. "
+    "Sprzedaż obu ww działek ewidencyjnych łącznie w jednym przetargu. "
+    "Cena wywoławcza obu nieruchomości łącznie wynosi : 11.808.000,00 zł. "
+    "Nieruchomości Sprzedaż części nieruchomości w Głoskowie, działka ew. 241/7 o powierzchni 321m.kw."
+)
+
+
+def test_partial_parcel_sale_uses_the_sold_part_area():
+    from app.tenders import _sold_area_m2
+
+    assert _sold_area_m2(GLOSKOW_TITLE, GLOSKOW_TEXT) == 321.0
+    assert _sold_area_m2(TRZECI_TITLE, TRZECI_TEXT) == 11526.0
+    assert _sold_area_m2(CZWARTY_TITLE, CZWARTY_TEXT) == 11526.0
+    ambiguous = (
+        "ogłasza sprzedaż części działki. Powierzchnia części wymaga sprawdzenia w ogłoszeniu. "
+        "Cena wywoławcza nie została podana. "
+        "Inna działka ew. 10/1 o powierzchni 0,5000 ha oraz działka ew. 10/2 o powierzchni 0,7000 ha"
+    )
+    assert _sold_area_m2("Sprzedaż części działki w Głoskowie", ambiguous) is None
+
+
+def test_partial_sale_discount_above_90_needs_checking(monkeypatch):
+    from app.tenders import _with_opportunity
+
+    monkeypatch.setattr(
+        "app.tenders._rcn_lookup_impl",
+        lambda item: {
+            "ready": True,
+            "median_per_m2": 300,
+            "transactions": 9,
+            "label": "mediana RCN",
+        },
+    )
+    result = _with_opportunity(
+        {
+            "title": GLOSKOW_TITLE,
+            "price_total": 73800,
+            "area_m2": 11526,
+            "partial_sale": True,
+            "teryt": "141802_5.0001.241/7",
+            "gmina": "Piaseczno",
+        }
+    )
+    assert result["discount_pct"] is None
+    assert result["is_opportunity"] is None
+    assert result["rcn_note"] == "Cena lub powierzchnia wymaga sprawdzenia w ogłoszeniu"
+
+
+def test_failed_detail_fetch_is_not_cached(monkeypatch):
+    from app.tenders import _cached_detail, _enrich_one, reset_tender_cache
+
+    reset_tender_cache()
+
+    def fail(url):
+        raise RuntimeError("pusta odpowiedź")
+
+    monkeypatch.setattr("app.tenders._http_get", fail)
+    monkeypatch.setattr("app.tenders.wait_for_host", lambda url: None)
+    item = {
+        "title": CZWARTY_TITLE,
+        "url": "https://piaseczno.eu/czwarty-przetarg-test",
+        "price_total": None,
+        "area_m2": None,
+    }
+    enriched = _enrich_one(item)
+    assert enriched["price_total"] is None
+    assert enriched["area_m2"] is None
+    assert _cached_detail(item["url"]) is None
+    reset_tender_cache()
+
