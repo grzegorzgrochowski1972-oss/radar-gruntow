@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="pl" class="font-size-normal">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="description" content="">
+    <meta name="author" content="">
+    <link rel="icon" href="https://eto.um.warszawa.pl/favicon.ico">
+
+        <link rel="alternate" hreflang="pl" type="application/rss+xml" href="https://eto.um.warszawa.pl/category/158/rss-feed" title="Sprzedaż">
+
+    <title>Sprzedaż - ETO</title>
+
+    <!-- Bootstrap -->
+    <link href="https://eto.um.warszawa.pl/resources/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://eto.um.warszawa.pl/resources/css/fonts.css" rel="stylesheet">
+    <link href="https://eto.um.warszawa.pl/resources/css/custom-list.css" rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link href="https://eto.um.warszawa.pl/resources/css/font-awesome.min.css" rel="stylesheet">
+
+    <!-- Custom styles -->
+    <link href="https://eto.um.warszawa.pl/resources/frontend/css/app.css" rel="stylesheet">
+            <link href="https://eto.um.warszawa.pl/resources/frontend/css/app-normal.css" rel="stylesheet">
+    
+    <style>
+
+                .navbar::after {
+        background-color: #cc3333;
+        border-top-color: #ff9900;
+    }
+    .navbar-default .navbar-toggle {
+        background-color: #ff9900;
+    }
+    .navbar-default .navbar-toggle:focus, .navbar-default .navbar-toggle:hover {
+        background-color: #cc3333;
+    }
+    header {
+        border-bottom: 34px solid #cc3333;
+        background-color: #ff9900;
+        padding-bottom: 7px;
+    }
+    .navbar .btn,
+    .box.category-kind-announcement .box-info,
+    .categories-navigation.category-kind-announcement .nav-category-bg,
+    .rss-subscribe .button-background,
+    .categories-navigation .announcement-send,
+    #sendByEmailModal .modal-icon-bg,
+    #sendByEmailModal .modal-footer .btn {
+        background: #ff9900;
+    }
+    .categories-navigation .nav-left,
+    .categories-navigation.category-kind-tree_item .nav-category-bg,
+    .btn:hover,
+    .categories-navigation .announcement-send:hover,
+    .btn-default.active:hover,
+    .navbar .btn:focus,
+    .navbar a:not(.navbar-brand):focus{
+        background: #cc3333!important;
+    }
+    .box.category-kind-announcement {
+        border-color: #ff9900;
+    }
+    .navbar-form input {
+        border-bottom-color: #cc3333;
+    }
+    .navbar-form input.form-control:focus {
+        border-bottom-color: #ff9900;
+    }
+    </style>
+
+</head>
+
+<body class="font-size-normal ">
+    <span class="sr-only sr-only-focusable" tabindex="0">Linki ułatwień dostępu</span>
+    <a class="skip-to-content-link" href="#listContainer">Przejdź do treści</a>
+     <a class="skip-to-content-link" href="#headerContainer">Przejdź do nagłówka</a>      <a class="skip-to-content-link" href="#footerContainer">Przejdź do stopki</a> 
+    <header class="custom-header" id="headerContainer">
+        <nav class="custom-header_nav navbar navbar-default navbar-fixed-top">
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="navbar-header col-lg-3">
+                        <button type="button" class="navbar-toggle collapsed" data-toggle="collapse"
+                                data-target="#navbar" aria-expanded="false" aria-controls="navbar" tabindex="0">
+                            <span class="sr-only">Przełącz menu</span>
+                            <span class="icon-bar"></span>
+                            <span class="icon-bar"></span>
+                            <span class="icon-bar"></span>
+                        </button>
+                            <a class="navbar-brand logo" href="https://eto.um.warszawa.pl">
+                                <span class="sr-only">Miasto stołeczne Warszawa</span></a>
+                        <h1 style="display: inline;">
+                            <a class="navbar-brand" href="https://eto.um.warszawa.pl">
+                                Elektroniczna<br />Tablica<br />Ogłoszeń
+                            </a>
+                        </h1>
+                    </div>
+                    <div id="navbar" class="navbar-collapse collapse">
+                        <div class="col col-md-5">
+                            <form class="navbar-form" id="search-form" role="search"
+                                  action="https://eto.um.warszawa.pl/announcement/search">
+                                <input type="hidden" name="category"
+                                       value="158">
+                                <div class="row">
+                                    <div class="form-group col-xs-10">
+                                        <label class="hideLabel"
+                                               for="mainSearch">Szukana treść</label>
+                                        <input type="search" class="form-control custom-header_nav_search"
+                                               role="searchbox"
+                                               id="mainSearch"
+                                               placeholder="Szukana treść"
+                                               value=""
+                                               name="q"
+                                               style="width: 98%"/>
+                                    </div>
+                                    <div class="col-xs-1 text-left">
+                                        <button type="submit" class="btn btn-default custom-header_nav_button"><span
+                                                    class="fa fa-search"></span><span
+                                                    class="sr-only">Szukaj</span></button>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-xs-12 text-left" style="padding-right: 0px;">
+                                        <div class="checkbox" style="margin-right: 14px;">
+                                            <input type="checkbox" name="infile" id="infile" value="1"
+                                                    />
+                                            <label for="infile">szukaj również w załącznikach tekstowych</label>
+                                        </div>
+                                        <div class="checkbox">
+                                            <input type="checkbox" name="allcat" id="allcat" value="1"
+                                                   />
+                                            <label for="allcat">szukaj w całym ETO</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="col-md-4">
+                            <ul class="nav navbar-nav navbar-right">
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                                                <li>
+                                    <div class="navbar-btn">&nbsp;
+                                        <a href="https://eto.um.warszawa.pl/wcag/sign_language"
+                                           class="btn btn-default custom-header_nav_button btn-with-svg"
+                                        >
+                                            <div>
+                                                <svg id="svg" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     style="width: 100%;height: auto" viewBox="0, 0, 400,400">
+    <g id="svgg">
+        <path
+                d="M132.103 75.977 C 131.152 76.669,130.457 77.492,128.664 80.047 C 126.872 82.600,125.398 84.256,124.197 85.065 C 123.261 85.695,122.646 86.390,119.707 90.140 C 115.539 95.458,114.826 96.281,111.132 100.042 C 104.809 106.481,103.210 108.642,99.233 116.120 C 95.975 122.246,95.231 123.343,91.347 127.736 C 89.444 129.889,88.244 131.797,86.249 135.844 C 82.279 143.898,80.609 148.465,76.941 161.301 C 73.555 173.150,71.678 177.524,67.018 184.427 C 63.664 189.396,62.050 190.724,55.200 194.152 C 53.329 195.088,51.799 195.911,51.799 195.981 C 51.799 196.050,51.651 197.402,51.471 198.985 C 49.341 217.728,52.194 236.300,59.509 251.291 C 61.209 254.776,64.179 259.689,64.828 260.090 C 64.915 260.144,66.571 259.304,68.507 258.223 C 82.183 250.590,89.666 248.260,101.227 248.037 C 106.529 247.934,107.947 248.092,112.226 249.262 C 119.095 251.140,122.996 251.015,128.920 248.729 C 130.028 248.301,133.068 247.208,135.675 246.301 C 138.282 245.394,142.852 243.716,145.832 242.573 C 153.841 239.501,157.924 238.194,163.013 237.076 C 168.660 235.834,169.197 235.687,173.647 234.165 L 177.425 232.873 179.081 230.976 C 182.017 227.615,182.795 226.119,184.323 220.906 C 185.911 215.485,186.252 214.575,188.355 210.157 C 192.384 201.688,192.850 198.928,190.474 197.602 L 189.644 197.138 190.115 195.567 C 191.501 190.952,191.888 187.922,191.702 183.157 C 191.627 181.248,191.552 178.354,191.534 176.725 C 191.483 172.014,191.034 171.105,187.331 168.209 C 186.106 167.251,183.314 165.055,181.126 163.330 C 168.368 153.270,164.203 150.649,160.768 150.523 C 147.768 150.044,134.386 152.426,130.187 155.968 C 129.854 156.249,129.442 156.594,129.273 156.736 C 128.878 157.066,129.837 154.340,130.298 153.822 C 131.837 152.095,147.602 140.265,151.582 137.851 L 153.019 136.979 155.096 136.883 C 156.238 136.831,159.268 136.707,161.828 136.609 C 167.131 136.405,170.238 136.171,171.784 135.859 C 173.047 135.604,172.598 135.331,176.274 138.593 C 185.255 146.564,190.510 148.476,195.006 145.412 C 197.137 143.959,199.048 141.641,199.854 139.531 L 200.127 138.815 199.471 137.952 C 198.321 136.440,194.724 133.694,190.944 131.444 C 189.066 130.326,187.917 129.366,184.765 126.284 C 179.281 120.921,177.415 120.345,164.452 120.016 C 161.193 119.934,157.948 119.783,157.239 119.682 C 153.886 119.203,138.646 124.141,129.026 128.824 C 127.139 129.743,125.639 130.421,125.695 130.331 C 125.751 130.241,128.209 128.347,131.159 126.123 C 138.394 120.666,140.960 118.548,144.029 115.497 L 146.627 112.914 149.700 111.960 C 153.726 110.711,156.764 109.579,159.882 108.164 C 163.475 106.534,165.310 106.030,171.562 104.952 C 181.378 103.261,185.096 100.676,185.328 95.383 C 185.543 90.456,182.475 89.098,174.185 90.454 C 168.942 91.311,166.989 91.564,163.678 91.812 C 159.375 92.135,156.646 93.019,147.411 97.083 C 136.567 101.854,131.791 104.747,122.381 112.242 C 116.590 116.855,114.124 118.581,113.795 118.253 C 113.249 117.707,118.987 109.953,128.727 98.073 C 130.035 96.478,131.771 94.345,132.585 93.333 C 133.399 92.322,134.677 90.770,135.424 89.886 C 136.171 89.001,137.066 87.712,137.412 87.020 C 139.850 82.151,135.644 73.402,132.103 75.977 M328.058 142.058 C 315.265 149.495,307.830 152.096,297.672 152.686 C 291.781 153.028,287.406 152.644,282.184 151.328 C 276.092 149.792,271.782 150.207,265.002 152.982 C 263.512 153.592,260.427 154.718,258.146 155.485 C 255.865 156.252,252.135 157.580,249.857 158.435 C 240.250 162.042,237.407 162.925,231.570 164.117 C 225.648 165.327,223.717 165.856,220.375 167.183 L 218.325 167.998 217.034 169.574 C 213.182 174.278,212.909 174.786,211.235 180.364 C 210.162 183.936,209.306 186.154,207.574 189.847 C 203.173 199.232,202.741 202.804,205.882 203.851 C 206.008 203.893,205.861 204.623,205.445 206.020 C 204.032 210.762,203.849 212.983,204.109 222.260 C 204.305 229.275,204.529 229.924,207.564 232.276 C 230.149 249.778,231.311 250.530,235.756 250.528 C 250.171 250.522,259.512 248.769,265.116 245.018 C 266.781 243.904,266.755 243.887,266.167 245.692 L 265.694 247.144 262.980 249.302 C 256.389 254.544,247.327 261.122,244.228 262.917 L 242.777 263.756 238.739 263.915 C 230.643 264.234,223.936 264.812,223.092 265.264 C 222.780 265.431,222.630 265.315,219.373 262.375 C 213.221 256.822,208.685 254.264,204.978 254.256 C 201.560 254.248,197.663 257.269,196.121 261.121 L 195.672 262.242 196.312 263.085 C 197.307 264.395,199.644 266.234,203.976 269.116 C 207.807 271.665,208.069 271.876,211.175 274.903 C 216.676 280.264,217.752 280.585,231.062 280.828 C 235.298 280.906,239.007 281.023,239.304 281.088 C 241.962 281.671,257.061 276.664,266.419 272.096 C 268.595 271.034,270.275 270.287,270.151 270.436 C 270.028 270.584,267.667 272.409,264.905 274.491 C 256.638 280.722,253.240 283.520,250.670 286.211 L 249.259 287.688 245.620 288.902 C 241.692 290.213,238.589 291.428,235.379 292.913 C 233.070 293.980,231.885 294.306,225.138 295.731 C 217.080 297.432,214.877 298.244,212.869 300.252 C 209.821 303.300,209.434 307.172,211.935 309.607 C 213.587 311.217,216.041 311.354,222.852 310.219 C 227.768 309.400,229.850 309.125,232.639 308.926 C 236.527 308.649,239.751 307.594,248.943 303.589 C 259.962 298.788,263.884 296.368,273.889 288.196 C 279.647 283.493,281.530 282.140,281.859 282.469 C 282.431 283.041,278.069 289.234,270.256 298.942 C 263.666 307.129,262.844 308.138,261.506 309.675 C 257.190 314.634,256.486 317.559,258.568 321.887 C 260.901 326.737,263.237 326.387,267.233 320.591 C 269.131 317.837,269.992 316.846,271.193 316.031 C 272.308 315.273,272.994 314.508,276.876 309.686 C 280.435 305.267,281.949 303.576,285.738 299.788 C 291.015 294.513,292.692 292.155,296.711 284.354 C 299.612 278.724,300.613 277.229,303.665 273.974 C 309.056 268.223,313.497 258.248,318.473 240.711 C 322.173 227.672,323.886 223.548,328.516 216.531 C 331.451 212.082,333.542 210.379,340.091 207.102 L 343.920 205.186 344.035 204.208 C 346.473 183.467,343.823 165.199,336.101 149.496 C 334.230 145.692,331.138 140.463,330.790 140.516 C 330.730 140.525,329.501 141.219,328.058 142.058 M158.697 170.550 C 162.691 173.889,167.945 176.894,172.323 178.344 C 173.115 178.606,173.778 178.828,173.798 178.838 C 173.817 178.847,174.099 179.881,174.422 181.134 C 176.063 187.478,178.716 193.223,181.216 195.844 L 182.124 196.796 180.737 197.890 C 175.827 201.765,172.220 206.228,169.442 211.861 C 167.658 215.479,167.959 215.269,165.180 214.831 C 156.568 213.473,148.619 214.232,141.060 217.132 C 140.947 217.176,140.675 216.849,140.443 216.392 C 138.448 212.462,135.579 209.102,128.859 202.828 C 124.806 199.044,124.673 198.332,126.703 191.293 C 128.715 184.315,129.234 183.218,131.548 181.041 C 134.785 177.997,137.225 176.694,142.010 175.454 C 146.864 174.197,150.134 172.925,154.803 170.478 C 156.014 169.843,157.042 169.314,157.088 169.301 C 157.135 169.288,157.859 169.850,158.697 170.550 M256.675 186.712 C 258.835 190.114,261.254 192.929,264.634 195.974 C 271.078 201.777,271.186 202.112,269.028 209.575 C 267.037 216.461,266.408 217.799,264.260 219.730 C 261.368 222.330,258.051 224.295,255.269 225.057 C 249.177 226.725,247.373 227.408,242.307 229.961 L 238.570 231.843 237.567 230.933 C 233.590 227.328,224.233 221.921,221.969 221.921 C 221.895 221.921,221.692 221.293,221.520 220.525 C 220.197 214.636,217.157 207.981,214.510 205.180 L 213.646 204.265 214.101 203.910 C 219.617 199.604,222.992 195.549,226.150 189.433 C 228.105 185.648,227.858 185.829,230.554 186.216 C 238.788 187.398,244.482 186.931,252.137 184.442 L 254.846 183.562 255.411 184.587 C 255.722 185.150,256.290 186.107,256.675 186.712 "
+                stroke="none" fill="currentColor" fill-rule="evenodd"></path>
+
+    </g>
+</svg>                                            </div><span
+                                                    class="sr-only">informacja o stronie w Polskim Języku Migowym</span>
+                                        </a>
+                                    </div>
+                                </li>
+                                                                                                <li>
+                                    <div class="navbar-btn">&nbsp;
+                                        <a href="https://eto.um.warszawa.pl/wcag/easy_to_read"
+                                           class="btn btn-default custom-header_nav_button btn-with-svg"
+                                        >
+                                            <div>
+                                                <svg id="svg" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     style="width: 100%;height: auto" viewBox="0, 0, 400,400">
+    <g id="svgg">
+        <path
+                d="M197.400 70.433 C 191.610 71.708,189.788 72.251,186.400 73.714 C 160.133 85.054,143.607 117.678,146.778 151.931 C 147.050 154.863,147.161 157.372,147.025 157.508 C 146.747 157.786,137.105 156.894,124.600 155.432 C 111.930 153.951,97.372 151.017,84.867 147.425 C 76.234 144.946,70.433 143.173,69.025 142.585 C 64.860 140.844,61.131 142.898,60.621 147.213 C 60.478 148.416,60.415 186.422,60.481 231.671 L 60.600 313.941 61.436 315.071 C 62.357 316.315,65.150 317.932,71.806 321.074 C 90.897 330.088,102.599 333.224,129.000 336.401 C 156.116 339.663,185.000 344.832,197.000 348.569 C 199.527 349.356,201.659 349.358,204.200 348.576 C 216.694 344.733,245.092 339.647,272.200 336.397 C 299.019 333.182,311.360 329.810,330.630 320.430 C 337.052 317.304,338.854 316.249,339.630 315.160 L 340.600 313.800 340.717 230.600 C 340.799 173.050,340.705 146.949,340.412 145.937 C 339.340 142.222,336.110 141.200,331.000 142.961 C 321.505 146.231,300.911 151.719,294.800 152.607 C 293.810 152.751,291.282 153.216,289.182 153.641 C 284.091 154.672,255.419 157.966,255.039 157.564 C 254.955 157.474,255.212 155.510,255.612 153.200 C 262.491 113.463,244.402 77.786,213.952 71.031 C 209.040 69.942,200.957 69.649,197.400 70.433 M211.523 81.618 C 236.988 87.189,251.857 120.758,244.020 154.980 C 242.986 159.495,244.053 158.942,233.600 160.385 C 223.537 161.775,219.248 162.492,208.175 164.637 L 200.551 166.113 193.175 164.657 C 189.119 163.856,184.000 162.920,181.800 162.577 C 179.600 162.233,177.080 161.795,176.200 161.602 C 175.320 161.409,171.720 160.878,168.200 160.423 C 159.035 159.238,159.210 159.278,158.824 158.264 C 156.243 151.474,157.067 133.124,160.471 121.600 C 168.611 94.041,190.381 76.992,211.523 81.618 M178.080 115.184 C 175.152 117.022,173.529 123.140,175.021 126.713 C 178.027 133.908,186.346 131.507,187.089 123.229 C 187.672 116.738,182.691 112.290,178.080 115.184 M220.155 121.162 C 217.498 122.782,216.200 125.912,216.493 129.997 C 217.149 139.170,227.008 139.464,228.836 130.365 C 230.212 123.513,225.132 118.127,220.155 121.162 M183.200 144.205 C 183.200 144.985,185.119 148.906,186.314 150.567 C 193.871 161.073,210.616 161.841,215.832 151.920 C 216.631 150.400,216.568 150.319,215.067 150.946 C 206.884 154.365,194.167 152.290,186.097 146.219 C 184.503 145.020,183.200 144.114,183.200 144.205 M76.400 156.434 C 97.487 162.490,110.907 165.115,131.546 167.221 C 154.832 169.597,173.600 172.022,182.400 173.793 C 184.050 174.125,187.455 174.751,189.966 175.184 C 192.477 175.617,194.682 176.122,194.867 176.307 C 195.363 176.803,195.097 336.615,194.600 336.538 C 194.380 336.504,190.060 335.570,185.000 334.463 C 167.639 330.663,157.515 328.916,140.600 326.803 C 124.400 324.778,115.043 323.542,113.400 323.210 C 112.520 323.031,109.910 322.508,107.600 322.047 C 97.737 320.078,78.850 313.135,72.404 309.110 C 71.572 308.590,71.069 155.175,71.900 155.214 C 72.065 155.222,74.090 155.771,76.400 156.434 M329.501 232.072 L 329.400 308.945 323.000 311.924 C 304.732 320.429,295.994 322.526,261.800 326.609 C 257.180 327.161,252.500 327.788,251.400 328.004 C 250.300 328.220,246.880 328.758,243.800 329.200 C 235.145 330.443,212.867 334.854,208.408 336.207 C 207.036 336.623,206.546 336.639,206.314 336.275 C 205.872 335.579,205.923 176.495,206.366 176.221 C 206.925 175.875,225.582 172.599,234.800 171.228 C 242.860 170.029,247.036 169.552,270.200 167.187 C 276.580 166.536,282.700 165.826,283.800 165.609 C 284.900 165.392,288.140 164.860,291.000 164.427 C 299.089 163.202,314.770 159.477,325.400 156.253 C 327.160 155.719,328.825 155.264,329.101 155.241 C 329.501 155.208,329.582 170.686,329.501 232.072 M307.846 178.077 C 301.297 181.749,279.442 187.217,269.000 187.797 C 259.549 188.322,245.835 189.927,241.600 191.004 C 240.390 191.312,237.330 192.022,234.800 192.581 C 232.270 193.140,228.310 194.109,226.000 194.735 L 221.800 195.872 221.690 201.936 C 221.602 206.769,221.687 208.000,222.111 208.000 C 222.403 208.000,224.523 207.366,226.821 206.591 C 237.947 202.840,249.028 200.506,262.000 199.182 C 272.385 198.122,283.426 196.288,289.800 194.563 C 295.429 193.040,308.005 188.922,308.512 188.435 C 309.290 187.688,308.644 177.630,307.846 178.077 M137.302 186.487 C 135.927 187.151,135.613 189.041,136.071 193.899 C 136.965 203.380,135.342 208.804,130.499 212.519 C 123.846 217.622,121.017 220.149,113.187 227.983 C 108.450 232.722,103.791 237.476,102.835 238.548 L 101.096 240.495 90.648 240.348 L 80.200 240.200 78.924 242.793 C 74.625 251.532,73.664 263.949,76.370 275.800 C 78.154 283.615,76.712 282.798,88.749 282.812 L 99.000 282.825 100.231 284.512 C 110.776 298.968,112.089 300.315,119.028 303.800 C 122.960 305.775,125.043 305.947,128.738 304.604 L 131.676 303.535 137.412 306.199 C 149.150 311.649,157.200 309.663,157.200 301.318 C 157.200 300.780,157.696 300.470,159.100 300.132 C 166.478 298.358,170.129 294.757,169.477 289.897 C 169.286 288.475,169.366 288.331,170.737 287.623 C 174.661 285.597,176.936 281.578,176.746 277.009 C 176.624 274.094,176.627 274.084,178.158 272.544 C 183.397 267.270,182.574 259.741,176.041 253.185 C 169.960 247.083,165.843 244.941,150.300 239.792 C 143.549 237.555,143.755 237.818,146.453 234.866 C 156.825 223.517,160.439 206.719,154.499 197.469 C 149.460 189.624,141.430 184.496,137.302 186.487 M142.848 190.858 C 151.806 195.632,155.599 204.986,152.882 215.600 C 150.920 223.263,148.995 226.598,142.118 234.246 C 137.624 239.245,137.674 239.303,150.200 243.510 C 170.116 250.199,178.511 256.658,177.920 264.837 C 177.289 273.561,163.164 275.711,150.800 268.966 C 150.250 268.666,147.910 267.590,145.600 266.575 C 135.645 262.199,136.124 262.649,137.218 258.712 C 139.146 251.769,148.037 252.319,159.509 260.093 C 161.796 261.643,163.350 261.510,163.522 259.750 C 163.659 258.335,161.750 256.913,155.400 253.702 C 143.536 247.703,135.088 249.890,133.518 259.367 C 133.101 261.885,132.984 262.094,131.599 262.801 C 128.820 264.218,126.000 268.773,126.000 271.843 C 126.000 272.400,125.485 273.608,124.855 274.528 C 123.424 276.617,123.311 276.996,122.825 281.331 C 122.483 284.382,122.266 285.047,121.231 286.225 C 119.706 287.962,119.055 290.377,119.319 293.315 C 119.569 296.096,119.797 296.400,123.167 298.430 C 127.139 300.822,127.518 301.154,126.798 301.610 C 125.584 302.377,123.039 302.019,120.600 300.738 C 115.020 297.806,113.112 296.028,107.800 288.806 C 106.480 287.012,104.312 284.161,102.982 282.472 L 100.564 279.400 90.892 279.542 L 81.221 279.684 80.829 278.742 C 77.158 269.924,77.678 252.822,81.866 244.679 L 82.443 243.557 92.873 243.627 L 103.303 243.697 104.341 242.349 C 108.617 236.790,126.126 219.994,131.715 216.089 C 138.713 211.200,140.884 204.260,139.346 191.700 C 139.029 189.117,139.410 189.025,142.848 190.858 M305.400 201.235 C 288.006 207.703,280.653 209.300,262.264 210.605 C 249.940 211.479,242.632 212.719,228.221 216.380 C 224.713 217.271,221.788 218.000,221.721 218.000 C 221.655 218.000,221.600 220.790,221.600 224.200 C 221.600 227.610,221.645 230.399,221.700 230.398 C 221.755 230.398,224.320 229.579,227.400 228.579 C 235.319 226.008,244.439 223.797,251.200 222.809 C 254.390 222.342,257.360 221.882,257.800 221.787 C 258.240 221.691,262.240 221.250,266.688 220.808 C 280.255 219.457,295.163 215.922,307.500 211.130 L 308.800 210.625 308.800 205.312 C 308.800 202.391,308.755 200.010,308.700 200.022 C 308.645 200.035,307.160 200.580,305.400 201.235 M306.417 223.031 C 294.083 228.382,279.917 231.630,264.681 232.601 C 250.304 233.518,234.565 236.299,223.500 239.878 L 221.600 240.492 221.600 246.613 L 221.600 252.734 225.700 251.389 C 237.010 247.680,245.573 245.619,253.800 244.628 C 256.660 244.284,260.350 243.822,262.000 243.603 C 263.650 243.384,267.430 242.928,270.400 242.591 C 281.440 241.336,292.405 238.720,304.400 234.480 L 308.600 232.996 308.712 227.698 C 308.834 221.886,308.873 221.966,306.417 223.031 M143.300 269.445 C 158.303 276.232,159.991 276.683,167.801 275.986 C 170.001 275.789,172.115 275.622,172.500 275.614 C 173.088 275.602,173.200 275.972,173.200 277.921 C 173.200 284.011,166.440 287.116,155.568 286.020 C 152.296 285.690,151.707 285.451,143.600 281.162 C 140.850 279.707,136.620 277.478,134.200 276.208 C 128.748 273.349,129.085 273.703,129.604 271.364 C 130.303 268.217,132.314 265.862,134.500 265.632 C 134.664 265.614,138.624 267.330,143.300 269.445 M304.400 268.242 C 288.941 273.946,280.243 275.944,267.200 276.785 C 251.683 277.786,242.459 279.285,227.000 283.316 L 221.800 284.672 221.690 290.966 C 221.629 294.428,221.719 297.182,221.890 297.086 C 223.122 296.396,236.093 292.509,241.600 291.180 C 245.640 290.205,255.882 288.663,264.109 287.793 C 280.281 286.081,296.527 282.317,307.454 277.752 L 308.800 277.189 308.800 271.995 C 308.800 269.138,308.665 266.809,308.500 266.820 C 308.335 266.831,306.490 267.471,304.400 268.242 M133.747 279.962 C 137.076 281.701,141.669 284.127,143.954 285.354 C 151.158 289.220,151.665 289.356,159.200 289.465 L 165.800 289.560 165.921 290.924 C 166.093 292.868,164.599 294.475,161.446 295.738 C 155.109 298.274,153.106 297.827,138.000 290.505 C 133.930 288.532,129.550 286.421,128.266 285.814 L 125.932 284.710 126.198 282.255 C 126.499 279.470,127.118 276.800,127.462 276.800 C 127.589 276.800,130.417 278.223,133.747 279.962 M132.267 291.632 C 136.410 293.630,141.240 295.958,143.000 296.806 C 144.760 297.653,147.820 298.881,149.800 299.535 C 154.049 300.938,154.650 301.992,152.506 304.286 C 150.087 306.876,146.258 306.467,138.561 302.797 C 135.796 301.479,133.409 300.400,133.256 300.400 C 132.724 300.400,123.397 294.380,122.900 293.716 C 122.207 292.790,122.287 291.688,123.189 289.700 C 124.169 287.542,123.481 287.396,132.267 291.632 M306.000 289.865 C 298.615 292.642,291.043 295.057,284.800 296.628 C 280.731 297.651,271.726 298.800,263.132 299.393 C 249.988 300.299,242.626 301.506,229.600 304.891 C 226.190 305.778,222.995 306.591,222.500 306.698 C 221.614 306.890,221.600 306.988,221.600 313.093 C 221.600 318.817,221.654 319.276,222.300 319.069 C 222.685 318.946,225.070 318.176,227.600 317.359 C 239.834 313.405,248.600 311.710,268.600 309.431 C 277.516 308.415,286.212 306.769,292.400 304.928 C 297.515 303.406,307.730 300.023,308.312 299.658 C 308.695 299.418,308.796 298.024,308.712 294.113 L 308.600 288.888 306.000 289.865 "
+                stroke="none" fill="currentColor" fill-rule="evenodd"></path>
+    </g>
+</svg>                                            </div><span
+                                                    class="sr-only">informacja o stronie w ETR – tekście łatwym do czytania i rozumienia</span>
+                                        </a>
+                                    </div>
+                                </li>
+                                                                <li>
+                                    <div class="navbar-btn">&nbsp;
+                                        <a href="https://eto.um.warszawa.pl/contrast"
+                                           class="btn btn-default custom-header_nav_button">
+                                            <span class="fa fa-adjust"></span><span
+                                                    class="sr-only">Ustaw wysoki kontrast</span>
+                                        </a>
+                                    </div>
+                                </li>
+                                <li>
+                                    <div class="navbar-btn">&nbsp;
+                                        <a href="https://eto.um.warszawa.pl/font-size/1"
+                                           class="custom-header_nav_button btn btn-default active">
+                                            A<span class="sr-only">Ustaw rozmiar czcionki na poziomie standardowym</span>
+                                        </a>
+                                        <a href="https://eto.um.warszawa.pl/font-size/2"
+                                           class="custom-header_nav_button btn btn-default">
+                                            A<sup>+</sup><span class="sr-only">Ustaw rozmiar czcionki na duży</span>
+                                        </a>
+                                        <a href="https://eto.um.warszawa.pl/font-size/3"
+                                           class="custom-header_nav_button btn btn-default">
+                                            A<sup>++</sup><span
+                                                    class="sr-only">Ustaw rozmiar czcionki na wielki</span>
+                                        </a>
+                                    </div>
+                                </li>
+                                                                <li>
+                                    <p class="navbar-text app-timer" style="margin-left: 10px">
+                                        <span class="sr-only">Aktualna godzina i data</span>
+                                        <span class="nav-time"
+                                              id="appTime">12:34:13</span>
+                                        <span class="nav-date"
+                                              id="appDate">29.12.2026</span>
+                                    </p>
+                                </li>
+                                                                <li>
+                                    <div class="right-bg"></div>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div><!--/.nav-collapse -->
+            </div>
+        </nav>
+    </header>
+<main id="content">
+    <div class="container-fluid custom-main" id="mainContent">
+            <div class="announcements background-container display-style-list">
+        <div class="row categories-navigation category-kind-announcement custom-main_announcement_bar">
+            <div class="col-lg-1 col-md-2 col-sm-2 col-xs-3 no-padding" style="min-width: 80px">
+                                    <a href="https://eto.um.warszawa.pl/category/147" class="nav-left custom-main_announcement_bar_back"><i class="fa fa-arrow-left nav-graphic" aria-hidden="true"></i><span class="sr-only">Powrót do poprzedniej strony</span></a>
+                            </div>
+            <div class="col-lg-1 col-md-2 col-sm-2 col-xs-3">
+                <div class="nav-category-label">
+                    <div class="nav-category-bg custom-main_announcement_bar_icon">
+                        <span class="category-graphic custom-main_announcement_bar_icon" ></span>                    </div>
+                </div>
+            </div>
+            <div class="col-lg-7 col-md-5 col-sm-8 col-xs-12">
+                <h2 class="category-title custom-main_announcement_bar_text"><span>Sprzedaż</span></h2>
+            </div>
+                        <div class="pull-right rss-subscribe">
+                <a href="https://eto.um.warszawa.pl/category/158/rss-feed">
+                    <span class="button-background custom-main_announcement_bar_rss_icon">
+                        <span class="fa fa-rss"></span>
+                    </span>
+                    <span class="button-title custom-main_announcement_bar_rss_text">
+                        Subskrybuj<br >RSS kategorii                    </span>
+                </a>
+            </div>
+                    </div>
+
+        <div class="row" id="listContainer">
+                                                                    <ul class="list-unstyled">
+                            <li>
+                <div class="col-lg-12 row-even custom-main_announcement_element" style="; margin-bottom: 20px">
+                    
+                                                                    <a href="https://eto.um.warszawa.pl/category/158/announcement/167927"
+                           class="announcement-link">
+                            <div class="box category-kind-announcement  custom-main_announcement_element_link"
+                                 style="" data-id="167927" data-title="Informacja o wyniku przetargu ustnego nieograniczonego na sprzedaż części nieruchomości położonej przy ul. Krzemienieckiej oznaczonej jako dz. 10/3 oraz 14/13 w obrębie 7-04-13">
+                                <div class="box-info custom-main_announcement_element_info" style="">
+                                    <span class="category-graphic custom-main_announcement_element_info_icon" ></span>                                </div>
+                                <div class="box-content" style="">
+                                    <div class="row">
+                                        <div class="col-lg-1 signature align-items-center d-flex" style="">
+                                            Ogłoszenie<br />
+                                            nr 24956/2026
+                                        </div>
+                                        <div class="col-lg-9 title custom-main_announcement_element_content">
+                                            <h3>
+                                                Informacja o wyniku przetargu ustnego nieograniczonego na sprzedaż części nieruchomości położonej przy ul. Krzemienieckiej oznaczonej jako dz. 10/3 oraz 14/13 w obrębie 7-04-13
+                                            </h3>
+                                        </div>
+                                        <div class="col-lg-1 col-md-6 col-xs-6 publication-info align-items-center d-flex">
+                                            <p style="">
+                                                Okres publikacji<br />
+                                                <span>Od</span> 17-12-2026 <br />
+                                                <span>Do</span> 31-12-2026
+                                            </p>
+                                        </div>
+                                                                                <div class="col-lg-1 col-md-6 col-xs-6 message-send align-items-center d-flex">
+                                            <span class="message-send-graphic custom-main_announcement_element_info_mail" tabindex="0"><span class="sr-only">Prześlij ogłoszenie dalej</span></span>
+                                        </div>
+                                                                            </div>
+                                </div>
+                                <div class="clear"></div>
+                            </div>
+                        </a>
+                                    </div>
+                </li>
+                            <li>
+                <div class="col-lg-12 row-odd custom-main_announcement_element" style="; margin-bottom: 20px">
+                    
+                                                                    <a href="https://eto.um.warszawa.pl/category/158/announcement/167660"
+                           class="announcement-link">
+                            <div class="box category-kind-announcement  custom-main_announcement_element_link"
+                                 style="" data-id="167660" data-title="Wykaz o przeznaczeniu do sprzedaży w trybie bezprzetargowym przysługującego m.st. Warszawie udziału w nieruchomości gruntowej położonej w mieście Marki, powiat wołomiński, w trybie bezprzetargowym, na rzecz współwłaściciela nieruchomości, w celu zniesienia współwłasności, BM-WV-D1-58/2026">
+                                <div class="box-info custom-main_announcement_element_info" style="">
+                                    <span class="category-graphic custom-main_announcement_element_info_icon" ></span>                                </div>
+                                <div class="box-content" style="">
+                                    <div class="row">
+                                        <div class="col-lg-1 signature align-items-center d-flex" style="">
+                                            Ogłoszenie<br />
+                                            nr 24689/2026
+                                        </div>
+                                        <div class="col-lg-9 title custom-main_announcement_element_content">
+                                            <h3>
+                                                Wykaz o przeznaczeniu do sprzedaży w trybie bezprzetargowym przysługującego m.st. Warszawie udziału w nieruchomości gruntowej położonej w mieście Marki, powiat wołomiński, w trybie bezprzetargowym, na rzecz współwłaściciela nieruchomości, w celu zniesienia współwłasności, BM-WV-D1-58/2026
+                                            </h3>
+                                        </div>
+                                        <div class="col-lg-1 col-md-6 col-xs-6 publication-info align-items-center d-flex">
+                                            <p style="">
+                                                Okres publikacji<br />
+                                                <span>Od</span> 15-12-2026 <br />
+                                                <span>Do</span> 06-01-2027
+                                            </p>
+                                        </div>
+                                                                                <div class="col-lg-1 col-md-6 col-xs-6 message-send align-items-center d-flex">
+                                            <span class="message-send-graphic custom-main_announcement_element_info_mail" tabindex="0"><span class="sr-only">Prześlij ogłoszenie dalej</span></span>
+                                        </div>
+                                                                            </div>
+                                </div>
+                                <div class="clear"></div>
+                            </div>
+                        </a>
+                                    </div>
+                </li>
+                            <li>
+                <div class="col-lg-12 row-even custom-main_announcement_element" style="; margin-bottom: 20px">
+                    
+                                                                    <a href="https://eto.um.warszawa.pl/category/158/announcement/167658"
+                           class="announcement-link">
+                            <div class="box category-kind-announcement  custom-main_announcement_element_link"
+                                 style="" data-id="167658" data-title="Wykaz o przeznaczeniu do sprzedaży w trybie bezprzetargowym części nieruchomości gruntowej, położonej w dzielnicy Ursynów przy ul. K. Sotta „Sokoła”, w celu poprawienia warunków zagospodarowania nieruchomości przyległej, BM-WV-D1-59/2026">
+                                <div class="box-info custom-main_announcement_element_info" style="">
+                                    <span class="category-graphic custom-main_announcement_element_info_icon" ></span>                                </div>
+                                <div class="box-content" style="">
+                                    <div class="row">
+                                        <div class="col-lg-1 signature align-items-center d-flex" style="">
+                                            Ogłoszenie<br />
+                                            nr 24687/2026
+                                        </div>
+                                        <div class="col-lg-9 title custom-main_announcement_element_content">
+                                            <h3>
+                                                Wykaz o przeznaczeniu do sprzedaży w trybie bezprzetargowym części nieruchomości gruntowej, położonej w dzielnicy Ursynów przy ul. K. Sotta „Sokoła”, w celu poprawienia warunków zagospodarowania nieruchomości przyległej, BM-WV-D1-59/2026
+                                            </h3>
+                                        </div>
+                                        <div class="col-lg-1 col-md-6 col-xs-6 publication-info align-items-center d-flex">
+                                            <p style="">
+                                                Okres publikacji<br />
+                                                <span>Od</span> 15-12-2026 <br />
+                                                <span>Do</span> 06-01-2027
+                                            </p>
+                                        </div>
+                                                                                <div class="col-lg-1 col-md-6 col-xs-6 message-send align-items-center d-flex">
+                                            <span class="message-send-graphic custom-main_announcement_element_info_mail" tabindex="0"><span class="sr-only">Prześlij ogłoszenie dalej</span></span>
+                                        </div>
+                                                                            </div>
+                                </div>
+                                <div class="clear"></div>
+                            </div>
+                        </a>
+                                    </div>
+                </li>
+                            <li>
+                <div class="col-lg-12 row-odd custom-main_announcement_element" style="; margin-bottom: 20px">
+                    
+                                                                    <a href="https://eto.um.warszawa.pl/category/158/announcement/167645"
+                           class="announcement-link">
+                            <div class="box category-kind-announcement  custom-main_announcement_element_link"
+                                 style="" data-id="167645" data-title="Wykaz o przeznaczeniu do sprzedaży w trybie bezprzetargowym nieruchomości gruntowej, stanowiącej własność miasta stołecznego Warszawy, położonej w Warszawie w dzielnicy Targówek m.st. Warszawy w rej. ul. Mechaników, w celu poprawienia warunków zagospodarowania nieruchomości przyległej, BM-WV-D1-60/2026">
+                                <div class="box-info custom-main_announcement_element_info" style="">
+                                    <span class="category-graphic custom-main_announcement_element_info_icon" ></span>                                </div>
+                                <div class="box-content" style="">
+                                    <div class="row">
+                                        <div class="col-lg-1 signature align-items-center d-flex" style="">
+                                            Ogłoszenie<br />
+                                            nr 24674/2026
+                                        </div>
+                                        <div class="col-lg-9 title custom-main_announcement_element_content">
+                                            <h3>
+                                                Wykaz o przeznaczeniu do sprzedaży w trybie bezprzetargowym nieruchomości gruntowej, stanowiącej własność miasta stołecznego Warszawy, położonej w Warszawie w dzielnicy Targówek m.st. Warszawy w rej. ul. Mechaników, w celu poprawienia warunków zagospodarowania nieruchomości przyległej, BM-WV-D1-60/2026
+                                            </h3>
+                                        </div>
+                                        <div class="col-lg-1 col-md-6 col-xs-6 publication-info align-items-center d-flex">
+                                            <p style="">
+                                                Okres publikacji<br />
+                                                <span>Od</span> 15-12-2026 <br />
+                                                <span>Do</span> 05-01-2027
+                                            </p>
+                                        </div>
+                                                                                <div class="col-lg-1 col-md-6 col-xs-6 message-send align-items-center d-flex">
+                                            <span class="message-send-graphic custom-main_announcement_element_info_mail" tabindex="0"><span class="sr-only">Prześlij ogłoszenie dalej</span></span>
+                                        </div>
+                                                                            </div>
+                                </div>
+                                <div class="clear"></div>
+                            </div>
+                        </a>
+                                    </div>
+                </li>
+                            <li>
+                <div class="col-lg-12 row-even custom-main_announcement_element" style="; margin-bottom: 20px">
+                    
+                                                                    <a href="https://eto.um.warszawa.pl/category/158/announcement/167313"
+                           class="announcement-link">
+                            <div class="box category-kind-announcement  custom-main_announcement_element_link"
+                                 style="" data-id="167313" data-title="Ursynów. Ogłoszenie o przetargu ustnym nieograniczonym na sprzedaż nieruchomości gruntowej niezabudowanej, położonej przy ul. Leśnej, oznaczonej jako działka ewidencyjna nr 46/2 w obrębie 1-09-43 wraz z odpłatnym ustanowieniem służebności przejścia i przejazdu">
+                                <div class="box-info custom-main_announcement_element_info" style="">
+                                    <span class="category-graphic custom-main_announcement_element_info_icon" ></span>                                </div>
+                                <div class="box-content" style="">
+                                    <div class="row">
+                                        <div class="col-lg-1 signature align-items-center d-flex" style="">
+                                            Ogłoszenie<br />
+                                            nr 24342/2026
+                                        </div>
+                                        <div class="col-lg-9 title custom-main_announcement_element_content">
+                                            <h3>
+                                                Ursynów. Ogłoszenie o przetargu ustnym nieograniczonym na sprzedaż nieruchomości gruntowej niezabudowanej, położonej przy ul. Leśnej, oznaczonej jako działka ewidencyjna nr 46/2 w obrębie 1-09-43 wraz z odpłatnym ustanowieniem służebności przejścia i przejazdu
+                                            </h3>
+                                        </div>
+                                        <div class="col-lg-1 col-md-6 col-xs-6 publication-info align-items-center d-flex">
+                                            <p style="">
+                                                Okres publikacji<br />
+                                                <span>Od</span> 10-12-2026 <br />
+                                                <span>Do</span> 17-02-2027
+                                            </p>
+                                        </div>
+                                                                                <div class="col-lg-1 col-md-6 col-xs-6 message-send align-items-center d-flex">
+                                            <span class="message-send-graphic custom-main_announcement_element_info_mail" tabindex="0"><span class="sr-only">Prześlij ogłoszenie dalej</span></span>
+                                        </div>
+                                                                            </div>
+                                </div>
+                                <div class="clear"></div>
+                            </div>
+                        </a>
+                                    </div>
+                </li>
+                            <li>
+                <div class="col-lg-12 row-odd custom-main_announcement_element" style="; margin-bottom: 20px">
+                    
+                                                                    <a href="https://eto.um.warszawa.pl/category/158/announcement/167169"
+                           class="announcement-link">
+                            <div class="box category-kind-announcement  custom-main_announcement_element_link"
+                                 style="" data-id="167169" data-title="Targówek. Wykaz o przeznaczeniu do sprzedaży w trybie bezprzetargowym części nieruchomości gruntowej, położonej przy ul. Bolesławickiej 19B w celu poprawienia warunków zagospodarowania nieruchomości przyległej, BM-WV-D1-57/2026">
+                                <div class="box-info custom-main_announcement_element_info" style="">
+                                    <span class="category-graphic custom-main_announcement_element_info_icon" ></span>                                </div>
+                                <div class="box-content" style="">
+                                    <div class="row">
+                                        <div class="col-lg-1 signature align-items-center d-flex" style="">
+                                            Ogłoszenie<br />
+                                            nr 24198/2026
+                                        </div>
+                                        <div class="col-lg-9 title custom-main_announcement_element_content">
+                                            <h3>
+                                                Targówek. Wykaz o przeznaczeniu do sprzedaży w trybie bezprzetargowym części nieruchomości gruntowej, położonej przy ul. Bolesławickiej 19B w celu poprawienia warunków zagospodarowania nieruchomości przyległej, BM-WV-D1-57/2026
+                                            </h3>
+                                        </div>
+                                        <div class="col-lg-1 col-md-6 col-xs-6 publication-info align-items-center d-flex">
+                                            <p style="">
+                                                Okres publikacji<br />
+                                                <span>Od</span> 08-12-2026 <br />
+                                                <span>Do</span> 29-12-2026
+                                            </p>
+                                        </div>
+                                                                                <div class="col-lg-1 col-md-6 col-xs-6 message-send align-items-center d-flex">
+                                            <span class="message-send-graphic custom-main_announcement_element_info_mail" tabindex="0"><span class="sr-only">Prześlij ogłoszenie dalej</span></span>
+                                        </div>
+                                                                            </div>
+                                </div>
+                                <div class="clear"></div>
+                            </div>
+                        </a>
+                                    </div>
+                </li>
+                            <li>
+                <div class="col-lg-12 row-even custom-main_announcement_element" style="; margin-bottom: 20px">
+                    
+                                                                    <a href="https://eto.um.warszawa.pl/category/158/announcement/164777"
+                           class="announcement-link">
+                            <div class="box category-kind-announcement  custom-main_announcement_element_link"
+                                 style="" data-id="164777" data-title="Targówek. Ogłoszenie o przetargu ustnym nieograniczonym na sprzedaż części nieruchomości gruntowej zabudowanej, położonej przy ul. Diamentowej 2A, oznaczonej jako działka ewidencyjna nr 134/1 z obrębu 4-09-17">
+                                <div class="box-info custom-main_announcement_element_info" style="">
+                                    <span class="category-graphic custom-main_announcement_element_info_icon" ></span>                                </div>
+                                <div class="box-content" style="">
+                                    <div class="row">
+                                        <div class="col-lg-1 signature align-items-center d-flex" style="">
+                                            Ogłoszenie<br />
+                                            nr 21806/2026
+                                        </div>
+                                        <div class="col-lg-9 title custom-main_announcement_element_content">
+                                            <h3>
+                                                Targówek. Ogłoszenie o przetargu ustnym nieograniczonym na sprzedaż części nieruchomości gruntowej zabudowanej, położonej przy ul. Diamentowej 2A, oznaczonej jako działka ewidencyjna nr 134/1 z obrębu 4-09-17
+                                            </h3>
+                                        </div>
+                                        <div class="col-lg-1 col-md-6 col-xs-6 publication-info align-items-center d-flex">
+                                            <p style="">
+                                                Okres publikacji<br />
+                                                <span>Od</span> 05-11-2026 <br />
+                                                <span>Do</span> 13-01-2027
+                                            </p>
+                                        </div>
+                                                                                <div class="col-lg-1 col-md-6 col-xs-6 message-send align-items-center d-flex">
+                                            <span class="message-send-graphic custom-main_announcement_element_info_mail" tabindex="0"><span class="sr-only">Prześlij ogłoszenie dalej</span></span>
+                                        </div>
+                                                                            </div>
+                                </div>
+                                <div class="clear"></div>
+                            </div>
+                        </a>
+                                    </div>
+                </li>
+                            </ul>
+            <div class="loader" style="display: none; margin-top: 220px">
+                <div>
+                    <span class="fa fa-refresh fa-spin fa-3x fa-fw"></span>
+                    <span style="font-size: 1.6em">Ładowanie...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="sendByEmailModal" tabindex="-1" role="dialog" aria-labelledby="emailModalLabel">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+
+                <div class="row">
+                    <div class="col-md-2">
+                        <div class="modal-icon-bg">
+                            <span class="modal-icon"></span>
+                        </div>
+                    </div>
+                    <div class="col-md-9">
+                        <h4 class="modal-title" id="emailModalLabel">Przesyłanie ogłoszenia:
+                            <span id="modalTitle"></span>
+                        </h4>
+                    </div>
+                    <div class="col-md-1">
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Zamknij">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-body">
+                <form>
+                    <input type="hidden" id="announcementId" name="announcementId">
+                    <div class="form-group has-feedback">
+                        <label for="recipientEmail" class="control-label hideContent">Wpisz adres e-mail</label>
+                        <input type="text" class="form-control" id="recipientEmail" name="recipientEmail" autocomplete="email" placeholder="Wpisz adres e-mail" />
+                        <span class="glyphicon glyphicon-remove form-control-feedback" aria-hidden="true" style="display: none"></span>
+                        <span id="recipientEmailHelpBlock" class="help-block" aria-live="assertive"></span>
+                    </div>
+                </form>
+                <div class="loader">
+                    <div>
+                        <span class="fa fa-refresh fa-spin fa-3x fa-fw"></span>
+                        <span class="sr-only">Ładowanie...</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div class="row">
+                    <div class="col-md-7">
+                        <div class="alert alert-danger" role="alert" aria-live="assertive" style="text-align: left; display: none"></div>
+                    </div>
+                    <div class="col-md-5">
+                        <button type="button" class="btn" onclick="app.view.sendEmail()"><span class="fa fa-paper-plane"></span> Prześlij</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>    </div>
+</main>
+    <footer id="footerContainer">
+        <div class="footer">
+                    </div>
+    </footer>
+<div class="modal fade" tabindex="-1" role="dialog" id="searchInformationDialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title">Uwaga!</span>
+            </div>
+            <div class="modal-body" tabindex="0">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Zamknij</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- jQuery -->
+<script src="https://eto.um.warszawa.pl/resources/js/jquery-3.2.1.min.js"></script>
+<!-- Bootstrap -->
+<script src="https://eto.um.warszawa.pl/resources/js/bootstrap.min.js"></script>
+<!-- MomentJs -->
+<script src="https://eto.um.warszawa.pl/resources/js/moment.min.js"></script>
+
+<!-- Custom Js -->
+<script src="https://eto.um.warszawa.pl/resources/frontend/js/utils.js"></script>
+<script src="https://eto.um.warszawa.pl/resources/frontend/js/app-view.js"></script>
+    <script src="https://eto.um.warszawa.pl/resources/frontend/js/announcement/announcementListView.js"></script>
+    <script>
+        $(function () {
+            app.view = new AnnouncementListView({
+                token: '98S5mDgMHsZa9Rj0AWbL7nOMVuWLwVabtTsy3UTM',
+                listUrl: '',
+                sendEmailUrl: 'https://eto.um.warszawa.pl/announcement/sendEmail',
+                sendEmailErrorMessage: 'Błąd wysyłania wiadomości. Proszę spróbować później.',
+                isKB: JSON.parse('false')
+            });
+            app.view.init();
+        });
+    </script>
+
+<script>
+    $(function () {
+        app.appView.init({
+            lang: {
+                min_search_length: 'Minimalna ilość znaków dla wyszukiwarki to ',
+            },
+        });
+            });
+</script>
+</body>
+</html>

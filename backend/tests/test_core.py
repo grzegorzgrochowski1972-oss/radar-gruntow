@@ -604,6 +604,13 @@ def test_tender_parser_keeps_only_fields_present_in_the_notice():
     assert len(items) == 2
     first = items[0]
     assert first["price_total"] == 16200
+    dotted = parse_kowr_schedule(
+        "3 21.01.2027 11:00 SZ Krasne ciechanowski Regimin Karniewo 126 sprzedaż ustny nieograniczony nierolna, niezabudowana 0,9307 165 750,00 zł SZ Krasne US/157/PFZ/2026",
+        source_url="https://www.gov.pl/attachment/test",
+        source_name="KOWR",
+    )
+    assert dotted[0]["price_total"] == 165750
+    assert dotted[0]["deadline"] == "2027-01-21 11:00"
     assert first["deadline"] == "2026-12-17 11:00"
     assert first["area_m2"] == 4300
     assert first["teryt"] is None

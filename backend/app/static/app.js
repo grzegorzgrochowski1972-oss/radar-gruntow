@@ -1673,29 +1673,89 @@ async function openSaved(teryt) {
   }
 }
 
+let tenderPayload = null;
+
 async function loadTenders() {
   const box = document.getElementById("tenders");
-  let payload;
   try {
     const response = await fetch("/api/tenders");
-    payload = await readApiJson(response, "Nie udało się odczytać listy przetargów.");
+    tenderPayload = await readApiJson(response, "Nie udało się odczytać listy przetargów.");
   } catch {
     box.innerHTML = `<h2>Przetargi</h2><p class="note">Nie udało się odczytać listy przetargów.</p>`;
     return;
   }
-  const items = (payload.items || []).map((item) => {
+  renderTenders();
+}
+
+function renderTenders() {
+  const box = document.getElementById("tenders");
+  const payload = tenderPayload || {};
+  const powiatFilter = (document.getElementById("tender-powiat") || {}).value || "";
+  const gminaFilter = (document.getElementById("tender-gmina") || {}).value || "";
+  const kindFilter = (document.getElementById("tender-kind") || {}).value || "";
+  const items = (payload.items || [])
+    .filter((item) => !powiatFilter || (item.powiat || item.county || "") === powiatFilter)
+    .filter((item) => !gminaFilter || (item.gmina || "") === gminaFilter)
+    .filter((item) => !kindFilter || (item.kind || "") === kindFilter)
+    .slice()
+    .sort((a, b) => String(a.deadline || "9999").localeCompare(String(b.deadline || "9999")));
+  const powiaty = [...new Set((payload.items || []).map((item) => item.powiat || item.county).filter(Boolean))].sort();
+  const gminy = [...new Set((payload.items || []).map((item) => item.gmina).filter(Boolean))].sort();
+  const refreshed = payload.refreshed_at ? payload.refreshed_at.replace("T", " ").replace("+00:00", " UTC") : "brak odświeżenia";
+  const sourceLine = `Aktywne źródła: ${payload.sources_ok ?? 0} z ${payload.sources_total ?? (payload.sources || []).length}. Ostatnie odświeżenie: ${refreshed}.`;
+  const cards = items.map((item) => {
     const price = item.price_total != null ? formatMoney(item.price_total) : "brak ceny w ogłoszeniu";
+    const area = item.area_m2 != null ? `${areaFmt.format(item.area_m2)} m²` : "brak powierzchni w ogłoszeniu";
     const deadline = item.deadline || "brak terminu w ogłoszeniu";
+    const place = [item.gmina, item.powiat || item.county].filter(Boolean).join(", ") || "obszar niepodany w źródle";
+    const kind = item.kind || "przetarg";
     const teryt = item.teryt ? `<span class="meta">TERYT ${escapeHtml(item.teryt)}</span>` : "";
+    const analyze = item.teryt
+      ? `<button type="button" class="filterbtn" data-tender-teryt="${escapeAttr(item.teryt)}">Prześwietl działkę</button>`
+      : "";
     return `<article class="tender">
+      <span class="chip tender-kind">${escapeHtml(kind)}</span>
       <a href="${escapeAttr(item.url)}" target="_blank" rel="noreferrer">${escapeHtml(item.title)}</a>
-      <p class="note">${escapeHtml(item.source_name || "źródło publiczne")} · ${escapeHtml(price)} · ${escapeHtml(deadline)}</p>
+      <p class="note">${escapeHtml(item.source_name || "źródło publiczne")} · ${escapeHtml(place)} · ${escapeHtml(price)} · ${escapeHtml(area)} · ${escapeHtml(deadline)}</p>
       ${teryt}
+      ${analyze}
     </article>`;
   }).join("");
   const links = (payload.links || []).map((link) => `<a href="${escapeAttr(link.url)}" target="_blank" rel="noreferrer">${escapeHtml(link.title)}</a><span class="note">${escapeHtml(link.note || "")}</span>`).join("");
-  const empty = items ? "" : `<p class="note">Brak wczytanych pozycji. To puste miejsce, nie lista przykładowa.</p>`;
-  box.innerHTML = `<h2>Przetargi</h2><p class="note">${escapeHtml(payload.message || "")}</p>${items || empty}${links}`;
+  const empty = cards ? "" : `<p class="note">Brak wczytanych pozycji dla tego filtra. To puste miejsce, nie lista przykładowa.</p>`;
+  box.innerHTML = `<h2>Przetargi</h2>
+    <p class="note">${escapeHtml(payload.message || "")}</p>
+    <p class="note">${escapeHtml(sourceLine)}</p>
+    <form class="tender-filters" id="tender-filters">
+      <label class="field">Powiat
+        <select id="tender-powiat"><option value="">Wszystkie</option>${powiaty.map((name) => `<option value="${escapeAttr(name)}"${name === powiatFilter ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select>
+      </label>
+      <label class="field">Gmina
+        <select id="tender-gmina"><option value="">Wszystkie</option>${gminy.map((name) => `<option value="${escapeAttr(name)}"${name === gminaFilter ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select>
+      </label>
+      <label class="field">Rodzaj
+        <select id="tender-kind">
+          <option value="">Wszystkie</option>
+          <option value="przetarg"${kindFilter === "przetarg" ? " selected" : ""}>przetarg</option>
+          <option value="wykaz"${kindFilter === "wykaz" ? " selected" : ""}>wykaz</option>
+          <option value="licytacja komornicza"${kindFilter === "licytacja komornicza" ? " selected" : ""}>licytacja komornicza</option>
+        </select>
+      </label>
+    </form>
+    ${cards || empty}
+    <details class="tender-links"><summary>Publiczne źródła i linki</summary>${links}</details>`;
+  const form = document.getElementById("tender-filters");
+  if (form) {
+    form.addEventListener("change", renderTenders);
+  }
+  box.querySelectorAll("[data-tender-teryt]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const teryt = button.getAttribute("data-tender-teryt");
+      if (!teryt) return;
+      queryEl.value = teryt;
+      runAnalyze({ query: teryt });
+    });
+  });
 }
 
 function emptyCollection() {

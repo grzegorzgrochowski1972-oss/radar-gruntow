@@ -112,7 +112,7 @@ from app.plans import (
     paid_window,
     plan_status,
 )
-from app.tenders import tender_status
+from app.tenders import start_tender_refresh, tender_status
 from app.trial import trial_status, trial_window
 from app.valuation import OPPORTUNITY_DISCOUNT_PCT, asking_context, compare_asking_price
 
@@ -246,6 +246,10 @@ def startup() -> None:
         start_polling()
     except Exception as exc:
         log.warning("Odpytywanie Telegrama nie wystartowało: %s", exc)
+    try:
+        start_tender_refresh()
+    except Exception as exc:
+        log.warning("Odświeżanie przetargów nie wystartowało: %s", exc)
 
 
 @app.post("/api/auth/register")
