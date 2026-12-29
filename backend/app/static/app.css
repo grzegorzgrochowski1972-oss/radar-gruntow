@@ -352,6 +352,17 @@ a:hover { text-decoration: underline; }
 .listing-actions { display: grid; gap: 8px; margin-top: 10px; }
 .listing-review-form { display: grid; gap: 8px; margin-top: 8px; }
 .saved-listings { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.market-watch-form {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.market-watch-form h3 { margin: 0; font-size: 15px; }
+#market-drawer { z-index: 30; }
+.listings-drawer { z-index: 30; }
+.market-item a { color: var(--accent-2); font-weight: 600; }
 .listing-list {
   list-style: none;
   padding: 0;

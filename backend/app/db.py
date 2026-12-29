@@ -1292,6 +1292,443 @@ def save_tender_detail_cache(url: str, content_hash: str, extracted: dict, last_
         conn.commit()
 
 
+def upsert_market_listing(item: dict) -> dict:
+    """Zapisuje ogłoszenie z rynku. Ten sam URL źródła aktualizuje last_seen, nie tworzy drugiej pozycji."""
+    ensure_db()
+    source_id = item["source_id"]
+    source_url = item["source_url"]
+    with connect() as conn:
+        existing = conn.execute(
+            """
+            SELECT id, canonical_id, is_canonical, first_seen_at
+            FROM market_listings
+            WHERE source_id = %s AND source_url = %s
+            """,
+            (source_id, source_url),
+        ).fetchone()
+        if existing:
+            conn.execute(
+                """
+                UPDATE market_listings SET
+                    source_name = %(source_name)s,
+                    catalog_url = %(catalog_url)s,
+                    external_id = %(external_id)s,
+                    title = %(title)s,
+                    price_pln = %(price_pln)s,
+                    area_m2 = %(area_m2)s,
+                    price_per_m2 = %(price_per_m2)s,
+                    location_text = %(location_text)s,
+                    gmina = %(gmina)s,
+                    powiat = %(powiat)s,
+                    wojewodztwo = %(wojewodztwo)s,
+                    teryt = %(teryt)s,
+                    listed_at = %(listed_at)s,
+                    last_seen_at = NOW(),
+                    rcn_median_per_m2 = %(rcn_median_per_m2)s,
+                    discount_pct = %(discount_pct)s,
+                    comparable = %(comparable)s,
+                    rcn_note = %(rcn_note)s,
+                    sanity_ok = %(sanity_ok)s,
+                    dedupe_key = %(dedupe_key)s
+                WHERE id = %(id)s
+                """,
+                {**_market_params(item), "id": existing["id"]},
+            )
+            conn.commit()
+            saved = dict(item)
+            saved["id"] = existing["id"]
+            saved["canonical_id"] = existing["canonical_id"] or existing["id"]
+            saved["is_canonical"] = bool(existing["is_canonical"])
+            saved["inserted"] = False
+            saved["first_seen_at"] = existing["first_seen_at"].isoformat()
+            return saved
+        canonical = conn.execute(
+            """
+            SELECT id FROM market_listings
+            WHERE dedupe_key = %s AND is_canonical = TRUE
+            ORDER BY id
+            LIMIT 1
+            """,
+            (item.get("dedupe_key"),),
+        ).fetchone()
+        row = conn.execute(
+            """
+            INSERT INTO market_listings (
+                source_id, source_name, source_url, catalog_url, external_id, title,
+                price_pln, area_m2, price_per_m2, location_text, gmina, powiat, wojewodztwo,
+                teryt, listed_at, rcn_median_per_m2, discount_pct, comparable, rcn_note,
+                sanity_ok, dedupe_key, canonical_id, is_canonical
+            )
+            VALUES (
+                %(source_id)s, %(source_name)s, %(source_url)s, %(catalog_url)s, %(external_id)s, %(title)s,
+                %(price_pln)s, %(area_m2)s, %(price_per_m2)s, %(location_text)s, %(gmina)s, %(powiat)s, %(wojewodztwo)s,
+                %(teryt)s, %(listed_at)s, %(rcn_median_per_m2)s, %(discount_pct)s, %(comparable)s, %(rcn_note)s,
+                %(sanity_ok)s, %(dedupe_key)s, %(canonical_id)s, %(is_canonical)s
+            )
+            RETURNING id, first_seen_at, last_seen_at
+            """,
+            {
+                **_market_params(item),
+                "canonical_id": None if canonical is None else canonical["id"],
+                "is_canonical": canonical is None,
+            },
+        ).fetchone()
+        listing_id = row["id"]
+        if canonical is None:
+            conn.execute(
+                "UPDATE market_listings SET canonical_id = %s WHERE id = %s",
+                (listing_id, listing_id),
+            )
+            canonical_id = listing_id
+            is_canonical = True
+        else:
+            canonical_id = canonical["id"]
+            is_canonical = False
+        conn.commit()
+    saved = dict(item)
+    saved["id"] = listing_id
+    saved["canonical_id"] = canonical_id
+    saved["is_canonical"] = is_canonical
+    saved["inserted"] = True
+    saved["first_seen_at"] = row["first_seen_at"].isoformat()
+    saved["last_seen_at"] = row["last_seen_at"].isoformat()
+    return saved
+
+
+def rebuild_market_canonical() -> None:
+    """Po zmianie klucza scala ponownie te same oferty z różnych źródeł."""
+    ensure_db()
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT id, dedupe_key FROM market_listings ORDER BY id"
+        ).fetchall()
+        first: dict[str, int] = {}
+        for row in rows:
+            key = row["dedupe_key"] or f"id:{row['id']}"
+            if key not in first:
+                first[key] = row["id"]
+                conn.execute(
+                    "UPDATE market_listings SET is_canonical = TRUE, canonical_id = %s WHERE id = %s",
+                    (row["id"], row["id"]),
+                )
+            else:
+                conn.execute(
+                    "UPDATE market_listings SET is_canonical = FALSE, canonical_id = %s WHERE id = %s",
+                    (first[key], row["id"]),
+                )
+        conn.commit()
+
+
+def list_market_listings(
+    *,
+    canonical_only: bool = True,
+    gmina: str | None = None,
+    powiat: str | None = None,
+    min_price: float | None = None,
+    max_price: float | None = None,
+    min_area: float | None = None,
+    max_area: float | None = None,
+    only_opportunities: bool = False,
+    min_discount: float | None = None,
+    limit: int = 200,
+) -> list[dict]:
+    ensure_db()
+    clauses = ["TRUE"]
+    params: dict[str, Any] = {"limit": limit}
+    if canonical_only:
+        clauses.append("is_canonical = TRUE")
+    if gmina:
+        clauses.append("LOWER(COALESCE(gmina, '')) LIKE %(gmina)s")
+        params["gmina"] = f"%{gmina.strip().lower()}%"
+    if powiat:
+        clauses.append(
+            "(LOWER(COALESCE(powiat, '')) LIKE %(powiat)s OR LOWER(COALESCE(location_text, '')) LIKE %(powiat)s OR LOWER(COALESCE(title, '')) LIKE %(powiat)s)"
+        )
+        params["powiat"] = f"%{powiat.strip().lower()}%"
+    if min_price is not None:
+        clauses.append("price_pln IS NOT NULL AND price_pln >= %(min_price)s")
+        params["min_price"] = min_price
+    if max_price is not None:
+        clauses.append("price_pln IS NOT NULL AND price_pln <= %(max_price)s")
+        params["max_price"] = max_price
+    if min_area is not None:
+        clauses.append("area_m2 IS NOT NULL AND area_m2 >= %(min_area)s")
+        params["min_area"] = min_area
+    if max_area is not None:
+        clauses.append("area_m2 IS NOT NULL AND area_m2 <= %(max_area)s")
+        params["max_area"] = max_area
+    if only_opportunities:
+        if min_discount is None:
+            clauses.append("discount_pct IS NOT NULL AND comparable = TRUE")
+        else:
+            clauses.append("discount_pct IS NOT NULL AND comparable = TRUE AND discount_pct >= %(min_discount)s")
+            params["min_discount"] = min_discount
+    query = f"""
+        SELECT *
+        FROM market_listings
+        WHERE {" AND ".join(clauses)}
+        ORDER BY COALESCE(listed_at, first_seen_at::date) DESC, id DESC
+        LIMIT %(limit)s
+    """
+    with connect() as conn:
+        rows = conn.execute(query, params).fetchall()
+    return [_market_row(row) for row in rows]
+
+
+def get_market_listing(listing_id: int) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM market_listings WHERE id = %s", (listing_id,)).fetchone()
+    return None if row is None else _market_row(row)
+
+
+def get_market_watch(subscriber_id: int) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT subscriber_id, auto_alerts, areas, min_price_pln, max_price_pln,
+                   min_area_m2, max_area_m2, updated_at
+            FROM market_watch
+            WHERE subscriber_id = %s
+            """,
+            (subscriber_id,),
+        ).fetchone()
+    if not row:
+        return None
+    areas = row["areas"]
+    if isinstance(areas, str):
+        import json
+        areas = json.loads(areas)
+    return {
+        "subscriber_id": row["subscriber_id"],
+        "auto_alerts": bool(row["auto_alerts"]),
+        "areas": list(areas or []),
+        "min_price_pln": _num(row["min_price_pln"]),
+        "max_price_pln": _num(row["max_price_pln"]),
+        "min_area_m2": _num(row["min_area_m2"]),
+        "max_area_m2": _num(row["max_area_m2"]),
+        "updated_at": row["updated_at"].isoformat() if row.get("updated_at") else None,
+    }
+
+
+def save_market_watch(subscriber_id: int, watch: dict) -> dict:
+    ensure_db()
+    areas = watch.get("areas") or []
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO market_watch (
+                subscriber_id, auto_alerts, areas, min_price_pln, max_price_pln,
+                min_area_m2, max_area_m2, updated_at
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, NOW())
+            ON CONFLICT (subscriber_id) DO UPDATE SET
+                auto_alerts = EXCLUDED.auto_alerts,
+                areas = EXCLUDED.areas,
+                min_price_pln = EXCLUDED.min_price_pln,
+                max_price_pln = EXCLUDED.max_price_pln,
+                min_area_m2 = EXCLUDED.min_area_m2,
+                max_area_m2 = EXCLUDED.max_area_m2,
+                updated_at = NOW()
+            """,
+            (
+                subscriber_id,
+                bool(watch.get("auto_alerts", True)),
+                Json(areas),
+                watch.get("min_price_pln"),
+                watch.get("max_price_pln"),
+                watch.get("min_area_m2"),
+                watch.get("max_area_m2"),
+            ),
+        )
+        conn.commit()
+    saved = get_market_watch(subscriber_id)
+    return saved or watch
+
+
+def list_market_alert_candidates() -> list[dict]:
+    """Abonenci z aktywnym planem. Telegram i e-mail są opcjonalnymi kanałami."""
+    ensure_db()
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT
+                s.id, s.email, s.discount_threshold_pct, s.telegram_chat_id, s.area_label,
+                s.plan_code, s.trial_started_at, s.trial_ends_at, s.paid_started_at, s.paid_ends_at,
+                s.promo_used,
+                w.auto_alerts, w.areas, w.min_price_pln, w.max_price_pln, w.min_area_m2, w.max_area_m2
+            FROM subscribers s
+            LEFT JOIN market_watch w ON w.subscriber_id = s.id
+            WHERE (
+                (
+                  COALESCE(NULLIF(BTRIM(s.plan_code), ''), 'trial') = 'trial'
+                  AND s.trial_ends_at IS NOT NULL
+                  AND s.trial_ends_at > NOW()
+                )
+                OR (
+                  s.plan_code IN ('promo', 'regular')
+                  AND s.paid_ends_at IS NOT NULL
+                  AND s.paid_ends_at > NOW()
+                )
+              )
+            ORDER BY s.id
+            """
+        ).fetchall()
+    result = []
+    for row in rows:
+        areas = row.get("areas")
+        if isinstance(areas, str):
+            import json
+            areas = json.loads(areas)
+        auto_alerts = True if row.get("auto_alerts") is None else bool(row.get("auto_alerts"))
+        result.append(
+            {
+                "id": row["id"],
+                "email": row.get("email"),
+                "discount_threshold_pct": _num(row["discount_threshold_pct"]),
+                "telegram_chat_id": None if row["telegram_chat_id"] is None else int(row["telegram_chat_id"]),
+                "area_label": row.get("area_label"),
+                "area": row.get("area_label"),
+                "plan_code": row.get("plan_code") or "trial",
+                "trial_started_at": row.get("trial_started_at"),
+                "trial_ends_at": row.get("trial_ends_at"),
+                "paid_started_at": row.get("paid_started_at"),
+                "paid_ends_at": row.get("paid_ends_at"),
+                "promo_used": bool(row.get("promo_used")),
+                "auto_alerts": auto_alerts,
+                "watch": {
+                    "auto_alerts": auto_alerts,
+                    "areas": list(areas or []),
+                    "min_price_pln": _num(row.get("min_price_pln")),
+                    "max_price_pln": _num(row.get("max_price_pln")),
+                    "min_area_m2": _num(row.get("min_area_m2")),
+                    "max_area_m2": _num(row.get("max_area_m2")),
+                },
+            }
+        )
+    return result
+
+
+def claim_market_alert(subscriber_id: int, listing_id: int, canonical_id: int) -> int | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO market_listing_alerts (subscriber_id, listing_id, canonical_id)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (subscriber_id, canonical_id) DO NOTHING
+            RETURNING id
+            """,
+            (subscriber_id, listing_id, canonical_id),
+        ).fetchone()
+        conn.commit()
+    return None if row is None else int(row["id"])
+
+
+def mark_market_alert_sent(claim_id: int, *, telegram_sent: bool, email_sent: bool) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE market_listing_alerts
+            SET sent_at = NOW(), telegram_sent = %s, email_sent = %s
+            WHERE id = %s
+            """,
+            (telegram_sent, email_sent, claim_id),
+        )
+        conn.commit()
+
+
+def release_market_alert(claim_id: int) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            "DELETE FROM market_listing_alerts WHERE id = %s AND sent_at IS NULL",
+            (claim_id,),
+        )
+        conn.commit()
+
+
+def get_market_fetch_cache(url: str) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT url, content_hash, body, fetched_at FROM market_fetch_cache WHERE url = %s",
+            (url,),
+        ).fetchone()
+    if not row:
+        return None
+    return dict(row)
+
+
+def save_market_fetch_cache(url: str, content_hash: str, body: str) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO market_fetch_cache (url, content_hash, body, fetched_at)
+            VALUES (%s, %s, %s, NOW())
+            ON CONFLICT (url) DO UPDATE SET
+                content_hash = EXCLUDED.content_hash,
+                body = EXCLUDED.body,
+                fetched_at = NOW()
+            """,
+            (url, content_hash, body),
+        )
+        conn.commit()
+
+
+def _market_params(item: dict) -> dict:
+    listed = item.get("listed_at")
+    return {
+        "source_id": item.get("source_id"),
+        "source_name": item.get("source_name"),
+        "source_url": item.get("source_url"),
+        "catalog_url": item.get("catalog_url"),
+        "external_id": item.get("external_id"),
+        "title": item.get("title"),
+        "price_pln": item.get("price_pln"),
+        "area_m2": item.get("area_m2"),
+        "price_per_m2": item.get("price_per_m2"),
+        "location_text": item.get("location_text"),
+        "gmina": item.get("gmina"),
+        "powiat": item.get("powiat"),
+        "wojewodztwo": item.get("wojewodztwo"),
+        "teryt": item.get("teryt"),
+        "listed_at": listed,
+        "rcn_median_per_m2": item.get("rcn_median_per_m2"),
+        "discount_pct": item.get("discount_pct"),
+        "comparable": bool(item.get("comparable")),
+        "rcn_note": item.get("rcn_note"),
+        "sanity_ok": bool(item.get("sanity_ok", True)),
+        "dedupe_key": item.get("dedupe_key") or "",
+    }
+
+
+def _market_row(row: dict) -> dict:
+    item = dict(row)
+    for key in (
+        "price_pln",
+        "area_m2",
+        "price_per_m2",
+        "rcn_median_per_m2",
+        "discount_pct",
+    ):
+        if item.get(key) is not None:
+            item[key] = float(item[key])
+    for key in ("first_seen_at", "last_seen_at"):
+        if item.get(key) is not None:
+            item[key] = item[key].isoformat()
+    if item.get("listed_at") is not None:
+        item["listed_at"] = item["listed_at"].isoformat()
+    item["comparable"] = bool(item.get("comparable"))
+    item["sanity_ok"] = bool(item.get("sanity_ok"))
+    item["is_canonical"] = bool(item.get("is_canonical"))
+    item["is_opportunity"] = False
+    return item
+
+
 def _payment_dict(row: dict) -> dict:
     created = row.get("created_at")
     updated = row.get("updated_at")

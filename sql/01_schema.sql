@@ -238,3 +238,80 @@ CREATE TABLE IF NOT EXISTS tender_detail_cache (
     extracted JSONB NOT NULL,
     fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Ogłoszenia działek ze źródeł, które pozwalają na automatyczny odczyt.
+-- Trzymamy link i pola kluczowe. Zdjęć ani pełnych opisów nie zapisujemy.
+CREATE TABLE IF NOT EXISTS market_listings (
+    id BIGSERIAL PRIMARY KEY,
+    source_id TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    catalog_url TEXT,
+    external_id TEXT,
+    title TEXT,
+    price_pln NUMERIC,
+    area_m2 NUMERIC,
+    price_per_m2 NUMERIC,
+    location_text TEXT,
+    gmina TEXT,
+    powiat TEXT,
+    wojewodztwo TEXT,
+    teryt TEXT,
+    listed_at DATE,
+    first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    rcn_median_per_m2 NUMERIC,
+    discount_pct NUMERIC,
+    comparable BOOLEAN NOT NULL DEFAULT FALSE,
+    rcn_note TEXT,
+    sanity_ok BOOLEAN NOT NULL DEFAULT TRUE,
+    dedupe_key TEXT NOT NULL,
+    canonical_id BIGINT REFERENCES market_listings (id) ON DELETE SET NULL,
+    is_canonical BOOLEAN NOT NULL DEFAULT TRUE,
+    CONSTRAINT market_listings_source_url UNIQUE (source_id, source_url)
+);
+
+CREATE INDEX IF NOT EXISTS idx_market_listings_seen
+    ON market_listings (last_seen_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_market_listings_dedupe
+    ON market_listings (dedupe_key);
+CREATE INDEX IF NOT EXISTS idx_market_listings_place
+    ON market_listings (gmina, powiat, wojewodztwo);
+CREATE INDEX IF NOT EXISTS idx_market_listings_canonical
+    ON market_listings (is_canonical, last_seen_at DESC);
+
+-- Obserwowany obszar i filtry automatycznych alertów. Próg rabatu zostaje przy abonamencie.
+CREATE TABLE IF NOT EXISTS market_watch (
+    subscriber_id BIGINT PRIMARY KEY REFERENCES subscribers (id) ON DELETE CASCADE,
+    auto_alerts BOOLEAN NOT NULL DEFAULT TRUE,
+    areas JSONB,
+    min_price_pln NUMERIC,
+    max_price_pln NUMERIC,
+    min_area_m2 NUMERIC,
+    max_area_m2 NUMERIC,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Jedna wysyłka na abonenta i kanoniczne ogłoszenie (także gdy oferta wraca z innego źródła).
+CREATE TABLE IF NOT EXISTS market_listing_alerts (
+    id BIGSERIAL PRIMARY KEY,
+    subscriber_id BIGINT NOT NULL REFERENCES subscribers (id) ON DELETE CASCADE,
+    listing_id BIGINT NOT NULL REFERENCES market_listings (id) ON DELETE CASCADE,
+    canonical_id BIGINT NOT NULL,
+    telegram_sent BOOLEAN NOT NULL DEFAULT FALSE,
+    email_sent BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    sent_at TIMESTAMPTZ,
+    CONSTRAINT market_listing_alerts_once UNIQUE (subscriber_id, canonical_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_market_listing_alerts_subscriber
+    ON market_listing_alerts (subscriber_id, created_at DESC);
+
+-- Cache odpowiedzi źródła. Ten sam URL nie jest pobierany ponownie przed upływem TTL.
+CREATE TABLE IF NOT EXISTS market_fetch_cache (
+    url TEXT PRIMARY KEY,
+    content_hash TEXT NOT NULL,
+    body TEXT NOT NULL,
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

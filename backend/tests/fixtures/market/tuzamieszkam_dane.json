@@ -1,0 +1,77 @@
+{
+  "zbior": "Indeks przetargów gminnych na nieruchomości",
+  "licencja": "CC BY 4.0",
+  "rekordy": [
+    {
+      "slug": "dzialka-budowlana-1080-101-kosow-kowala",
+      "tytul": "Działka budowlana 761 m² (dz. 1080/101) z udziałem w drodze w Kosowie — gm. Kowala",
+      "gmina": "Kowala",
+      "wojewodztwo": "mazowieckie",
+      "rodzaj": "Działka budowlana",
+      "powierzchniaM2": 761,
+      "cenaWywolawcza": 92000,
+      "cenaZaM2": 121,
+      "dataPublikacji": "2026-12-22",
+      "pogladowe": false,
+      "zrodloUrl": "https://kowala.biuletyn.net/?bip=2&cid=1019&id=6496",
+      "url": "https://tu-zamieszkam.pl/przetargi/dzialka-budowlana-1080-101-kosow-kowala",
+      "wynikRozstrzygniety": null
+    },
+    {
+      "slug": "lokal-gliwice",
+      "tytul": "Lokal mieszkalny 36,87 m² przy ul. Derkacza 2/8 — Gliwice",
+      "gmina": "Gliwice",
+      "wojewodztwo": "śląskie",
+      "rodzaj": "Lokal mieszkalny",
+      "powierzchniaM2": 36.87,
+      "cenaWywolawcza": 215190,
+      "dataPublikacji": "2026-12-22",
+      "pogladowe": false,
+      "zrodloUrl": "https://bip.gliwice.eu/lokal",
+      "url": "https://tu-zamieszkam.pl/przetargi/lokal-gliwice",
+      "wynikRozstrzygniety": null
+    },
+    {
+      "slug": "dzialka-zakonczona",
+      "tytul": "Działka budowlana 900 m² — Grójec, przetarg zakończony",
+      "gmina": "Grójec",
+      "wojewodztwo": "mazowieckie",
+      "rodzaj": "Działka budowlana",
+      "powierzchniaM2": 900,
+      "cenaWywolawcza": 80000,
+      "dataPublikacji": "2026-11-01",
+      "pogladowe": false,
+      "zrodloUrl": "https://bip.grojec.pl/stara",
+      "url": "https://tu-zamieszkam.pl/przetargi/dzialka-zakonczona",
+      "wynikRozstrzygniety": true
+    },
+    {
+      "slug": "dzialka-pogladowa",
+      "tytul": "Działka poglądowa",
+      "gmina": "Piaseczno",
+      "wojewodztwo": "mazowieckie",
+      "rodzaj": "Działka budowlana",
+      "powierzchniaM2": 1000,
+      "cenaWywolawcza": 100000,
+      "dataPublikacji": "2026-12-01",
+      "pogladowe": true,
+      "zrodloUrl": "https://example.test/pogladowe",
+      "url": "https://tu-zamieszkam.pl/przetargi/dzialka-pogladowa",
+      "wynikRozstrzygniety": null
+    },
+    {
+      "slug": "teren-inwestycyjny-piaseczno",
+      "tytul": "Teren inwestycyjny 2 400 m² w Piasecznie",
+      "gmina": "Piaseczno",
+      "wojewodztwo": "mazowieckie",
+      "rodzaj": "Działka inwestycyjna",
+      "powierzchniaM2": 2400,
+      "cenaWywolawcza": 480000,
+      "dataPublikacji": "2026-12-20",
+      "pogladowe": false,
+      "zrodloUrl": "https://bip.piaseczno.pl/teren",
+      "url": "https://tu-zamieszkam.pl/przetargi/teren-inwestycyjny-piaseczno",
+      "wynikRozstrzygniety": null
+    }
+  ]
+}

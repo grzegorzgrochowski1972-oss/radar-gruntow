@@ -18,7 +18,9 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
                 'asking_prices', 'subscribers', 'parcels',
                 'telegram_link_codes', 'opportunity_notifications',
                 'private_listings', 'users', 'user_sessions',
-                'password_reset_tokens', 'paynow_payments'
+                'password_reset_tokens', 'paynow_payments',
+                'market_listings', 'market_watch', 'market_listing_alerts',
+                'market_fetch_cache'
               )
             """
         ).fetchall()
@@ -53,6 +55,10 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
         "user_sessions",
         "password_reset_tokens",
         "paynow_payments",
+        "market_listings",
+        "market_watch",
+        "market_listing_alerts",
+        "market_fetch_cache",
     }
     assert {row["column_name"] for row in user_columns} == {
         "billing_status",

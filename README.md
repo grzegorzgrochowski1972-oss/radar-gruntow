@@ -2,7 +2,7 @@
 
 Aplikacja do prześwietlenia działki dla inwestora gruntowego. Na start jest pomyślana o Warszawie i powiatach wokół (piaseczyński, pruszkowski, warszawski zachodni, legionowski, wołomiński, otwocki, grodziski, grójecki), ale wyszukiwanie idzie przez krajową usługę ULDK, więc numer TERYT z innej gminy też da się sprawdzić.
 
-Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada się adresem e-mail i hasłem; rejestracja uruchamia trial. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online obsługuje Paynow by mBank (BLIK, szybki przelew, karta, Apple Pay, Google Pay). Bez kluczy `PAYNOW_API_KEY` i `PAYNOW_SIGNATURE_KEY` checkout pozostaje wyłączony. Otodom, OLX ani podobne portale nie są skanowane w tle i oferty nie są z nich zbierane masowo. Możesz wkleić link albo treść ogłoszenia, które sam otworzyłeś, albo przekazać własny alert „Prywatne”.
+Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada się adresem e-mail i hasłem; rejestracja uruchamia trial. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online obsługuje Paynow by mBank (BLIK, szybki przelew, karta, Apple Pay, Google Pay). Bez kluczy `PAYNOW_API_KEY` i `PAYNOW_SIGNATURE_KEY` checkout pozostaje wyłączony. Otodom, OLX, Gratka, Morizon i podobne portale komercyjne nie są skanowane: ich regulaminy zabraniają automatycznego pobierania ogłoszeń. Link albo treść oferty z takiego portalu można wkleić ręcznie. Automatyczny skan bierze tylko źródła z flagą `enabled` w `backend/app/market_sources.py`.
 
 ## Co widać na karcie
 
@@ -99,7 +99,7 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 - **Plan ogólny w usłudze krajowej.** Krajowy WMS bywa pusty, nawet gdy gmina ma uchwałę. Wtedy karta korzysta z gminnego WFS z EZiUDP. Gdy i tej usługi nie ma, pisze że planu nie sprawdzono, a nie że działka jest poza OUZ.
 - **Natura 2000**, jeśli GDOŚ odetnie zapytanie (przy budowie tej wersji WFS odpowiadał HTTP 403).
 - **Portal ofert KOWR** (`nieruchomoscikowr.gov.pl`). Blokuje automatyczne pobranie, więc lista nie bierze z niego pozycji. Harmonogram OT Warszawa pochodzi z PDF na gov.pl.
-- **Masowe pobieranie ogłoszeń z portali komercyjnych.** Nie ma crawlera ani harmonogramu Otodom, OLX czy Gratki.
+- **Masowe pobieranie ogłoszeń z portali komercyjnych.** OLX, Otodom, Gratka, Morizon, Adresowo, Nieruchomości-online, Tabelaofert, Domiporta, Sprzedajemy, Lento i DzialkiOferty zostają wyłączone. Powód jest przy każdym źródle w `backend/app/market_sources.py`.
 - **Płatności Paynow bez kluczy.** Bez `PAYNOW_API_KEY` i `PAYNOW_SIGNATURE_KEY` przycisk płatności jest wyłączony, a webhook odrzuca powiadomienia bez poprawnego podpisu.
 - **Poczta bez klucza Resend.** Bez `RESEND_API_KEY` konto i reset hasła działają, ale wiadomość powitalna ani link do zmiany hasła nie wychodzą na skrzynkę.
 - **Telegram bez tokena.** Bez zmiennej `TELEGRAM_BOT_TOKEN` powiadomienia nie wychodzą. Reszta aplikacji działa, a w panelu widać, że Telegram nie jest jeszcze podłączony.
@@ -119,6 +119,38 @@ Z tekstu wyciągane są tytuł, cena w zł (`120 000 zł`, `120 tys. zł`, `85 5
 Gdy TERYT jest znany i działka jest już prześwietlona, stawka jest porównywana z medianą RCN tej działki. Przycisk **Prześwietl działkę i zapisz cenę ofertową** otwiera kartę, zapisuje cenę i uruchamia dotychczasową logikę okazji oraz Telegrama. Bez TERYT porównanie idzie z medianami RCN już zapisanymi dla tej gminy albo powiatu. Gdy takich danych nie ma, pojawia się komunikat: „Brak wystarczających danych RCN dla tej lokalizacji — wpisz TERYT działki, żeby porównać”. Okazja to cena co najmniej 30% poniżej mediany.
 
 Na OLX albo Otodom możesz ustawić darmowy alert z filtrem „Prywatne”, a potem wkleić treść maila albo przekazać ją na `POST /api/listings/inbound` (`subject`, `text`, `url`, `source`). To jest wejście dla Twojego własnego przekierowania, nie skaner portalu.
+
+## Ogłoszenia z rynku
+
+Przy aktywnym trialu albo abonamencie w nagłówku jest panel **Ogłoszenia z rynku**. Lista pokazuje nowe działki ze źródeł, które pozwalają na automatyczny odczyt. Filtry obejmują gminę, powiat, cenę, powierzchnię, okazje według zapisanego progu rabatu oraz obserwowany obszar. W ustawieniach abonamentu można włączyć albo wyłączyć automatyczne alerty, wpisać gminy albo powiaty (domyślnie obszar konta) oraz widełki ceny i powierzchni.
+
+Skan działa w tym samym procesie co strona, co około 3 godziny (`MARKET_SCAN_HOURS`, `MARKET_SCAN_BACKGROUND=0` wyłącza wątek). Zapytania mają podpis `Ar - Radar gruntow (+https://radargruntow.pl)`, respektują `robots.txt`, czekają co najmniej 2 sekundy między wejściami na ten sam host i korzystają z cache. Z ogłoszenia zostają link, tytuł, cena, powierzchnia, lokalizacja, data i źródło. Zdjęcia i pełne opisy nie są zapisywane.
+
+Włączone źródła:
+
+| Źródło | Dlaczego jest włączone |
+| --- | --- |
+| [tu-zamieszkam.pl — otwarte dane](https://tu-zamieszkam.pl/przetargi/dane.json) | Katalog jest publikowany jako JSON/CSV na licencji CC BY 4.0, z zgodą na ponowne wykorzystanie po podaniu źródła. `robots.txt` dopuszcza pobieranie. Brane są tylko działki i grunty. |
+| [tu-zamieszkam.pl — RSS](https://tu-zamieszkam.pl/przetargi/feed.xml) | Kanał jest wystawiony do subskrypcji nowych ogłoszeń. Uzupełnia zrzut JSON. |
+
+Wyłączone źródła i powód:
+
+| Źródło | Dlaczego zostaje wyłączone |
+| --- | --- |
+| OLX | Regulamin zabrania agregowania danych ogłoszeń i scrapingu bez zgody. RSS jest wyłączony w `robots.txt`. |
+| Otodom | Regulamin Grupy OLX zabrania agregowania i dalszego udostępniania danych. |
+| Gratka i Morizon | Regulamin zabrania zautomatyzowanego pozyskiwania danych w celach komercyjnych. |
+| Adresowo | Regulamin zabrania parsowania botami i kopiowania ogłoszeń. |
+| Nieruchomości-online | §14a zabrania botów, crawlerów i masowego pobierania. |
+| Tabelaofert | Regulamin ogranicza użytek do niekomercyjnego i wymaga pisemnej zgody na inne korzystanie z bazy. |
+| Domiporta | `robots.txt` wyłącza Scrapy, a regulamin nie daje zgody na automatyczne zbieranie do dalszego udostępniania. |
+| Sprzedajemy.pl | `robots.txt` blokuje m.in. klienty `aggregator` i `Python-urllib`. |
+| Lento.pl | Nie ma kanału do ponownego wykorzystania, a serwis stawia wyzwanie antybotowe. Blokada nie jest obchodzona. |
+| DzialkiOferty.pl | Regulamin zabrania masowego automatycznego pobierania bazy bez zgody. RSS jest dla partnerów po kontakcie. |
+
+Ta sama działka z JSON i RSS schodzi do jednej pozycji. Gdy stawka zł/m² jest nierealna (powyżej 20 000 albo poniżej 0,5) albo rabat jest poniżej −95%, porównanie z RCN nie jest liczone i pojawia się komunikat „Cena lub powierzchnia wymaga sprawdzenia w ogłoszeniu”. Alert Telegram i e-mail wychodzi raz na abonenta i ogłoszenie, gdy rabat spełnia zapisany próg, obszar pasuje do obserwacji, a plan jest aktywny. W wiadomości są cena, zł/m², mediana, rabat, link do źródła i link do karty w serwisie.
+
+`GET /api/market/listings` i `PUT /api/market/watch` wymagają zapisu albo konta z aktywnym planem. `GET /api/market/sources` pokazuje, które źródła są włączone.
 
 ## Symulator podziału
 
