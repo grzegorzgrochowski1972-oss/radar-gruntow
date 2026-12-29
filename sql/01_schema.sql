@@ -229,3 +229,12 @@ CREATE INDEX IF NOT EXISTS idx_paynow_payments_user
     ON paynow_payments (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_paynow_payments_paynow_id
     ON paynow_payments (paynow_payment_id);
+
+-- Odczyt szczegółów ogłoszenia przetargu. Ten sam URL i ta sama treść nie są parsowane drugi raz.
+CREATE TABLE IF NOT EXISTS tender_detail_cache (
+    url TEXT PRIMARY KEY,
+    content_hash TEXT NOT NULL,
+    last_modified TEXT,
+    extracted JSONB NOT NULL,
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

@@ -244,6 +244,9 @@ def test_area_parser_reads_units_and_rejects_noise():
     assert _area_m2("12 arów") == 1200.0
     assert _area_m2("850 m kw.") == 850.0
     assert _area_m2("dom 49 m2, działka 0,5446 ha") == 5446.0
+    assert _area_m2("c68209cd-d507-4bf1-86b4-1c69711ac65a") is None
+    assert _area_m2("12 a") == 1200.0
+    assert _area_m2("321m.kw") == 321.0
     assert _area_m2("udział 1/1 nieruchomości gruntowej") is None
     assert _area_m2("działka nr 1/1") is None
     assert _area_m2("1 m²") is None
@@ -523,3 +526,102 @@ def test_tender_opportunity_threshold_is_configurable(monkeypatch):
         "https://bip.example.pl/rabat-35",
     }
     reset_tender_cache()
+
+
+def test_detail_text_reads_price_area_parcel_and_obreb():
+    from app.tender_enrich import extract_fields
+    from app.tenders import _area_m2
+
+    fields = extract_fields(_read("detail_raszyn.html"))
+    assert fields["price_total"] == 180000
+    assert fields["price_note"] == "netto"
+    assert fields["parcel_numbers"] == ["179/3"]
+    assert fields["obreb"].lower().startswith("dawidy")
+    assert fields["gmina"].lower().startswith("raszyn")
+    assert _area_m2(fields["text"]) == 1250.0
+
+    pdf = extract_fields(_read("detail_pdf.txt"))
+    assert pdf["price_total"] == 250000
+    assert pdf["price_note"] == "brutto"
+    assert pdf["parcel_numbers"] == ["325"]
+    assert pdf["kw_number"] == "WA1M/00020686/8"
+    assert _area_m2(pdf["text"]) == 2800.0
+
+
+def test_scanned_pdf_is_skipped_with_note():
+    from app.tender_enrich import bytes_to_text
+
+    payload = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+    text, note = bytes_to_text(payload, "application/pdf", "https://example.test/skan.pdf")
+    assert text is None
+    assert note == "Załącznik PDF nie zawiera tekstu do odczytu."
+
+
+def test_komornik_card_keeps_location_from_the_auction_card():
+    items = parse_komornik_cards(
+        _read("komornik_card.html"),
+        page_url="https://licytacje.komornik.pl/wyszukiwarka-licytacji?province=mazowieckie",
+        source={"name": "Licytacje komornicze", "platform": "komornik"},
+    )
+    assert len(items) == 1
+    assert items[0]["price_total"] == 143333.33
+    assert "Piekut" in (items[0].get("location_text") or "")
+    assert item_in_target_area({**items[0], "source_powiat": None, "source_gmina": None})
+
+
+def test_enrichment_resolves_teryt_and_opportunity(monkeypatch):
+    from app.tenders import _enrich_one, _resolve_item_parcels, _with_opportunity, _with_threshold
+
+    html = _read("detail_raszyn.html")
+
+    class Response:
+        def __init__(self, url, content, content_type):
+            self.url = url
+            self.content = content
+            self.text = content.decode("utf-8")
+            self.headers = {"content-type": content_type}
+            self.status_code = 200
+
+    def fake_get(url):
+        if str(url).endswith(".pdf"):
+            return Response(url, _read("detail_pdf.txt").encode("utf-8"), "text/plain")
+        return Response(url, html.encode("utf-8"), "text/html")
+
+    monkeypatch.setattr("app.tenders._http_get", fake_get)
+    monkeypatch.setattr("app.tenders.wait_for_host", lambda url: None)
+    monkeypatch.setattr(
+        "app.tenders._teryt_lookup_impl",
+        lambda gmina, obreb, number: "142106_2.0001.179/3" if number == "179/3" else None,
+    )
+    monkeypatch.setattr(
+        "app.tenders._rcn_lookup_impl",
+        lambda item: {
+            "ready": True,
+            "median_per_m2": 200,
+            "transactions": 5,
+            "label": "mediana RCN działek niezabudowanych wokół działki (5 transakcji)",
+        },
+    )
+    item = {
+        "title": "Sprzedaż działki nr ew. 179/3 z obr. Dawidy gm. Raszyn",
+        "url": "https://bip.example.pl/dzialka-179-3",
+        "price_total": None,
+        "area_m2": None,
+        "teryt": None,
+        "gmina": None,
+        "county": "pruszkowski",
+        "source_powiat": "pruszkowski",
+        "source_gmina": None,
+        "in_target_area": True,
+    }
+    enriched = _resolve_item_parcels(_enrich_one(item))
+    assert enriched["price_total"] == 180000
+    assert enriched["area_m2"] == 1250.0
+    assert enriched["teryt"] == "142106_2.0001.179/3"
+    compared = _with_threshold(_with_opportunity(enriched), 30)
+    assert compared["price_per_m2"] == 144
+    assert compared["discount_pct"] == 28
+    assert compared["is_opportunity"] is False
+    cheaper = _with_threshold(_with_opportunity(enriched), 20)
+    assert cheaper["is_opportunity"] is True
+

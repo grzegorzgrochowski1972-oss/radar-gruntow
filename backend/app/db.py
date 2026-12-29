@@ -1249,6 +1249,49 @@ def refresh_user_billing_status(user_id: int, *, trial_active: bool) -> dict | N
     return _user_dict(user) if user else None
 
 
+def get_tender_detail_cache(url: str) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT url, content_hash, last_modified, extracted, fetched_at
+            FROM tender_detail_cache
+            WHERE url = %s
+            """,
+            (url,),
+        ).fetchone()
+    if not row:
+        return None
+    extracted = row["extracted"]
+    if isinstance(extracted, str):
+        import json
+        extracted = json.loads(extracted)
+    return {
+        "url": row["url"],
+        "content_hash": row["content_hash"],
+        "last_modified": row["last_modified"],
+        "extracted": extracted,
+    }
+
+
+def save_tender_detail_cache(url: str, content_hash: str, extracted: dict, last_modified: str | None = None) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO tender_detail_cache (url, content_hash, last_modified, extracted, fetched_at)
+            VALUES (%s, %s, %s, %s, NOW())
+            ON CONFLICT (url) DO UPDATE SET
+                content_hash = EXCLUDED.content_hash,
+                last_modified = EXCLUDED.last_modified,
+                extracted = EXCLUDED.extracted,
+                fetched_at = NOW()
+            """,
+            (url, content_hash, last_modified, Json(extracted)),
+        )
+        conn.commit()
+
+
 def _payment_dict(row: dict) -> dict:
     created = row.get("created_at")
     updated = row.get("updated_at")

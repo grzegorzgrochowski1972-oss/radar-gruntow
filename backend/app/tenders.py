@@ -24,6 +24,13 @@ from urllib.robotparser import RobotFileParser
 import httpx
 
 from app.tender_sources import SOURCES, public_links
+from app.tender_enrich import (
+    attachment_urls,
+    bytes_to_text,
+    content_hash,
+    extract_fields,
+    wait_for_host,
+)
 
 log = logging.getLogger(__name__)
 
@@ -52,8 +59,11 @@ AREA_NUMBER = (
     r"|\d+(?:[.,]\d+)?"
 )
 AREA_UNIT_RE = re.compile(
-    rf"(?<![\d/.,])({AREA_NUMBER})\s*"
-    r"(m(?:2|²)|m\s*kw\.?|mkw\.?|ha|ar(?:y|ów|ow|ach|a)?|a)"
+    rf"(?<![\d/.,])({AREA_NUMBER})"
+    r"(?:"
+    r"\s*(m(?:2|²)|m\.?\s*kw\.?|mkw\.?|ha|ar(?:y|ów|ow|ach|a)?)"
+    r"|\s+(a)"
+    r")"
     r"(?![A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9/])",
     re.IGNORECASE,
 )
@@ -108,6 +118,9 @@ _refreshing = False
 _robots: dict[str, RobotFileParser | None] = {}
 _http_get_impl = None  # test hook
 _rcn_lookup_impl = None  # test hook
+_teryt_lookup_impl = None  # test hook
+_detail_memory: dict[str, dict] = {}
+_uldk_unreachable = False
 _rcn_cache: dict[str, dict | None] = {}
 _rcn_lock = threading.Lock()
 RCN_NOTE_MISSING = "Brak danych do porównania z RCN"
@@ -547,6 +560,16 @@ def parse_komornik_cards(page_html: str, *, page_url: str, source: dict) -> list
         title = _komornik_title(text) or href.rsplit("/", 1)[-1].replace("-", " ")
         item = _item_from_text(title, url, source["name"], source, extra=text)
         item["kind"] = "licytacja komornicza"
+        item["location_text"] = text
+        fields = extract_fields(text)
+        if fields.get("gmina") and not item.get("gmina"):
+            item["gmina"] = fields["gmina"]
+        if fields.get("obreb"):
+            item["obreb"] = fields["obreb"]
+        if fields.get("parcel_numbers"):
+            item["parcel_numbers"] = fields["parcel_numbers"]
+        if fields.get("kw_number"):
+            item["kw_number"] = fields["kw_number"]
         price = _price_pln(text)
         if price is not None:
             item["price_total"] = price
@@ -623,6 +646,7 @@ def _collect() -> dict:
         items.extend(row["items"])
     items = _dedupe(items)
     items = [item for item in items if _still_current(item)]
+    items = _enrich_items(items)
     items = [_with_opportunity(item) for item in items]
     items.sort(key=lambda item: (item.get("deadline") is None, item.get("deadline") or "9999", item.get("title") or ""))
     checked_at = _now_iso()
@@ -711,6 +735,13 @@ def _decorate(item: dict, source: dict | None, default_kind: str | None = None) 
         "source_id": source.get("id"),
         "source_powiat": source.get("powiat"),
         "source_gmina": source.get("gmina"),
+        "location_text": item.get("location_text"),
+        "obreb": item.get("obreb"),
+        "parcel_numbers": item.get("parcel_numbers") or [],
+        "parcels": item.get("parcels") or [],
+        "kw_number": item.get("kw_number"),
+        "price_note": item.get("price_note"),
+        "enrichment_note": item.get("enrichment_note"),
         "in_target_area": False,
     }
     decorated["in_target_area"] = item_in_target_area(decorated)
@@ -940,7 +971,7 @@ def _area_m2(text: str) -> float | None:
         left = blob[max(0, match.start() - 12): match.start()].lower()
         if any(word in left for word in ("dom ", "domu", "lokal", "mieszk", "budyn")):
             continue
-        unit = re.sub(r"\s+", "", match.group(2).lower()).rstrip(".")
+        unit = re.sub(r"[\s.]+", "", (match.group(2) or match.group(3) or "").lower())
         number = _parse_pl_number(match.group(1))
         if number is None or number <= 0:
             continue
@@ -977,7 +1008,7 @@ def item_in_target_area(item: dict) -> bool:
     """True when the listing is in Warsaw or a ring county, or a local source left the place unknown."""
     blob = " ".join(
         str(item.get(key) or "")
-        for key in ("title", "gmina", "powiat", "county", "teryt")
+        for key in ("title", "gmina", "powiat", "county", "teryt", "location_text", "obreb")
     )
     teryt = item.get("teryt") or _teryt(blob)
     if teryt and len(teryt) >= 4:
@@ -1012,6 +1043,293 @@ def _empty_opportunity(price_per_m2: float | None = None) -> dict:
         "rcn_basis_label": None,
         "rcn_note": RCN_NOTE_MISSING,
     }
+
+
+def _needs_enrichment(item: dict) -> bool:
+    if not item.get("in_target_area") and item.get("kind") != "licytacja komornicza":
+        return False
+    return (
+        item.get("price_total") is None
+        or item.get("area_m2") is None
+        or not item.get("teryt")
+    )
+
+
+def _enrich_items(items: list[dict]) -> list[dict]:
+    if os.environ.get("TENDERS_ENRICH", "1") == "0":
+        return [_resolve_item_parcels(item) for item in items]
+    pending = [item for item in items if _needs_enrichment(item)]
+    enriched_by_url = {}
+    if pending:
+        workers = min(3, len(pending))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(_enrich_one, item): item.get("url") for item in pending}
+            try:
+                for future in as_completed(futures, timeout=150):
+                    url = futures[future]
+                    try:
+                        enriched_by_url[url] = future.result(timeout=25)
+                    except Exception as exc:
+                        log.info("Nie uzupełniono ogłoszenia %s: %s", url, exc)
+            except TimeoutError:
+                log.info("Uzupełnianie ogłoszeń przerwano po limicie czasu.")
+    result = []
+    for item in items:
+        updated = enriched_by_url.get(item.get("url"), item)
+        updated = _resolve_item_parcels(updated)
+        updated["in_target_area"] = item_in_target_area(updated)
+        result.append(updated)
+    return result
+
+
+def _sum_title_areas(title: str) -> float | None:
+    matches = list(AREA_UNIT_RE.finditer(title or ""))
+    if len(matches) < 2:
+        return None
+    total = 0.0
+    for match in matches:
+        piece = _area_m2(match.group(0))
+        if piece is None:
+            return None
+        total += piece
+    return _plausible_area(total)
+
+
+def _page_matches_title(title: str, page_text: str) -> bool:
+    stop = {
+        "sprzedaż", "sprzedaz", "nieruchomości", "nieruchomosci", "przetarg", "wykaz",
+        "ogłoszenie", "ogloszenie", "działka", "dzialka", "gmina", "obręb", "obreb",
+        "ustny", "nieograniczony", "bezprzetargowym", "przeznaczeniu", "trybie",
+    }
+    tokens = [
+        token for token in re.findall(r"[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9\-]{6,}", title or "")
+        if token.lower() not in stop
+    ]
+    if not tokens:
+        return True
+    blob = (page_text or "").lower()
+    return any(token.lower() in blob for token in tokens[:6])
+
+
+def _relevant_attachments(page_html: str, page_url: str, title: str) -> list[str]:
+    links = attachment_urls(page_html, page_url)
+    parcels = extract_fields(title).get("parcel_numbers") or []
+    if not parcels:
+        return []
+    matched = []
+    for link in links:
+        blob = link.lower().replace("%2f", "/")
+        if any(parcel.lower() in blob or parcel.replace("/", "-") in blob or parcel.replace("/", "") in blob for parcel in parcels):
+            matched.append(link)
+    if matched:
+        return matched[:2]
+    # Detail page with a single announcement attachment and no parcel number in the file name.
+    if len(links) == 1:
+        return links
+    return []
+
+
+def _enrich_one(item: dict) -> dict:
+    updated = dict(item)
+    url = item.get("url") or ""
+    if not url.startswith("http"):
+        return updated
+    cached = _cached_detail(url)
+    if cached:
+        return _apply_fields(updated, cached)
+    notes = []
+    texts = [item.get("title") or "", item.get("location_text") or ""]
+    page_html = ""
+    try:
+        wait_for_host(url)
+        response = _http_get(url)
+        page_html = response.text if "html" in (response.headers.get("content-type") or "html") or response.text[:20].lstrip().startswith("<") else ""
+        if page_html:
+            page_html = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", page_html, flags=re.I | re.S)
+            page_text = _plain(page_html)
+            title_parcels = extract_fields(item.get("title") or "").get("parcel_numbers") or []
+            if title_parcels and not any(parcel in page_text for parcel in title_parcels):
+                notes.append("Strona ogłoszenia nie potwierdziła numeru działki z tytułu.")
+                page_html = ""
+            elif "eto.um.warszawa.pl/category/" in url and url.rstrip("/").rsplit("/", 1)[-1] not in page_html:
+                notes.append("Strona ogłoszenia nie potwierdziła numeru ogłoszenia.")
+                page_html = ""
+            elif not _page_matches_title(item.get("title") or "", page_text):
+                notes.append("Strona ogłoszenia nie potwierdziła tytułu pozycji.")
+                page_html = ""
+            else:
+                texts.append(page_text)
+        elif response.content:
+            text, note = bytes_to_text(response.content, response.headers.get("content-type") or "", url)
+            if text:
+                texts.append(text)
+            if note:
+                notes.append(note)
+    except Exception as exc:
+        notes.append("Nie pobrano strony ogłoszenia.")
+        log.info("Szczegóły przetargu %s: %s", url, exc)
+    if page_html:
+        for attach in _relevant_attachments(page_html, url, item.get("title") or ""):
+            try:
+                wait_for_host(attach)
+                payload = _http_get(attach)
+                text, note = bytes_to_text(payload.content, payload.headers.get("content-type") or "", str(payload.url))
+                if text:
+                    texts.append(text)
+                if note:
+                    notes.append(note)
+            except Exception as exc:
+                notes.append("Nie pobrano załącznika ogłoszenia.")
+                log.info("Załącznik przetargu %s: %s", attach, exc)
+    combined = " ".join(texts)
+    fields = extract_fields(combined)
+    title_area = _area_m2(item.get("title") or "")
+    page_area = _area_m2(combined)
+    title_parcels = extract_fields(item.get("title") or "").get("parcel_numbers") or []
+    collective = (
+        combined.lower().count("cena wywoławcza") + combined.lower().count("cena wywolawcza") > 2
+        or len(fields.get("parcel_numbers") or []) > 4
+    )
+    if collective:
+        fields["price_total"] = extract_fields(item.get("title") or "").get("price_total")
+        fields["price_note"] = None
+        fields["parcel_numbers"] = title_parcels
+        page_area = title_area
+        notes.append("Strona zbiorcza nie została użyta do odczytu ceny i powierzchni.")
+    elif title_parcels:
+        fields["parcel_numbers"] = title_parcels
+    fields["area_m2"] = _sum_title_areas(item.get("title") or "") or title_area or page_area
+    if notes:
+        fields["enrichment_note"] = notes[0]
+    _store_detail(url, fields)
+    return _apply_fields(updated, fields)
+
+
+def _apply_fields(item: dict, fields: dict) -> dict:
+    updated = dict(item)
+    if updated.get("price_total") is None and fields.get("price_total") is not None:
+        updated["price_total"] = fields["price_total"]
+        updated["price_note"] = fields.get("price_note")
+    if updated.get("area_m2") is None and fields.get("area_m2") is not None:
+        updated["area_m2"] = _plausible_area(fields.get("area_m2"))
+    if not updated.get("gmina") and fields.get("gmina"):
+        updated["gmina"] = fields["gmina"]
+    if not updated.get("obreb") and fields.get("obreb"):
+        updated["obreb"] = fields["obreb"]
+    if fields.get("parcel_numbers"):
+        updated["parcel_numbers"] = fields["parcel_numbers"]
+    if fields.get("kw_number") and not updated.get("kw_number"):
+        updated["kw_number"] = fields["kw_number"]
+    if fields.get("location_text") and not updated.get("location_text"):
+        updated["location_text"] = fields["location_text"]
+    if fields.get("enrichment_note"):
+        updated["enrichment_note"] = fields["enrichment_note"]
+    # Title often already names the parcel even when the detail page was not fetched.
+    title_fields = extract_fields(updated.get("title") or "")
+    if not updated.get("parcel_numbers") and title_fields.get("parcel_numbers"):
+        updated["parcel_numbers"] = title_fields["parcel_numbers"]
+    if not updated.get("obreb") and title_fields.get("obreb"):
+        updated["obreb"] = title_fields["obreb"]
+    if not updated.get("gmina") and title_fields.get("gmina"):
+        updated["gmina"] = title_fields["gmina"]
+    return updated
+
+
+def _resolve_item_parcels(item: dict) -> dict:
+    updated = _apply_fields(dict(item), {})
+    title_parcels = extract_fields(updated.get("title") or "").get("parcel_numbers") or []
+    if title_parcels:
+        updated["parcel_numbers"] = title_parcels
+    if updated.get("teryt"):
+        return updated
+    numbers = list(updated.get("parcel_numbers") or [])
+    if not numbers:
+        return updated
+    resolved = []
+    for number in numbers:
+        teryt = _lookup_parcel_teryt(updated.get("gmina"), updated.get("obreb"), number)
+        if teryt:
+            resolved.append({"parcel_number": number, "teryt": teryt})
+    updated["parcels"] = resolved
+    if len(resolved) == 1 and len(numbers) == 1:
+        updated["teryt"] = resolved[0]["teryt"]
+    elif len(resolved) > 1 and len(resolved) == len(numbers):
+        updated["teryt"] = resolved[0]["teryt"]
+        updated["enrichment_note"] = updated.get("enrichment_note") or (
+            "Ogłoszenie obejmuje kilka działek. Do porównania użyto pierwszej ustalonej działki, a lista działek zostaje przy pozycji."
+        )
+    return updated
+
+
+def _lookup_parcel_teryt(gmina: str | None, obreb: str | None, number: str) -> str | None:
+    if _teryt_lookup_impl is not None:
+        return _teryt_lookup_impl(gmina, obreb, number)
+    if os.environ.get("TENDERS_ENRICH", "1") == "0":
+        return None
+    if not obreb or not number:
+        return None
+    global _uldk_unreachable
+    if _uldk_unreachable:
+        return None
+    query = " ".join(part for part in (gmina, obreb, number) if part)
+    try:
+        from app.services import client, fetch_parcel
+        with client() as http:
+            found = fetch_parcel(http, query=query, lon=None, lat=None)
+    except Exception as exc:
+        text = str(exc).lower()
+        if "ssl" in text or "connect" in text or "timed out" in text:
+            _uldk_unreachable = True
+        log.info("Nie ustalono TERYT dla %s: %s", query, exc)
+        return None
+    parcel = found.get("parcel")
+    if parcel and parcel.get("teryt"):
+        return parcel["teryt"]
+    candidates = found.get("candidates") or []
+    if gmina:
+        needle = gmina.lower()
+        candidates = [row for row in candidates if needle in str(row.get("commune") or "").lower()]
+    if obreb:
+        needle = obreb.lower()
+        narrowed = [row for row in candidates if needle in str(row.get("precinct") or "").lower()]
+        if narrowed:
+            candidates = narrowed
+    if len(candidates) == 1:
+        return candidates[0].get("teryt")
+    return None
+
+
+def _cached_detail(url: str) -> dict | None:
+    if url in _detail_memory:
+        return _detail_memory[url]
+    try:
+        from app.db import get_tender_detail_cache
+        row = get_tender_detail_cache(url)
+    except Exception:
+        return None
+    if not row:
+        return None
+    extracted = row.get("extracted") or {}
+    _detail_memory[url] = extracted
+    return extracted
+
+
+def _store_detail(url: str, fields: dict) -> None:
+    stored = {key: fields.get(key) for key in (
+        "price_total", "price_note", "area_m2", "parcel_numbers", "obreb", "gmina",
+        "kw_number", "location_text", "enrichment_note",
+    )}
+    _detail_memory[url] = stored
+    try:
+        from app.db import save_tender_detail_cache
+        save_tender_detail_cache(url, content_hash(json_bytes(stored)), stored)
+    except Exception as exc:
+        log.info("Nie zapisano pamięci szczegółów przetargu: %s", exc)
+
+
+def json_bytes(value: dict) -> bytes:
+    import json
+    return json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")
 
 
 def _with_opportunity(item: dict) -> dict:
