@@ -293,6 +293,41 @@ a:hover { text-decoration: underline; }
 }
 .listings-drawer h2 { margin-bottom: 4px; }
 .listings-help { margin: 0 0 12px; }
+.inbound-mailbox {
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f8fafc;
+  display: grid;
+  gap: 8px;
+}
+.inbound-mailbox h3 { margin: 0; font-size: 15px; }
+.inbound-address {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.inbound-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.inbound-confirmations {
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  border-radius: 12px;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+.inbound-confirmations strong { display: block; }
+.inbound-help summary { cursor: pointer; font-weight: 600; }
+.inbound-help p { margin: 8px 0 0; }
+#inbound-status.ok { color: var(--good); }
+#inbound-status.err { color: var(--bad); }
 .listings-help code {
   font-size: 11px;
   background: #f8fafc;

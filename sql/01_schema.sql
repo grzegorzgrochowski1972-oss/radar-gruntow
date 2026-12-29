@@ -400,3 +400,74 @@ CREATE TABLE IF NOT EXISTS plan_alert_deliveries (
 
 CREATE INDEX IF NOT EXISTS idx_plan_alert_deliveries_subscriber
     ON plan_alert_deliveries (subscriber_id, created_at DESC);
+
+-- Osobny adres odbiorczy na subdomenie. Token jest losowy i nie da się go zgadnąć.
+CREATE TABLE IF NOT EXISTS inbound_mailboxes (
+    subscriber_id BIGINT PRIMARY KEY REFERENCES subscribers (id) ON DELETE CASCADE,
+    local_part TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    rotated_at TIMESTAMPTZ,
+    CONSTRAINT inbound_mailboxes_local_part UNIQUE (local_part)
+);
+
+-- Potwierdzenie przekazywania (np. Gmail). Kod i link są pokazywane w panelu.
+CREATE TABLE IF NOT EXISTS inbound_confirmations (
+    id BIGSERIAL PRIMARY KEY,
+    subscriber_id BIGINT NOT NULL REFERENCES subscribers (id) ON DELETE CASCADE,
+    provider TEXT,
+    confirmation_code TEXT,
+    confirmation_url TEXT,
+    subject TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    dismissed_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_inbound_confirmations_subscriber
+    ON inbound_confirmations (subscriber_id, created_at DESC);
+
+-- Ślad przyjęcia wiadomości do limitu i idempotencji webhooka. Bez treści maila.
+CREATE TABLE IF NOT EXISTS inbound_receipts (
+    id BIGSERIAL PRIMARY KEY,
+    local_part TEXT NOT NULL,
+    provider_email_id TEXT,
+    received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    listing_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS inbound_receipts_provider_email_uidx
+    ON inbound_receipts (provider_email_id)
+    WHERE provider_email_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_inbound_receipts_local_part
+    ON inbound_receipts (local_part, received_at DESC);
+
+ALTER TABLE private_listings ADD COLUMN IF NOT EXISTS source_kind TEXT;
+ALTER TABLE private_listings ADD COLUMN IF NOT EXISTS portal TEXT;
+ALTER TABLE private_listings ADD COLUMN IF NOT EXISTS canonical_key TEXT;
+
+UPDATE private_listings
+SET source_kind = 'manual'
+WHERE source_kind IS NULL OR BTRIM(source_kind) = '';
+
+ALTER TABLE private_listings ALTER COLUMN source_kind SET DEFAULT 'manual';
+
+CREATE UNIQUE INDEX IF NOT EXISTS private_listings_inbound_once_uidx
+    ON private_listings (subscriber_id, canonical_key)
+    WHERE source_kind = 'email_alert'
+      AND canonical_key IS NOT NULL
+      AND subscriber_id IS NOT NULL;
+
+-- Jedna wysyłka alertu na abonenta i ogłoszenie z powiadomienia e-mail.
+CREATE TABLE IF NOT EXISTS inbound_listing_alerts (
+    id BIGSERIAL PRIMARY KEY,
+    subscriber_id BIGINT NOT NULL REFERENCES subscribers (id) ON DELETE CASCADE,
+    listing_id BIGINT NOT NULL REFERENCES private_listings (id) ON DELETE CASCADE,
+    telegram_sent BOOLEAN NOT NULL DEFAULT FALSE,
+    email_sent BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    sent_at TIMESTAMPTZ,
+    CONSTRAINT inbound_listing_alerts_once UNIQUE (subscriber_id, listing_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_inbound_listing_alerts_subscriber
+    ON inbound_listing_alerts (subscriber_id, created_at DESC);

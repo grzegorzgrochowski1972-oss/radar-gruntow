@@ -1,0 +1,8 @@
+Gmail Forwarding Confirmation - Receive Mail from alerty@example.com
+
+Kod potwierdzenia: 394857261
+
+Aby zezwolić na przekazywanie, otwórz link:
+https://mail.google.com/mail/vf-%5BANGjdJ_test%5D-confirm-forwarding
+
+Jeśli ta prośba nie była składana, wiadomość można zignorować.

@@ -134,3 +134,15 @@ def email_from() -> str:
 
 def resend_api_key() -> str:
     return (os.environ.get("RESEND_API_KEY") or "").strip()
+
+
+def inbound_mail_domain() -> str:
+    return (os.environ.get("INBOUND_MAIL_DOMAIN") or "in.radargruntow.pl").strip().lower().rstrip(".")
+
+
+def resend_inbound_webhook_secret() -> str:
+    return (os.environ.get("RESEND_INBOUND_WEBHOOK_SECRET") or "").strip()
+
+
+def inbound_webhook_secret() -> str:
+    return (os.environ.get("INBOUND_WEBHOOK_SECRET") or "").strip()

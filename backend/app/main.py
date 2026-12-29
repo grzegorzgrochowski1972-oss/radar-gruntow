@@ -39,8 +39,24 @@ from app.billing import (
     order_status_for_user,
     start_checkout,
 )
-from app.config import PASSWORD_MIN_LENGTH, STATIC_DIR, legal_settings, paynow_enabled
+from app.config import (
+    PASSWORD_MIN_LENGTH,
+    STATIC_DIR,
+    inbound_webhook_secret,
+    legal_settings,
+    paynow_enabled,
+    resend_inbound_webhook_secret,
+)
 from app.email_service import send_password_reset_email, send_welcome_email
+from app.inbound import InboundRejected, process_inbound_email
+from app.inbound_mail import mailbox_instructions
+from app.inbound_store import (
+    dismiss_confirmation,
+    get_or_create_mailbox,
+    list_confirmations,
+    rotate_mailbox,
+)
+from app.inbound_webhook import InboundWebhookError, fetch_received_email, verify_resend_signature
 from app.legal import privacy_html, provider_identity_html, regulamin_html
 from app.paynow_service import verify_webhook_signature
 from app.seo import (
@@ -193,6 +209,15 @@ class SubscriberIn(BaseModel):
 
 class TestPlanIn(BaseModel):
     plan: str = Field(min_length=3, max_length=40)
+
+
+class InboundEmailIn(BaseModel):
+    to: str | list[str] | None = None
+    received_for: str | list[str] | None = None
+    subject: str | None = Field(default=None, max_length=500)
+    text: str | None = Field(default=None, max_length=800_000)
+    html: str | None = Field(default=None, max_length=800_000)
+    email_id: str | None = Field(default=None, max_length=80)
 
 
 class ListingEvaluateIn(BaseModel):
@@ -1232,6 +1257,140 @@ def inbound_listing(
         "fetch_note": fetch_note,
         "message": f"Zapisano {len(saved_items)} {_listing_word(len(saved_items))} z alertu.",
     }
+
+
+def _premium_inbound_subscriber(request: Request, authorization: str | None) -> dict:
+    saved = _subscriber_from_request(request, authorization)
+    plan = plan_status(saved)
+    if not plan.get("active"):
+        raise HTTPException(
+            status_code=403,
+            detail="Adres do przekazywania alertów jest dostępny przy aktywnym okresie próbnym albo abonamencie.",
+        )
+    return saved
+
+
+@app.get("/api/inbound/mailbox")
+def inbound_mailbox(request: Request, authorization: str | None = Header(default=None)):
+    saved = _premium_inbound_subscriber(request, authorization)
+    try:
+        mailbox = get_or_create_mailbox(saved["id"])
+        confirmations = list_confirmations(saved["id"])
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return {
+        "address": mailbox["address"],
+        "created_at": mailbox.get("created_at"),
+        "rotated_at": mailbox.get("rotated_at"),
+        "confirmations": confirmations,
+        "instructions": mailbox_instructions(),
+        "message": (
+            "Alerty z portali przekazuje się na ten adres. "
+            "Aplikacja wyciąga linki, ocenia oferty i wysyła alert tylko o okazjach."
+        ),
+    }
+
+
+@app.post("/api/inbound/mailbox/regenerate")
+def inbound_mailbox_regenerate(request: Request, authorization: str | None = Header(default=None)):
+    saved = _premium_inbound_subscriber(request, authorization)
+    try:
+        mailbox = rotate_mailbox(saved["id"])
+        confirmations = list_confirmations(saved["id"])
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return {
+        "ok": True,
+        "address": mailbox["address"],
+        "rotated_at": mailbox.get("rotated_at"),
+        "confirmations": confirmations,
+        "instructions": mailbox_instructions(),
+        "message": "Wygenerowano nowy adres odbiorczy. Poprzedni przestaje przyjmować alerty.",
+    }
+
+
+@app.post("/api/inbound/confirmations/{confirmation_id}/dismiss")
+def inbound_confirmation_dismiss(
+    confirmation_id: int,
+    request: Request,
+    authorization: str | None = Header(default=None),
+):
+    saved = _premium_inbound_subscriber(request, authorization)
+    try:
+        dismissed = dismiss_confirmation(saved["id"], confirmation_id)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if not dismissed:
+        raise HTTPException(status_code=404, detail="Tego potwierdzenia nie ma na liście.")
+    return {"ok": True, "message": "Potwierdzenie zostało oznaczone jako obsłużone."}
+
+
+@app.post("/api/inbound/email")
+async def inbound_email_webhook(request: Request):
+    raw = await request.body()
+    if len(raw) > 1_000_000:
+        raise HTTPException(status_code=413, detail="Wiadomość przekracza limit rozmiaru.")
+    headers = {key: value for key, value in request.headers.items()}
+    if not _inbound_webhook_authorized(raw, headers):
+        raise HTTPException(status_code=401, detail="Nieprawidłowy podpis webhooka.")
+    try:
+        payload = json.loads(raw.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=400, detail="Treść webhooka nie jest poprawnym JSON.") from exc
+    event_type = (payload.get("type") or "").strip()
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+    if event_type and event_type != "email.received":
+        return {"ok": True, "ignored": True}
+    to_addresses = data.get("to") or payload.get("to")
+    received_for = data.get("received_for") or payload.get("received_for")
+    subject = data.get("subject") or payload.get("subject")
+    html = data.get("html") if data.get("html") is not None else payload.get("html")
+    text = data.get("text") if data.get("text") is not None else payload.get("text")
+    email_id = data.get("email_id") or data.get("id") or payload.get("email_id")
+    if (not html and not text) and email_id:
+        try:
+            fetched = fetch_received_email(str(email_id))
+        except InboundWebhookError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        html = fetched.get("html")
+        text = fetched.get("text")
+        subject = subject or fetched.get("subject")
+        to_addresses = to_addresses or fetched.get("to")
+        received_for = received_for or fetched.get("received_for")
+    try:
+        result = process_inbound_email(
+            to_addresses=to_addresses,
+            received_for=received_for,
+            subject=subject,
+            html=html,
+            text=text,
+            provider_email_id=str(email_id) if email_id else None,
+        )
+    except InboundRejected as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log.warning("Obsługa wiadomości przychodzącej nie doszła do skutku.")
+        raise HTTPException(status_code=503, detail="Nie udało się obsłużyć wiadomości przychodzącej.") from exc
+    return result
+
+
+def _inbound_webhook_authorized(raw: bytes, headers: dict[str, str]) -> bool:
+    lowered = {key.lower(): value for key, value in headers.items()}
+    if lowered.get("svix-signature") or lowered.get("webhook-signature"):
+        if not resend_inbound_webhook_secret():
+            return False
+        return verify_resend_signature(raw, headers)
+    provided = (lowered.get("x-inbound-secret") or "").strip()
+    expected = inbound_webhook_secret()
+    if not expected or not provided:
+        return False
+    if len(provided) != len(expected):
+        return False
+    import hmac as _hmac
+
+    return _hmac.compare_digest(provided, expected)
 
 
 @app.post("/api/listings/apply-parcel")

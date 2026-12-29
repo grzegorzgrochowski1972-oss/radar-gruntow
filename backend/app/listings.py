@@ -36,7 +36,7 @@ BLOCKED_FETCH_MESSAGE = (
 TERYT_FIND_RE = re.compile(r"\b(\d{6}_\d\.\d{4}\.[0-9]+(?:/[0-9]+)?)\b")
 URL_FIND_RE = re.compile(r"https?://[^\s<>\"']+", re.I)
 PORTAL_HOST_RE = re.compile(
-    r"(?:^|\.)((?:olx|otodom|gratka|morizon|domiporta|nieruchomosci-online|sprzedajemy)\.[a-z.]+)$",
+    r"(?:^|\.)((?:olx|otodom|gratka|morizon|domiporta|adresowo|nieruchomosci-online|sprzedajemy)\.[a-z.]+)$",
     re.I,
 )
 

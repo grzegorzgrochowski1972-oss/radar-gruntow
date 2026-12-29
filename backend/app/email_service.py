@@ -199,6 +199,45 @@ def _escape(value: str) -> str:
     )
 
 
+def send_inbound_listing_email(to: str, item: dict[str, Any]) -> dict[str, Any]:
+    base = public_base_url()
+    title = item.get("title") or "Ogłoszenie działki"
+    price = _pl_money(item.get("price_pln"))
+    rate = _pl_money(item.get("price_per_m2"))
+    median = _pl_money(item.get("rcn_median_per_m2"))
+    discount = _pl_money(item.get("discount_pct"))
+    source = item.get("source_url") or ""
+    subject = "Ogłoszenie z powiadomienia e-mail spełnia zapisany próg rabatu"
+    text = (
+        "Z przekazanego alertu wyodrębniono ogłoszenie, które spełnia zapisany próg rabatu.\n\n"
+        f"{title}\n"
+        f"Cena: {price} zł\n"
+        f"Stawka: {rate} zł/m²\n"
+        f"Mediana RCN: {median} zł/m²\n"
+        f"Rabat względem mediany RCN: {discount}%\n"
+        f"Lokalizacja: {item.get('location_text') or 'brak w ogłoszeniu'}\n\n"
+        "Źródło: z powiadomień e-mail\n"
+        f"Ogłoszenie: {source}\n"
+        f"Lista w serwisie: {base}/\n\n"
+        "To jest orientacja z Rejestru Cen Nieruchomości, a nie operat szacunkowy.\n"
+    )
+    html = f"""
+    <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <h1 style="font-size:20px;margin:0 0 12px">Okazja z powiadomienia e-mail</h1>
+      <p>Z przekazanego alertu wyodrębniono ogłoszenie, które spełnia zapisany próg rabatu.</p>
+      <p><strong>{_escape(title)}</strong></p>
+      <p>Cena: {price} zł<br/>Stawka: {rate} zł/m²<br/>Mediana RCN: {median} zł/m²<br/>
+      Rabat względem mediany RCN: {discount}%</p>
+      <p>Źródło: z powiadomień e-mail<br/>
+      <a href="{_escape(source)}" style="color:#0D5C5C">Otwórz ogłoszenie</a><br/>
+      <a href="{base}/" style="color:#0D5C5C">Otwórz serwis</a></p>
+      <p>To jest orientacja z Rejestru Cen Nieruchomości, a nie operat szacunkowy.</p>
+    </div>
+    """
+    return send_email(to=to, subject=subject, html=html, text=text)
+
+
 def send_password_reset_email(to: str, token: str) -> dict[str, Any]:
     base = public_base_url()
     link = f"{base}/?reset_token={token}"
