@@ -18,6 +18,8 @@ from app.tenders import (
     parse_spa_articles,
     refresh_tenders,
     reset_tender_cache,
+    item_in_target_area,
+    _area_m2,
     _dedupe,
     _is_land_sale,
 )
@@ -110,7 +112,18 @@ def test_komornik_parser_keeps_mazovian_land_cards():
     assert priced
     assert any(item["deadline"] == "2026-12-31" for item in items)
     assert any("działk" in item["title"].lower() or "grunt" in item["title"].lower() for item in items)
-    assert all("ciechanow" not in item["title"].lower() for item in items)
+    ciechanow = [item for item in items if "ciechanow" in item["title"].lower()]
+    assert ciechanow
+    assert all(
+        not item_in_target_area(
+            {
+                **item,
+                "source_powiat": None,
+                "source_gmina": None,
+            }
+        )
+        for item in ciechanow
+    )
 
 
 def test_amw_and_pkp_skip_leases_and_other_voivodeships():
@@ -222,3 +235,291 @@ def test_endpoint_shape_cache_and_failing_source(monkeypatch):
     reset_tender_cache()
     refresh_tenders()
     assert calls["n"] == 2
+
+
+def test_area_parser_reads_units_and_rejects_noise():
+    assert _area_m2("powierzchnia 1 234,56 m²") == 1234.6
+    assert _area_m2("działka 0,1234 ha") == 1234.0
+    assert _area_m2("grunt 12 a") == 1200.0
+    assert _area_m2("12 arów") == 1200.0
+    assert _area_m2("850 m kw.") == 850.0
+    assert _area_m2("dom 49 m2, działka 0,5446 ha") == 5446.0
+    assert _area_m2("udział 1/1 nieruchomości gruntowej") is None
+    assert _area_m2("działka nr 1/1") is None
+    assert _area_m2("1 m²") is None
+    assert _area_m2("nieruchomość gruntowa BAW1M2xA3qm7Pp7UtjaR6v4wi0") is None
+    assert _area_m2("Cena wywołania 26 250,00 zł") is None
+
+
+def test_target_area_keeps_ring_and_drops_distant_counties():
+    local = {
+        "title": "Sprzedaż działki w Piasecznie",
+        "powiat": "piaseczyński",
+        "gmina": "Piaseczno",
+        "source_powiat": "piaseczyński",
+        "source_gmina": "Piaseczno",
+    }
+    cieszyn = {
+        "title": "Sprzedaż KOWR, powiat cieszyński, Strumień Drogomyśl 762/1",
+        "county": "cieszyński",
+        "source_powiat": None,
+        "source_gmina": None,
+    }
+    ciechanow = {
+        "title": "Sprzedaż KOWR, powiat ciechanowski, Ciechanów",
+        "county": "ciechanowski",
+        "source_powiat": None,
+        "source_gmina": None,
+    }
+    unknown_local = {
+        "title": "Ogłoszenie o sprzedaży działki",
+        "source_powiat": "grójecki",
+        "source_gmina": "Grójec",
+    }
+    unknown_wide = {
+        "title": "nieruchomość gruntowa",
+        "source_powiat": None,
+        "source_gmina": None,
+    }
+    teryt = {
+        "title": "Działka",
+        "teryt": "140605_5.0041.26",
+        "source_powiat": None,
+        "source_gmina": None,
+    }
+    assert item_in_target_area(local)
+    assert item_in_target_area(unknown_local)
+    assert item_in_target_area(teryt)
+    assert not item_in_target_area(cieszyn)
+    assert not item_in_target_area(ciechanow)
+    assert not item_in_target_area(unknown_wide)
+
+
+def test_tenders_scope_hides_outside_items_by_default(monkeypatch):
+    class Mixed:
+        id = "kowr-ot-warszawa"
+        name = "KOWR OT Warszawa — harmonogram"
+        url = "https://www.gov.pl/web/kowr/ot-warszawa2"
+
+        def fetch(self):
+            return [
+                {
+                    "title": "Sprzedaż KOWR, powiat piaseczyński, Piaseczno",
+                    "url": "https://www.gov.pl/attachment/piaseczno",
+                    "source_name": self.name,
+                    "price_total": 100000,
+                    "area_m2": 1200,
+                    "teryt": None,
+                    "deadline": "2027-02-01",
+                    "county": "piaseczyński",
+                },
+                {
+                    "title": "Sprzedaż KOWR, powiat cieszyński, Strumień Drogomyśl 762/1",
+                    "url": "https://www.gov.pl/attachment/cieszyn",
+                    "source_name": self.name,
+                    "price_total": 90000,
+                    "area_m2": 4300,
+                    "teryt": None,
+                    "deadline": "2027-02-02",
+                    "county": "cieszyński",
+                },
+                {
+                    "title": "Sprzedaż KOWR, powiat ciechanowski, Ciechanów",
+                    "url": "https://www.gov.pl/attachment/ciechanow",
+                    "source_name": self.name,
+                    "price_total": 80000,
+                    "area_m2": 1.0,
+                    "teryt": None,
+                    "deadline": "2027-02-03",
+                    "county": "ciechanowski",
+                },
+            ]
+
+    monkeypatch.setattr("app.tenders.PROVIDERS", [Mixed()])
+    reset_tender_cache()
+    client = TestClient(app)
+    default = client.get("/api/tenders").json()
+    titles = " ".join(item["title"] for item in default["items"])
+    assert "piaseczyński" in titles
+    assert "cieszyński" not in titles
+    assert "ciechanowski" not in titles
+    assert default["scope"] == "target"
+    wide = client.get("/api/tenders?scope=all").json()
+    wide_titles = " ".join(item["title"] for item in wide["items"])
+    assert "cieszyński" in wide_titles
+    assert "ciechanowski" in wide_titles
+    ciechanow = next(item for item in wide["items"] if "ciechanowski" in item["title"])
+    assert ciechanow["area_m2"] is None
+    reset_tender_cache()
+
+
+def test_tender_opportunity_uses_mocked_rcn(monkeypatch):
+    class Known:
+        id = "known-opportunity"
+        name = "BIP test"
+        url = "https://bip.example.pl/lista"
+
+        def fetch(self):
+            return [
+                {
+                    "title": "Sprzedaż działki w Grójcu",
+                    "url": "https://bip.example.pl/okazja",
+                    "source_name": self.name,
+                    "price_total": 70000,
+                    "area_m2": 1000,
+                    "teryt": "140605_5.0041.26",
+                    "deadline": "2027-03-01",
+                    "county": "grójecki",
+                    "gmina": "Grójec",
+                },
+                {
+                    "title": "Sprzedaż działki droższej od mediany",
+                    "url": "https://bip.example.pl/drogo",
+                    "source_name": self.name,
+                    "price_total": 90000,
+                    "area_m2": 1000,
+                    "teryt": "140605_5.0041.27",
+                    "deadline": "2027-03-02",
+                    "county": "grójecki",
+                    "gmina": "Grójec",
+                },
+                {
+                    "title": "Sprzedaż działki bez powierzchni",
+                    "url": "https://bip.example.pl/bez-powierzchni",
+                    "source_name": self.name,
+                    "price_total": 70000,
+                    "area_m2": None,
+                    "teryt": "140605_5.0041.28",
+                    "deadline": "2027-03-03",
+                    "county": "grójecki",
+                    "gmina": "Grójec",
+                },
+                {
+                    "title": "Sprzedaż działki z małą próbą RCN",
+                    "url": "https://bip.example.pl/malo",
+                    "source_name": self.name,
+                    "price_total": 70000,
+                    "area_m2": 1000,
+                    "teryt": "140605_5.0041.29",
+                    "deadline": "2027-03-04",
+                    "county": "grójecki",
+                    "gmina": "Grójec",
+                },
+            ]
+
+    def fake_rcn(item):
+        if item.get("teryt") == "140605_5.0041.29":
+            return {
+                "ready": True,
+                "median_per_m2": 100,
+                "transactions": 2,
+                "label": "mediana RCN działek niezabudowanych w gminie Grójec (2 transakcje)",
+            }
+        return {
+            "ready": True,
+            "median_per_m2": 100,
+            "transactions": 8,
+            "label": "mediana RCN działek niezabudowanych w gminie Grójec (8 transakcji)",
+        }
+
+    monkeypatch.setattr("app.tenders.PROVIDERS", [Known()])
+    monkeypatch.setattr("app.tenders._rcn_lookup_impl", fake_rcn)
+    reset_tender_cache()
+    client = TestClient(app)
+    body = client.get("/api/tenders").json()
+    by_url = {item["url"]: item for item in body["items"]}
+    deal = by_url["https://bip.example.pl/okazja"]
+    assert deal["price_per_m2"] == 70
+    assert deal["rcn_median_per_m2"] == 100
+    assert deal["rcn_transactions"] == 8
+    assert deal["discount_pct"] == 30
+    assert deal["is_opportunity"] is True
+    assert "gminie Grójec" in deal["rcn_basis_label"]
+    dear = by_url["https://bip.example.pl/drogo"]
+    assert dear["discount_pct"] == 10
+    assert dear["is_opportunity"] is False
+    missing = by_url["https://bip.example.pl/bez-powierzchni"]
+    assert missing["rcn_median_per_m2"] is None
+    assert missing["discount_pct"] is None
+    assert missing["is_opportunity"] is None
+    assert missing["rcn_note"] == "Brak danych do porównania z RCN"
+    thin = by_url["https://bip.example.pl/malo"]
+    assert thin["rcn_median_per_m2"] is None
+    assert thin["discount_pct"] is None
+    assert thin["is_opportunity"] is None
+    only = client.get("/api/tenders?only_opportunities=1").json()
+    assert [item["url"] for item in only["items"]] == ["https://bip.example.pl/okazja"]
+    assert only["only_opportunities"] is True
+    assert only["min_discount"] == 30
+    assert deal["opportunity_threshold_pct"] == 30
+    reset_tender_cache()
+
+
+def test_tender_opportunity_threshold_is_configurable(monkeypatch):
+    class Known:
+        id = "known-threshold"
+        name = "BIP test"
+        url = "https://bip.example.pl/lista"
+
+        def fetch(self):
+            return [
+                {
+                    "title": "Sprzedaż działki z rabatem 25 procent",
+                    "url": "https://bip.example.pl/rabat-25",
+                    "source_name": self.name,
+                    "price_total": 75000,
+                    "area_m2": 1000,
+                    "teryt": "140605_5.0041.31",
+                    "deadline": "2027-04-01",
+                    "county": "grójecki",
+                    "gmina": "Grójec",
+                },
+                {
+                    "title": "Sprzedaż działki z rabatem 35 procent",
+                    "url": "https://bip.example.pl/rabat-35",
+                    "source_name": self.name,
+                    "price_total": 65000,
+                    "area_m2": 1000,
+                    "teryt": "140605_5.0041.32",
+                    "deadline": "2027-04-02",
+                    "county": "grójecki",
+                    "gmina": "Grójec",
+                },
+            ]
+
+    monkeypatch.setattr("app.tenders.PROVIDERS", [Known()])
+    monkeypatch.setattr(
+        "app.tenders._rcn_lookup_impl",
+        lambda item: {
+            "ready": True,
+            "median_per_m2": 100,
+            "transactions": 6,
+            "label": "mediana RCN działek niezabudowanych w gminie Grójec (6 transakcji)",
+        },
+    )
+    reset_tender_cache()
+    client = TestClient(app)
+    default = client.get("/api/tenders").json()
+    by_url = {item["url"]: item for item in default["items"]}
+    mild = by_url["https://bip.example.pl/rabat-25"]
+    deep = by_url["https://bip.example.pl/rabat-35"]
+    assert mild["discount_pct"] == 25
+    assert deep["discount_pct"] == 35
+    assert mild["is_opportunity"] is False
+    assert deep["is_opportunity"] is True
+    assert default["min_discount"] == 30
+    default_only = client.get("/api/tenders?only_opportunities=1").json()
+    assert [item["url"] for item in default_only["items"]] == ["https://bip.example.pl/rabat-35"]
+
+    wider = client.get("/api/tenders?min_discount=20").json()
+    wider_by_url = {item["url"]: item for item in wider["items"]}
+    assert wider["min_discount"] == 20
+    assert wider_by_url["https://bip.example.pl/rabat-25"]["is_opportunity"] is True
+    assert wider_by_url["https://bip.example.pl/rabat-35"]["is_opportunity"] is True
+    assert wider_by_url["https://bip.example.pl/rabat-25"]["discount_pct"] == 25
+    wider_only = client.get("/api/tenders?only_opportunities=1&min_discount=20").json()
+    assert {item["url"] for item in wider_only["items"]} == {
+        "https://bip.example.pl/rabat-25",
+        "https://bip.example.pl/rabat-35",
+    }
+    reset_tender_cache()

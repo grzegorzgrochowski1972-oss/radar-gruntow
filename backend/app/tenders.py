@@ -46,11 +46,35 @@ AREA_PRICE_RE = re.compile(
     r"(\d+,\d+)\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\s*zł",
     re.IGNORECASE,
 )
-AREA_M2_RE = re.compile(
-    r"(\d{1,3}(?:[ \u00a0]\d{3})*(?:[.,]\d+)?)\s*m(?:2|²)",
+AREA_NUMBER = (
+    r"\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d+)?"
+    r"|\d{1,3}(?:\.\d{3})+,\d+"
+    r"|\d+(?:[.,]\d+)?"
+)
+AREA_UNIT_RE = re.compile(
+    rf"(?<![\d/.,])({AREA_NUMBER})\s*"
+    r"(m(?:2|²)|m\s*kw\.?|mkw\.?|ha|ar(?:y|ów|ow|ach|a)?|a)"
+    r"(?![A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9/])",
     re.IGNORECASE,
 )
-AREA_HA_RE = re.compile(r"(\d+[.,]\d+)\s*ha\b", re.IGNORECASE)
+MIN_LAND_AREA_M2 = 20.0
+TARGET_TERYT_PREFIXES = {
+    "1405",  # grodziski
+    "1406",  # grójecki
+    "1408",  # legionowski
+    "1412",  # miński
+    "1414",  # nowodworski
+    "1417",  # otwocki
+    "1418",  # piaseczyński
+    "1421",  # pruszkowski
+    "1432",  # warszawski zachodni
+    "1434",  # wołomiński
+    "1465",  # m.st. Warszawa
+}
+POWIAT_IN_TEXT_RE = re.compile(
+    r"\b(?:powiat|pow\.)\s+([A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż\-]+(?:\s+[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż\-]+)?)",
+    re.IGNORECASE,
+)
 MONTHS = {
     "stycznia": 1, "lutego": 2, "marca": 3, "kwietnia": 4, "maja": 5, "czerwca": 6,
     "lipca": 7, "sierpnia": 8, "września": 9, "wrzesnia": 9, "października": 10,
@@ -83,6 +107,11 @@ _snapshot: dict | None = None
 _refreshing = False
 _robots: dict[str, RobotFileParser | None] = {}
 _http_get_impl = None  # test hook
+_rcn_lookup_impl = None  # test hook
+_rcn_cache: dict[str, dict | None] = {}
+_rcn_lock = threading.Lock()
+RCN_NOTE_MISSING = "Brak danych do porównania z RCN"
+OBREB_RE = re.compile(r"\bobr(?:ęb|eb|\.)\s+([^,;]+)", re.IGNORECASE)
 
 
 class TenderProvider(Protocol):
@@ -144,13 +173,22 @@ PROVIDERS: list[TenderProvider] = _build_providers()
 PUBLIC_LINKS = public_links()
 
 
-def tender_status() -> dict:
+def tender_status(
+    scope: str | None = None,
+    only_opportunities: bool = False,
+    min_discount: float | None = None,
+) -> dict:
     snapshot = _cached_snapshot()
     if snapshot is None:
         snapshot = refresh_tenders(wait=True)
     elif _is_stale(snapshot):
         _refresh_in_background()
-    return snapshot
+    return _scoped_snapshot(
+        snapshot,
+        scope,
+        only_opportunities=only_opportunities,
+        min_discount=min_discount,
+    )
 
 
 def start_tender_refresh() -> None:
@@ -181,6 +219,8 @@ def reset_tender_cache() -> None:
     with _lock:
         _snapshot = None
     _robots.clear()
+    with _rcn_lock:
+        _rcn_cache.clear()
 
 
 def fetch_source(source: dict) -> list[dict]:
@@ -234,8 +274,6 @@ def fetch_source(source: dict) -> list[dict]:
         raise RuntimeError("Strona oddała pustą powłokę JavaScript, bez listy ogłoszeń.")
     items = parse_bip_land_sales(page, page_url=url, source_name=name, source=source)
     items.extend(parse_html_headings(page, page_url=url, source=source))
-    if source.get("id", "").startswith("wojewoda"):
-        items = [item for item in items if _mentions_target_area(item.get("title") or "")]
     return _dedupe(items)
 
 
@@ -486,23 +524,15 @@ def parse_pkp_cards(page_html: str, *, page_url: str, source: dict) -> list[dict
 
 
 def parse_komornik_cards(page_html: str, *, page_url: str, source: dict) -> list[dict]:
-    cleaned = re.sub(r"<img\b[^>]*>", " ", page_html or "", flags=re.I)
+    cleaned = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", page_html or "", flags=re.I | re.S)
+    cleaned = re.sub(r"<img\b[^>]*>", " ", cleaned, flags=re.I)
     items = []
-    cards = re.findall(
-        r'<a href="(/licytacje/\d+/[^"]+)" class="auction" id="AT_AuctionCard_Card-\d+".*?(?=<a href="/licytacje/\d+/|$)',
+    parsed_cards = re.findall(
+        r'(<a href="(/licytacje/\d+/[^"]+)" class="auction" id="AT_AuctionCard_Card-\d+".*?</a>)',
         cleaned,
         re.S,
     )
-    parts = re.split(r'(<a href="/licytacje/\d+/[^"]+" class="auction" id="AT_AuctionCard_Card-\d+")', cleaned)
-    parsed_cards = []
-    for index in range(1, len(parts), 2):
-        header = parts[index]
-        body = parts[index + 1] if index + 1 < len(parts) else ""
-        href_match = re.search(r'href="(/licytacje/\d+/[^"]+)"', header)
-        parsed_cards.append((href_match.group(1) if href_match else None, header + body))
-    if not parsed_cards:
-        parsed_cards = [(href, "") for href in cards]
-    for href, part in parsed_cards:
+    for part, href in parsed_cards:
         text = _plain(part)
         if not href:
             continue
@@ -512,8 +542,6 @@ def parse_komornik_cards(page_html: str, *, page_url: str, source: dict) -> list
         if _is_local_only(text) and not category_land:
             continue
         if "mazowieckie" not in text.lower() and not _mentions_target_area(text):
-            continue
-        if not _komornik_in_target_area(text):
             continue
         url = urljoin("https://licytacje.komornik.pl/", href)
         title = _komornik_title(text) or href.rsplit("/", 1)[-1].replace("-", " ")
@@ -595,6 +623,7 @@ def _collect() -> dict:
         items.extend(row["items"])
     items = _dedupe(items)
     items = [item for item in items if _still_current(item)]
+    items = [_with_opportunity(item) for item in items]
     items.sort(key=lambda item: (item.get("deadline") is None, item.get("deadline") or "9999", item.get("title") or ""))
     checked_at = _now_iso()
     ok_count = sum(1 for row in sources_status if row["status"] in {"ok", "empty"})
@@ -666,12 +695,12 @@ def _decorate(item: dict, source: dict | None, default_kind: str | None = None) 
     kind = item.get("kind") or classify_kind(title, source=source, default=default_kind)
     county = item.get("county") or item.get("powiat") or source.get("powiat")
     gmina = item.get("gmina") or source.get("gmina")
-    return {
+    decorated = {
         "title": title,
         "url": item.get("url"),
         "source_name": item.get("source_name") or source.get("name"),
         "price_total": item.get("price_total"),
-        "area_m2": item.get("area_m2"),
+        "area_m2": _plausible_area(item.get("area_m2")),
         "teryt": item.get("teryt"),
         "deadline": item.get("deadline"),
         "county": county,
@@ -679,7 +708,13 @@ def _decorate(item: dict, source: dict | None, default_kind: str | None = None) 
         "gmina": gmina,
         "kind": kind,
         "teryt_gmina": item.get("teryt_gmina") or source.get("teryt_gmina"),
+        "source_id": source.get("id"),
+        "source_powiat": source.get("powiat"),
+        "source_gmina": source.get("gmina"),
+        "in_target_area": False,
     }
+    decorated["in_target_area"] = item_in_target_area(decorated)
+    return decorated
 
 
 def _item_from_text(title: str, url: str, source_name: str, source: dict | None, extra: str) -> dict:
@@ -865,25 +900,405 @@ def _area_before_price(text: str) -> float | None:
     hectares = float(match.group(1).replace(",", "."))
     if hectares <= 0 or hectares > 10000:
         return None
-    return round(hectares * 10000, 1)
+    return _plausible_area(hectares * 10000)
+
+
+def _parse_pl_number(raw: str) -> float | None:
+    text = (raw or "").replace("\u00a0", " ").strip()
+    if not text:
+        return None
+    if re.fullmatch(r"\d{1,3}(?: \d{3})+(?:,\d+)?", text):
+        text = text.replace(" ", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(?:\.\d{3})+,\d+", text):
+        text = text.replace(".", "").replace(",", ".")
+    elif "," in text and "." in text:
+        return None
+    else:
+        text = text.replace(" ", "").replace(",", ".")
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return value
+
+
+def _plausible_area(value: float | None) -> float | None:
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number < MIN_LAND_AREA_M2 or number >= 10_000_000:
+        return None
+    return round(number, 1)
 
 
 def _area_m2(text: str) -> float | None:
-    match = AREA_M2_RE.search(text or "")
-    if match:
-        raw = match.group(1).replace("\u00a0", " ").replace(" ", "").replace(",", ".")
-        try:
-            value = float(raw)
-        except ValueError:
-            value = None
-        if value and 0 < value < 10_000_000:
-            return round(value, 1)
-    match = AREA_HA_RE.search(text or "")
-    if match:
-        hectares = float(match.group(1).replace(",", "."))
-        if 0 < hectares <= 10000:
-            return round(hectares * 10000, 1)
+    blob = text or ""
+    for match in AREA_UNIT_RE.finditer(blob):
+        left = blob[max(0, match.start() - 12): match.start()].lower()
+        if any(word in left for word in ("dom ", "domu", "lokal", "mieszk", "budyn")):
+            continue
+        unit = re.sub(r"\s+", "", match.group(2).lower()).rstrip(".")
+        number = _parse_pl_number(match.group(1))
+        if number is None or number <= 0:
+            continue
+        if unit in {"m2", "m²", "mkw", "mkw."} or unit.startswith("mkw"):
+            area = number
+        elif unit == "ha":
+            area = number * 10000
+        elif unit == "a" or unit.startswith("ar"):
+            area = number * 100
+        else:
+            continue
+        plausible = _plausible_area(area)
+        if plausible is not None:
+            return plausible
     return None
+
+
+def _fold_place(value: str) -> str:
+    return (value or "").strip().lower()
+
+
+def _county_from_text(text: str) -> str | None:
+    match = POWIAT_IN_TEXT_RE.search(text or "")
+    if not match:
+        return None
+    return _fold_place(match.group(1))
+
+
+def _source_is_wide(item: dict) -> bool:
+    return not item.get("source_powiat") and not item.get("source_gmina")
+
+
+def item_in_target_area(item: dict) -> bool:
+    """True when the listing is in Warsaw or a ring county, or a local source left the place unknown."""
+    blob = " ".join(
+        str(item.get(key) or "")
+        for key in ("title", "gmina", "powiat", "county", "teryt")
+    )
+    teryt = item.get("teryt") or _teryt(blob)
+    if teryt and len(teryt) >= 4:
+        return teryt[:4] in TARGET_TERYT_PREFIXES
+    county = _fold_place(item.get("powiat") or item.get("county") or "")
+    text_county = _county_from_text(blob)
+    if text_county and text_county not in TARGET_POWIATY and text_county not in {"warszawa", "m.st. warszawa"}:
+        return False
+    if county and county not in TARGET_POWIATY and county not in {"warszawa", "m.st. warszawa"}:
+        return False
+    gmina = _fold_place(item.get("gmina") or "")
+    if gmina and gmina in TARGET_GMINY:
+        return True
+    if county and county in TARGET_POWIATY:
+        return True
+    if text_county and text_county in TARGET_POWIATY:
+        return True
+    if _mentions_target_area(blob):
+        return True
+    if _source_is_wide(item):
+        return False
+    return True
+
+
+def _empty_opportunity(price_per_m2: float | None = None) -> dict:
+    return {
+        "price_per_m2": price_per_m2,
+        "rcn_median_per_m2": None,
+        "rcn_transactions": None,
+        "discount_pct": None,
+        "is_opportunity": None,
+        "rcn_basis_label": None,
+        "rcn_note": RCN_NOTE_MISSING,
+    }
+
+
+def _with_opportunity(item: dict) -> dict:
+    from app.valuation import OPPORTUNITY_DISCOUNT_PCT, compare_asking_price
+
+    enriched = dict(item)
+    price = item.get("price_total")
+    area = item.get("area_m2")
+    price_per_m2 = None
+    if price is not None and area:
+        try:
+            if float(price) > 0 and float(area) > 0:
+                price_per_m2 = round(float(price) / float(area), 2)
+        except (TypeError, ValueError):
+            price_per_m2 = None
+    enriched.update(_empty_opportunity(price_per_m2))
+    if price is None or area is None or price_per_m2 is None:
+        return enriched
+    lookup = _cached_rcn_lookup(item)
+    if not lookup or not lookup.get("ready") or lookup.get("median_per_m2") is None:
+        return enriched
+    transactions = lookup.get("transactions")
+    if transactions is None or int(transactions) < 3:
+        return enriched
+    comparison = compare_asking_price(
+        float(price),
+        area_m2=float(area),
+        median_per_m2=float(lookup["median_per_m2"]),
+        valuation_ready=True,
+        threshold_pct=OPPORTUNITY_DISCOUNT_PCT,
+    )
+    if not comparison.get("comparable"):
+        return enriched
+    enriched.update(
+        {
+            "price_per_m2": comparison.get("asking_per_m2") or price_per_m2,
+            "rcn_median_per_m2": comparison.get("rcn_median_per_m2"),
+            "rcn_transactions": int(transactions),
+            "discount_pct": comparison.get("discount_pct"),
+            "is_opportunity": None,
+            "rcn_basis_label": lookup.get("label"),
+            "rcn_note": lookup.get("label"),
+        }
+    )
+    return enriched
+
+
+def _rcn_cache_key(item: dict) -> str | None:
+    teryt = (item.get("teryt") or "").strip()
+    if teryt:
+        return f"teryt:{teryt}"
+    gmina = (item.get("gmina") or "").strip()
+    obreb = _obreb_name(item)
+    if gmina or obreb:
+        return f"place:{(gmina or '').lower()}|{(obreb or '').lower()}"
+    return None
+
+
+def _obreb_name(item: dict) -> str | None:
+    match = OBREB_RE.search(item.get("title") or "")
+    if not match:
+        return None
+    name = re.sub(r"\s+", " ", match.group(1)).strip(" .")
+    return name or None
+
+
+def _cached_rcn_lookup(item: dict) -> dict | None:
+    key = _rcn_cache_key(item)
+    if not key:
+        return None
+    with _rcn_lock:
+        if key in _rcn_cache:
+            return _rcn_cache[key]
+    try:
+        if _rcn_lookup_impl is not None:
+            found = _rcn_lookup_impl(item)
+        elif os.environ.get("TENDERS_RCN", "1") == "0":
+            found = None
+        else:
+            found = _live_rcn_lookup(item)
+    except Exception as exc:
+        log.info("Nie policzono mediany RCN dla przetargu: %s", exc)
+        found = None
+    with _rcn_lock:
+        _rcn_cache[key] = found
+    return found
+
+
+def _live_rcn_lookup(item: dict) -> dict | None:
+    teryt = (item.get("teryt") or "").strip()
+    if teryt:
+        saved = _saved_parcel_median(teryt)
+        if saved:
+            return saved
+        return _live_parcel_median(teryt, item.get("area_m2"))
+    return _saved_place_median(item)
+
+
+def _saved_parcel_median(teryt: str) -> dict | None:
+    try:
+        from app.db import get_parcel
+        report = get_parcel(teryt)
+    except Exception:
+        return None
+    if not report:
+        return None
+    zoning = report.get("zoning") or {}
+    zone_rcn = report.get("zone_rcn") or {}
+    building_m2 = zoning.get("building_m2") or 0
+    farm_m2 = zoning.get("agricultural_m2") or 0
+    if building_m2 and building_m2 >= farm_m2:
+        zone = zone_rcn.get("building") or {}
+        if zone.get("ready") and zone.get("median_per_m2") and (zone.get("n") or 0) >= 3:
+            return {
+                "ready": True,
+                "median_per_m2": zone["median_per_m2"],
+                "transactions": zone.get("n"),
+                "label": (
+                    f"mediana RCN strefy budowlanej działki {teryt} "
+                    f"({zone.get('n')} transakcji)"
+                ),
+            }
+    if farm_m2 and farm_m2 > building_m2:
+        zone = zone_rcn.get("agricultural") or {}
+        if zone.get("ready") and zone.get("median_per_m2") and (zone.get("n") or 0) >= 3:
+            return {
+                "ready": True,
+                "median_per_m2": zone["median_per_m2"],
+                "transactions": zone.get("n"),
+                "label": (
+                    f"mediana RCN strefy rolnej działki {teryt} "
+                    f"({zone.get('n')} transakcji)"
+                ),
+            }
+    valuation = report.get("valuation") or {}
+    if valuation.get("ready") and valuation.get("median_per_m2") and (valuation.get("n") or 0) >= 3:
+        return {
+            "ready": True,
+            "median_per_m2": valuation["median_per_m2"],
+            "transactions": valuation.get("n"),
+            "label": (
+                f"mediana RCN działek niezabudowanych wokół działki {teryt} "
+                f"({valuation.get('n')} transakcji)"
+            ),
+        }
+    return None
+
+
+def _live_parcel_median(teryt: str, area_m2: float | None) -> dict | None:
+    from datetime import date
+
+    from shapely import wkt
+
+    from app.config import RCN_MONTHS, RCN_RADIUS_M
+    from app.geometry import as_multipolygon
+    from app.services import fetch_parcel, fetch_rcn
+    from app.valuation import build_valuation
+
+    with httpx.Client(timeout=12.0, headers={"User-Agent": TENDER_USER_AGENT}) as http:
+        found = fetch_parcel(http, query=teryt, lon=None, lat=None)
+        parcel = found.get("parcel") or {}
+        raw_wkt = parcel.get("geom_wkt")
+        if not raw_wkt:
+            return None
+        geom = as_multipolygon(wkt.loads(raw_wkt))
+        deals, error = fetch_rcn(http, geom)
+    if error and not deals:
+        return None
+    valuation = build_valuation(
+        deals or [],
+        area_m2=None if area_m2 is None else float(area_m2),
+        area_source="ogłoszenie",
+        today=date.today(),
+        months=RCN_MONTHS,
+        radius_m=RCN_RADIUS_M,
+    )
+    if not valuation.get("ready") or (valuation.get("n") or 0) < 3:
+        return None
+    return {
+        "ready": True,
+        "median_per_m2": valuation.get("median_per_m2"),
+        "transactions": valuation.get("n"),
+        "label": (
+            f"mediana RCN działek niezabudowanych wokół działki {teryt} "
+            f"({valuation.get('n')} transakcji)"
+        ),
+    }
+
+
+def _saved_place_median(item: dict) -> dict | None:
+    from app.valuation import quantile
+
+    gmina = (item.get("gmina") or "").strip() or None
+    obreb = _obreb_name(item)
+    if not gmina and not obreb:
+        return None
+    try:
+        from app.db import parcels_with_rcn_for_location
+        rows = parcels_with_rcn_for_location(gmina=gmina, location_text=None if gmina else obreb)
+    except Exception:
+        return None
+    scope = "gminie"
+    place = gmina
+    if obreb:
+        needle = obreb.lower()
+        narrowed = [
+            row for row in rows
+            if needle in str(row.get("precinct") or "").lower()
+        ]
+        if len(narrowed) >= 3:
+            rows = narrowed
+            scope = "obrębie"
+            place = obreb
+        elif not gmina:
+            return None
+    medians = [float(row["rcn_median_per_m2"]) for row in rows if row.get("rcn_median_per_m2") is not None]
+    if len(medians) < 3 or not place:
+        return None
+    median = quantile(medians, 0.5)
+    if median is None or median <= 0:
+        return None
+    return {
+        "ready": True,
+        "median_per_m2": median,
+        "transactions": len(medians),
+        "label": (
+            f"mediana RCN z zapisanych prześwietleń w {scope} {place} "
+            f"({len(medians)} działek)"
+        ),
+    }
+
+
+def _effective_threshold(min_discount: float | None) -> float:
+    from app.valuation import OPPORTUNITY_DISCOUNT_PCT
+
+    if min_discount is None:
+        return float(OPPORTUNITY_DISCOUNT_PCT)
+    try:
+        value = float(min_discount)
+    except (TypeError, ValueError):
+        return float(OPPORTUNITY_DISCOUNT_PCT)
+    if value < 0:
+        return 0.0
+    if value > 100:
+        return 100.0
+    return value
+
+
+def _with_threshold(item: dict, threshold: float) -> dict:
+    from app.valuation import meets_discount_threshold
+
+    updated = dict(item)
+    discount = updated.get("discount_pct")
+    if discount is None:
+        updated["is_opportunity"] = None
+    else:
+        updated["is_opportunity"] = meets_discount_threshold(discount, threshold)
+    updated["opportunity_threshold_pct"] = threshold
+    return updated
+
+
+def _scoped_snapshot(
+    snapshot: dict,
+    scope: str | None,
+    only_opportunities: bool = False,
+    min_discount: float | None = None,
+) -> dict:
+    wanted = "all" if (scope or "").strip().lower() == "all" else "target"
+    threshold = _effective_threshold(min_discount)
+    items = [_with_threshold(item, threshold) for item in (snapshot.get("items") or [])]
+    outside = sum(1 for item in items if not item.get("in_target_area"))
+    if wanted != "all":
+        items = [item for item in items if item.get("in_target_area")]
+    if only_opportunities:
+        items = [item for item in items if item.get("is_opportunity") is True]
+    scoped = dict(snapshot)
+    scoped["items"] = items
+    scoped["scope"] = wanted
+    scoped["only_opportunities"] = bool(only_opportunities)
+    scoped["min_discount"] = threshold
+    scoped["items_outside"] = outside
+    if wanted != "all":
+        scoped["message"] = (
+            (snapshot.get("message") or "")
+            + " Domyślnie lista pokazuje Warszawę i powiaty wokół."
+        ).strip()
+    return scoped
 
 
 def _date_phrase(text: str) -> str | None:

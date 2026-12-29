@@ -70,8 +70,12 @@ map.on("load", () => {
   bindLayerSwitcher();
   refreshMapLayers();
   loadList();
-  loadTenders();
-  loadListings();
+  loadSavedOpportunityThreshold().finally(() => {
+    const listingThreshold = document.getElementById("listing-min-discount");
+    if (listingThreshold && !opportunityThresholdChosen) listingThreshold.value = String(opportunityThreshold);
+    loadTenders();
+    loadListings();
+  });
 });
 
 map.on("moveend", () => {
@@ -1674,11 +1678,33 @@ async function openSaved(teryt) {
 }
 
 let tenderPayload = null;
+let tenderShowOutside = false;
+let tenderOnlyOpportunities = false;
+let opportunityThreshold = 30;
+let opportunityThresholdChosen = false;
+
+async function loadSavedOpportunityThreshold() {
+  try {
+    const response = await fetch("/api/subscription", { headers: authHeaders(), credentials: "same-origin" });
+    if (!response.ok) return;
+    const payload = await response.json();
+    if (!opportunityThresholdChosen && payload.discount_threshold_pct != null) {
+      opportunityThreshold = Number(payload.discount_threshold_pct);
+    }
+  } catch {
+    /* Bez zapisanego progu zostaje 30%. */
+  }
+}
 
 async function loadTenders() {
   const box = document.getElementById("tenders");
+  const params = new URLSearchParams();
+  if (tenderShowOutside) params.set("scope", "all");
+  if (tenderOnlyOpportunities) params.set("only_opportunities", "1");
+  params.set("min_discount", String(opportunityThreshold));
+  const query = params.toString() ? `?${params}` : "";
   try {
-    const response = await fetch("/api/tenders");
+    const response = await fetch(`/api/tenders${query}`);
     tenderPayload = await readApiJson(response, "Nie udało się odczytać listy przetargów.");
   } catch {
     box.innerHTML = `<h2>Przetargi</h2><p class="note">Nie udało się odczytać listy przetargów.</p>`;
@@ -1693,12 +1719,20 @@ function renderTenders() {
   const powiatFilter = (document.getElementById("tender-powiat") || {}).value || "";
   const gminaFilter = (document.getElementById("tender-gmina") || {}).value || "";
   const kindFilter = (document.getElementById("tender-kind") || {}).value || "";
+  const sortFilter = (document.getElementById("tender-sort") || {}).value || "deadline";
   const items = (payload.items || [])
     .filter((item) => !powiatFilter || (item.powiat || item.county || "") === powiatFilter)
     .filter((item) => !gminaFilter || (item.gmina || "") === gminaFilter)
     .filter((item) => !kindFilter || (item.kind || "") === kindFilter)
     .slice()
-    .sort((a, b) => String(a.deadline || "9999").localeCompare(String(b.deadline || "9999")));
+    .sort((a, b) => {
+      if (sortFilter === "discount") {
+        const left = a.discount_pct == null ? -Infinity : Number(a.discount_pct);
+        const right = b.discount_pct == null ? -Infinity : Number(b.discount_pct);
+        return right - left;
+      }
+      return String(a.deadline || "9999").localeCompare(String(b.deadline || "9999"));
+    });
   const powiaty = [...new Set((payload.items || []).map((item) => item.powiat || item.county).filter(Boolean))].sort();
   const gminy = [...new Set((payload.items || []).map((item) => item.gmina).filter(Boolean))].sort();
   const refreshed = payload.refreshed_at ? payload.refreshed_at.replace("T", " ").replace("+00:00", " UTC") : "brak odświeżenia";
@@ -1713,10 +1747,18 @@ function renderTenders() {
     const analyze = item.teryt
       ? `<button type="button" class="filterbtn" data-tender-teryt="${escapeAttr(item.teryt)}">Prześwietl działkę</button>`
       : "";
+    const perM2 = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)} zł/m²` : "";
+    const rcnLine = item.rcn_median_per_m2 != null && item.discount_pct != null
+      ? `${perM2} · mediana RCN ${rateFmt.format(item.rcn_median_per_m2)} zł/m² · ${pctFmt.format(item.discount_pct)}% względem mediany · ${item.rcn_basis_label || ""}`
+      : `${perM2 ? `${perM2} · ` : ""}Brak danych do porównania z RCN`;
+    const thresholdLabel = pctFmt.format(item.opportunity_threshold_pct ?? opportunityThreshold);
+    const badge = item.is_opportunity ? `<span class="chip opportunity">Okazja ≥ ${thresholdLabel}%</span>` : "";
     return `<article class="tender">
       <span class="chip tender-kind">${escapeHtml(kind)}</span>
+      ${badge}
       <a href="${escapeAttr(item.url)}" target="_blank" rel="noreferrer">${escapeHtml(item.title)}</a>
       <p class="note">${escapeHtml(item.source_name || "źródło publiczne")} · ${escapeHtml(place)} · ${escapeHtml(price)} · ${escapeHtml(area)} · ${escapeHtml(deadline)}</p>
+      <p class="note">${escapeHtml(rcnLine)}</p>
       ${teryt}
       ${analyze}
     </article>`;
@@ -1726,6 +1768,7 @@ function renderTenders() {
   box.innerHTML = `<h2>Przetargi</h2>
     <p class="note">${escapeHtml(payload.message || "")}</p>
     <p class="note">${escapeHtml(sourceLine)}</p>
+    <p class="note">W przetargu i licytacji cena wywoławcza może wzrosnąć w toku licytacji. Porównanie z RCN jest orientacją, nie operatem szacunkowym.</p>
     <form class="tender-filters" id="tender-filters">
       <label class="field">Powiat
         <select id="tender-powiat"><option value="">Wszystkie</option>${powiaty.map((name) => `<option value="${escapeAttr(name)}"${name === powiatFilter ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select>
@@ -1741,12 +1784,49 @@ function renderTenders() {
           <option value="licytacja komornicza"${kindFilter === "licytacja komornicza" ? " selected" : ""}>licytacja komornicza</option>
         </select>
       </label>
+      <label class="field">Sortowanie
+        <select id="tender-sort">
+          <option value="deadline"${sortFilter === "deadline" ? " selected" : ""}>Termin</option>
+          <option value="discount"${sortFilter === "discount" ? " selected" : ""}>Rabat względem mediany</option>
+        </select>
+      </label>
+      <label class="field tender-scope">
+        <input type="checkbox" id="tender-scope-all"${tenderShowOutside ? " checked" : ""}>
+        Pokaż także poza obszarem
+      </label>
+      <label class="field tender-scope">
+        <input type="checkbox" id="tender-opportunities"${tenderOnlyOpportunities ? " checked" : ""}>
+        Tylko okazje: cena co najmniej
+        <input id="tender-min-discount" type="number" min="0" max="100" step="1" value="${escapeAttr(String(opportunityThreshold))}">
+        % poniżej mediany RCN
+      </label>
     </form>
     ${cards || empty}
     <details class="tender-links"><summary>Publiczne źródła i linki</summary>${links}</details>`;
   const form = document.getElementById("tender-filters");
   if (form) {
-    form.addEventListener("change", renderTenders);
+    form.addEventListener("change", (event) => {
+      if (event.target && event.target.id === "tender-scope-all") {
+        tenderShowOutside = Boolean(event.target.checked);
+        loadTenders();
+        return;
+      }
+      if (event.target && event.target.id === "tender-opportunities") {
+        tenderOnlyOpportunities = Boolean(event.target.checked);
+        loadTenders();
+        return;
+      }
+      if (event.target && event.target.id === "tender-min-discount") {
+        const next = Number(event.target.value);
+        if (Number.isFinite(next)) {
+          opportunityThreshold = Math.min(100, Math.max(0, next));
+          opportunityThresholdChosen = true;
+          loadTenders();
+        }
+        return;
+      }
+      renderTenders();
+    });
   }
   box.querySelectorAll("[data-tender-teryt]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -2021,6 +2101,17 @@ function bindListingsPanel() {
   form.addEventListener("submit", evaluateListing);
   privateFilter.addEventListener("change", loadListings);
   opportunityFilter.addEventListener("change", loadListings);
+  const listingThreshold = document.getElementById("listing-min-discount");
+  if (listingThreshold) {
+    listingThreshold.addEventListener("change", () => {
+      const next = Number(listingThreshold.value);
+      if (Number.isFinite(next)) {
+        opportunityThreshold = Math.min(100, Math.max(0, next));
+        opportunityThresholdChosen = true;
+      }
+      loadListings();
+    });
+  }
 }
 
 function setListingStatus(message, kind) {
@@ -2085,16 +2176,16 @@ function renderListingReview(item, totalCount) {
   let flagText = item.rcn_note || "Brak porównania z RCN.";
   if (item.comparable && item.is_opportunity) {
     flagClass = "yes";
-    flagText = `Okazja: cena jest co najmniej 30% poniżej mediany RCN. ${item.rcn_note || ""}`;
+    flagText = `Okazja: cena jest co najmniej ${pctFmt.format(item.threshold_pct ?? opportunityThreshold)}% poniżej mediany RCN. ${item.rcn_note || ""}`;
   } else if (item.comparable) {
     flagClass = "no";
-    flagText = `Cena nie spełnia progu 30% poniżej mediany RCN. ${item.rcn_note || ""}`;
+    flagText = `Cena nie spełnia progu ${pctFmt.format(item.threshold_pct ?? opportunityThreshold)}% poniżej mediany RCN. ${item.rcn_note || ""}`;
   }
   const extra = totalCount > 1 ? `<p class="note">W alercie jest ${totalCount} ${plural(totalCount, "oferta", "oferty", "ofert")}.</p>` : "";
   box.innerHTML = `
     <div class="chips">
       <span class="chip ${badgeClass}">${escapeHtml(item.seller_badge || "Do potwierdzenia")}</span>
-      ${item.is_opportunity ? `<span class="chip opportunity">okazja ≥30%</span>` : ""}
+      ${item.is_opportunity ? `<span class="chip opportunity">okazja ≥${pctFmt.format(item.opportunity_threshold_pct ?? opportunityThreshold)}%</span>` : ""}
     </div>
     <h3>${escapeHtml(item.title || "Ogłoszenie bez tytułu")}</h3>
     <p class="seller-reason">${escapeHtml(item.seller_explanation || "")}</p>
@@ -2239,6 +2330,8 @@ async function loadListings() {
   const params = new URLSearchParams();
   params.set("only_private", document.getElementById("filter-private").checked ? "true" : "false");
   params.set("only_opportunities", document.getElementById("filter-opportunities").checked ? "true" : "false");
+  const listingThreshold = document.getElementById("listing-min-discount");
+  if (listingThreshold && listingThreshold.value !== "") params.set("min_discount", listingThreshold.value);
   try {
     const response = await fetch("/api/listings?" + params.toString());
     const payload = await readApiJson(response, "Nie udało się odczytać listy ogłoszeń.");
@@ -2259,7 +2352,7 @@ async function loadListings() {
       li.innerHTML = `
         <div class="chips">
           <span class="chip ${badgeClass}">${escapeHtml(item.seller_badge || "Do potwierdzenia")}</span>
-          ${item.is_opportunity ? `<span class="chip opportunity">okazja ≥30%</span>` : ""}
+          ${item.is_opportunity ? `<span class="chip opportunity">okazja ≥${pctFmt.format(item.opportunity_threshold_pct ?? opportunityThreshold)}%</span>` : ""}
         </div>
         <strong>${escapeHtml(item.title || "Ogłoszenie bez tytułu")}</strong>
         <span class="meta">${escapeHtml(item.location_text || "brak lokalizacji")}${item.teryt ? " · TERYT " + escapeHtml(item.teryt) : ""}</span>

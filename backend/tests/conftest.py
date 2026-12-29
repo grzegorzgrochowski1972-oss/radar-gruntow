@@ -4,5 +4,6 @@ import os
 
 os.environ["TELEGRAM_POLLING"] = "0"
 os.environ["TENDERS_BACKGROUND"] = "0"
+os.environ["TENDERS_RCN"] = "0"
 os.environ.pop("TELEGRAM_BOT_TOKEN", None)
 os.environ.pop("TELEGRAM_BOT_USERNAME", None)
