@@ -165,12 +165,15 @@ def test_tenders_do_not_invent_listings(monkeypatch):
                     "price_total": 80000,
                     "area_m2": None,
                     "teryt": "140605_5.0041.26",
-                    "deadline": "2026-12-20",
+                    "deadline": "2027-01-20",
                     "county": "grójecki",
                 }
             ]
 
     monkeypatch.setattr("app.tenders.PROVIDERS", [Known(), Broken()])
+    from app.tenders import reset_tender_cache
+
+    reset_tender_cache()
     client = TestClient(app)
     response = client.get("/api/tenders")
     assert response.status_code == 200

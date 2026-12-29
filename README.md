@@ -106,9 +106,9 @@ Link „Otwórz w Geoportalu” prowadzi do `https://mapy.geoportal.gov.pl/imap/
 
 ## Przetargi
 
-W panelu bocznym jest lista ogłoszeń odczytanych ze stron publicznych oraz linki do biuletynów. Harmonogram KOWR OT Warszawa jest pobierany z pliku PDF podlinkowanego na gov.pl. Na listę wchodzi sprzedaż z ceną w złotych. Dzierżawa i wiersz bez ceny są pomijane. Z HTML BIP gminy Grójec brany jest tylko tytuł, który mówi o sprzedaży działki albo gruntu. Cena, termin i TERYT pojawiają się wyłącznie wtedy, gdy są w tekście. Numer działki bez pełnego identyfikatora nie łączy ogłoszenia z kartą.
+W panelu bocznym jest lista ogłoszeń odczytanych ze stron publicznych oraz linki do biuletynów. Źródła są w tabeli `backend/app/tender_sources.py`: gminy powiatów piaseczyńskiego i grójeckiego, pierścień Warszawy, starostwa, ETO Warszawy, województwo, KOWR, AMW, PKP, Lasy Państwowe, KZN i licytacje komornicze. Harmonogram KOWR OT Warszawa jest pobierany z pliku PDF podlinkowanego na gov.pl. Na listę wchodzi sprzedaż działki albo gruntu. Dzierżawa, najem i lokale są pomijane. Cena, powierzchnia, termin i TERYT pojawiają się wyłącznie wtedy, gdy są w tekście. Numer działki bez pełnego identyfikatora nie łączy ogłoszenia z kartą.
 
-Gdy strony nic nie oddadzą albo nie ma takiej sprzedaży, lista zostaje pusta. Obok są linki do BIP Warszawy, Piaseczna, Pruszkowa, Grodziska Mazowieckiego, Otwocka, Legionowa, Grójca i powiatu grójeckiego oraz do KOWR. Ogłoszenia przetargowe nie są wymyślane.
+Lista jest odświeżana w tle i trzymana w pamięci przez kilka godzin, żeby `/api/tenders` nie odpytywał BIP przy każdym wejściu. Jedno niedostępne źródło nie zatrzymuje pozostałych. Przy każdej pozycji jest rodzaj: przetarg, wykaz albo licytacja komornicza. Gdy strony nic nie oddadzą, lista zostaje pusta. Ogłoszenia przetargowe nie są wymyślane.
 
 ## Ogłoszenia prywatne i alerty
 

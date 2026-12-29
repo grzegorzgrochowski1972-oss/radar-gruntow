@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="pl">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Działki na sprzedaż - Józefów</title>
+
+		<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300;400;500;600;700;900&family=Vollkorn:wght@400;500;600&display=swap" rel="stylesheet" />
+
+		<link rel="stylesheet" href="/_css/bootstrap.min.css" />
+		<link rel="stylesheet" href="/_css/fullcalendar.main.min.css" />
+		<link rel="stylesheet" href="/_css/aos.css" />
+		<link rel="stylesheet" href="/_css/choices.min.css" />
+		<link rel="stylesheet" href="/_css/magnific-popup.css" />
+		<!--link rel="stylesheet" href="/_css/autoComplete.min.css" /-->
+		<link rel="stylesheet" href="/_static_1609840047/_css/accept_cookies.css" />
+		<link rel="stylesheet" href="/_static_1719486953/_css/main3.css" />
+		<link rel="stylesheet" href="/_static_1608119362/_css/mods.css" />
+
+		<script src="/_js/jquery-3.5.1.min.js"></script>
+		<script src="/_js/fullcalendar.main.min.js"></script>
+		<script src="/_js/fullcalendar.locales-all.min.js"></script>
+		<script src="/_js/aos.js"></script>
+		<script src="/_js/choices.min.js"></script>
+		<script src="/_js/svg-inject.min.js"></script>
+		<script src="/_js/jquery.magnific-popup.js"></script>
+		<script src="/_js/bootstrap.min.js"></script>
+		<script src="/_js/autoComplete.min.js"></script>
+		<script src="/_static_1610973755/_js/script-compiled.js"></script>
+		<script src="/_static_1617194414/_js/calendar-compiled.js"></script>
+
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Józefów" />
+		<meta property="og:locale" content="pl_PL" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta property="og:url" content="http://jozefow.pl/sprzedaz_dzialek/?p=1" />
+		<meta property="og:title" content="Działki na sprzedaż" />
+		<meta property="og:description" content="" />
+		<meta property="og:image" content="http://jozefow.pl/_img/_templates/default_506x254.png" />
+
+	</head>
+	<body class="theme--normal">
+<div id="loader" class="loader">
+				<img
+					src="/_img/_templates/logo.svg"
+					alt="Józefów. Portal Urzędu Miasta. Ładowanie..."
+					class="loader__img"
+					onload="SVGInject(this)"
+				/>
+			</div><header class="page-header">
+
+				<div class="top-bar">
+					<div class="top-bar__top">
+						<div class="container container-big top-bar__inner">
+
+							<div class="top-bar__box" data-aos="fade-right">
+								<div class="logo">
+									<h1 class="logo__h1">
+										<a href="/index/?lang_id=1" class="logo__link">
+											<img src="/_img/_templates/logo3.svg" alt="Józefów - Portal Urzędu Miasta" class="logo__img" onload="SVGInject(this)" />
+										</a>
+									</h1>
+								</div>
+							</div>
+
+							<div class="top-bar__box" data-aos="fade-left">
+								<ul class="options-menu">
+
+									<li class="options-menu__item mobile">
+										<a href="https://www.jozefow.pl/fundusze-ue-3738" class="options-menu__link_ue">
+											<img
+												src="/_img/_templates/flaga_ue.svg"
+												alt=""
+												class="options-menu__icon"
+												onload="SVGInject(this)"
+											/>
+											<span class="my_label">Unia<br>Europejska</span>
+										</a>
+									</li>
+
+									<li class="options-menu__item mobile">
+										<a href="http://jozefow.bip.eur.pl/public/" target="_blank" class="options-menu__link">
+											<img
+												src="/_img/_templates/_icons2/ik_bip.svg"
+												alt=""
+												class="options-menu__icon"
+												onload="SVGInject(this)"
+											/>
+											<span class="options-menu__text"> </span>
+										</a>
+									</li>
+
+									<li class="options-menu__item">
+										<a href="/mapa-serwisu" class="options-menu__link">
+											<img
+												src="/_img/_templates/_icons2/ik_mapa_serw.svg"
+												alt=""
+												class="options-menu__icon"
+												onload="SVGInject(this)"
+											/>
+											<span class="options-menu__text">
+												Mapa <br />
+												serwisu
+											</span>
+										</a>
+									</li>
+
+									<!--li class="options-menu__item">
+										<a href="/deklaracja-dostepnosci" class="options-menu__link">
+											<img
+												src="/_img/_templates/_icons2/ik_dostepnosc.svg"
+												alt=""
+												class="options-menu__icon"
+												onload="SVGInject(this)"
+											/>
+											<span class="options-menu__text"> Deklaracja dostępności </span>
+										</a>
+									</li-->
+
+									<li class="options-menu__item">
+										<a href="http://jozefow.e-mapa.net/" target="_blank" class="options-menu__link">
+											<img
+												src="/_img/_templates/_icons2/ik_mapa.svg"
+												alt=""
+												class="options-menu__icon"
+												onload="SVGInject(this)"
+											/>
+											<span class="options-menu__text"> Mapa <br />miasta </span>
+										</a>
+									</li>
+
+									<li class="options-menu__item">
+										<button id="enlarge-font" class="options-menu__link">
+											<img
+												src="/_img/_templates/_icons2/ik_powieksz.svg"
+												alt=""
+												class="options-menu__icon"
+												onload="SVGInject(this)"
+											/>
+											<span class="options-menu__text"> Zwiększ czcionkę </span>
+										</button>
+									</li>
+
+									<li class="options-menu__item">
+										<button id="reduce-font" class="options-menu__link">
+											<img
+												src="/_img/_templates/_icons2/ik_zmniejsz.svg"
+												alt=""
+												class="options-menu__icon"
+												onload="SVGInject(this)"
+											/>
+											<span class="options-menu__text"> Zmniejsz czcionkę </span>
+										</button>
+									</li>
+
+									<li class="options-menu__item">
+										<button id="contrast" class="options-menu__link options-menu__link--contrast">
+											<img
+												src="/_img/_templates/_icons2/ik_kontrast_1.svg"
+												alt="Wersja kontrastowa"
+												class="options-menu__icon"
+												onload="SVGInject(this)"
+											/>
+											<span class="options-menu__text"> Kontrast </span>
+										</button>
+									</li>
+
+									<li class="options-menu__item mobile">
+										<a href="/skrzynka-podawcza" class="options-menu__link">
+											<img
+												src="/_img/_templates/_icons2/ik_skrzynka_podawcza.svg"
+												alt=""
+												class="options-menu__icon"
+												onload="SVGInject(this)"
+											/>
+											<span class="options-menu__text"> Skrzynka podawcza </span>
+										</a>
+									</li>
+
+								</ul>
+							</div><!--/top-bar__box-->
+
+						</div><!--/top-bar__inner-->
+					</div><!--top-bar__top-->
+
+					<div class="top-bar__bottom" data-aos="fade-up">
+						<div class="container container-big top-bar__inner navigation-wrapper">
+
+							<button class="burger" id="burger">
+								<span class="burger__box">
+									<span class="burger__inner"></span>
+								</span>
+							</button>
+
+							<nav class="navigation">
+								<div class="fixed-logo">
+									<a href="/index/?lang_id=1" class="logo__link">
+										<img src="/_img/_templates/logo_na_pasek3.svg" alt="" onload="SVGInject(this)" />
+									</a>
+								</div>
+								<ul class="menu"><li class="item-2 menu__item menu__item--with-sub">
+									<a href="/poznaj-jozefow-2" class="menu__link" >Poznaj Józefów</a><div class="submenu-box" data-break="2">
+										<div class="container submenu-box__inner">
+											<div class="row">
+												<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-7486 submenu__item">
+													<a href="https://www.jozefow.pl/jozefow-nad-swidrem" class="submenu__link" >Miesięcznik Józefów nad Świdrem</a>
+												</li><li class="item-7011 submenu__item">
+													<a href="/patroni-miejsc-7011" class="submenu__link" >Patroni Miejsc</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-60 submenu__item">
+													<a href="/jozefow-w-liczbach-60" class="submenu__link" >Józefów w liczbach</a>
+												</li><li class="item-61 submenu__item">
+													<a href="/historia-miasta-61" class="submenu__link" >Historia miasta</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-6194 submenu__item">
+													<a href="https://jozefow.e-mapa.net/" class="submenu__link" >Mapa Miasta</a>
+												</li><li class="item-62 submenu__item">
+													<a href="/turystyka-62" class="submenu__link" >Turystyka</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-63 submenu__item">
+													<a href="/jozefow-w-obiektywie-63" class="submenu__link" >Józefów w obiektywie </a>
+												</li><li class="item-64 submenu__item">
+													<a href="/wyroznienia-i-nagrody-64" class="submenu__link" >Wyróżnienia i nagrody</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-65 submenu__item">
+													<a href="http://jozefow.bip.eur.pl/public/?id=206727" class="submenu__link" >Statut</a>
+												</li></ul>
+												</div><!--/col-->
+											</div><!--/row-->
+										</div>
+									</div></li><li class="item-3 menu__item menu__item--with-sub">
+									<a href="/dla-mieszkancow-3" class="menu__link" >Dla mieszkańców</a><div class="submenu-box" data-break="4">
+										<div class="container submenu-box__inner">
+											<div class="row">
+												<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-7430 submenu__item">
+													<a href="/karta-mieszkanca-jozefowa-7430" class="submenu__link" >Karta Mieszkańca Józefowa </a>
+												</li><li class="item-66 submenu__item">
+													<a href="/srodowisko-66" class="submenu__link" >Środowisko</a>
+												</li><li class="item-67 submenu__item">
+													<a href="/inwestycje-i-rozwoj-67" class="submenu__link" >Inwestycje i rozwój</a>
+												</li><li class="item-68 submenu__item">
+													<a href="/odpady-komunalne-68" class="submenu__link" >Odpady komunalne</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-6803 submenu__item">
+													<a href="/dla-seniorow-6803" class="submenu__link" >Dla seniorów</a>
+												</li><li class="item-69 submenu__item">
+													<a href="/infrastruktura-69" class="submenu__link" >Infrastruktura</a>
+												</li><li class="item-70 submenu__item">
+													<a href="/oswiata-70" class="submenu__link" >Oświata</a>
+												</li><li class="item-71 submenu__item">
+													<a href="/sport-i-rekreacja-71" class="submenu__link" >Sport i rekreacja</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-72 submenu__item">
+													<a href="/kultura-72" class="submenu__link" >Kultura</a>
+												</li><li class="item-73 submenu__item">
+													<a href="/zdrowie-73" class="submenu__link" >Zdrowie</a>
+												</li><li class="item-74 submenu__item">
+													<a href="/spoleczenstwo-74" class="submenu__link" >Społeczeństwo </a>
+												</li><li class="item-75 submenu__item">
+													<a href="/bezpieczenstwo-75" class="submenu__link" >Bezpieczeństwo</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-76 submenu__item">
+													<a href="/transport-i-komunikacja-76" class="submenu__link" >Transport i komunikacja</a>
+												</li><li class="item-77 submenu__item">
+													<a href="/rodzina-i-pomoc-spoleczna-77" class="submenu__link" >Rodzina i pomoc społeczna</a>
+												</li><li class="item-80 submenu__item">
+													<a href="/oplaty-i-podatki-80" class="submenu__link" >Opłaty i podatki</a>
+												</li><li class="item-81 submenu__item">
+													<a href="/zagospodarowanie-przestrzenne-81" class="submenu__link" >Zagospodarowanie przestrzenne</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-82 submenu__item">
+													<a href="/budzet-miasta-82" class="submenu__link" >Budżet Miasta </a>
+												</li><li class="item-83 submenu__item">
+													<a href="/dzialalnosc-gospodarcza-83" class="submenu__link" >Działalność gospodarcza</a>
+												</li><li class="item-84 submenu__item">
+													<a href="/prawo-84" class="submenu__link" >Prawo</a>
+												</li><li class="item-85 submenu__item">
+													<a href="/ewidencja-ludnosci-85" class="submenu__link" >Ewidencja ludności i USC</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-86 submenu__item">
+													<a href="/mapy-86" class="submenu__link" >Mapy</a>
+												</li><li class="item-87 submenu__item">
+													<a href="/gospodarka-nieruchomosciami-87" class="submenu__link" >Gospodarka nieruchomościami</a>
+												</li><li class="item-88 submenu__item">
+													<a href="/media-88" class="submenu__link" >Media</a>
+												</li><li class="item-4923 submenu__item">
+													<a href="https://www.cert.pl/news/" class="submenu__link" >Cyberbezpieczeństwo</a>
+												</li></ul>
+												</div><!--/col-->
+											</div><!--/row-->
+										</div>
+									</div></li><li class="item-4 menu__item menu__item--with-sub">
+									<a href="/urzad-i-rada-miasta-4" class="menu__link" >Urząd i Rada Miasta</a><div class="submenu-box" data-break="2">
+										<div class="container submenu-box__inner">
+											<div class="row">
+												<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-5 submenu__item">
+													<a href="/burmistrz-5" class="submenu__link" >Burmistrz</a>
+												</li><li class="item-5772 submenu__item">
+													<a href="/skarbnik-5772" class="submenu__link" >Skarbnik</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-6 submenu__item">
+													<a href="/zastepca-burmistrza-6" class="submenu__link" >Zastępca Burmistrza</a>
+												</li><li class="item-7 submenu__item">
+													<a href="/sekretarz-7" class="submenu__link" >Sekretarz</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-9 submenu__item">
+													<a href="/urzad-miasta-9" class="submenu__link" >Urząd Miasta</a>
+												</li><li class="item-10 submenu__item">
+													<a href="/rada-miasta-10" class="submenu__link" >Rada Miasta</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-11 submenu__item">
+													<a href="/wladze-miasta-11" class="submenu__link" >Władze Miasta od 1990 r.</a>
+												</li><li class="item-6816 submenu__item">
+													<a href="https://www.jozefow.pl/rodo-3794" class="submenu__link" >Inspektor Ochrony Danych Osobowych</a>
+												</li></ul>
+												</div><!--/col-->
+											</div><!--/row-->
+										</div>
+									</div></li><li class="item-12 menu__item menu__item--with-sub">
+									<a href="/zalatw-sprawe-12" class="menu__link" >Załatw sprawę</a><div class="submenu-box" data-break="1">
+										<div class="container submenu-box__inner">
+											<div class="row">
+												<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-91 submenu__item">
+													<a href="https://epuap.gov.pl/wps/portal" class="submenu__link" >e-PUAP </a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-90 submenu__item">
+													<a href="https://pz.gov.pl/dt/login/login?urlt=1fhat4f4e66upr3qdqp9" class="submenu__link" >Profil zaufany </a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-5858 submenu__item">
+													<a href="/e-doreczenia-5858" class="submenu__link" >e-Doręczenia</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-3898 submenu__item">
+													<a href="http://jozefow.ecms.pl/skrzynka-podawcza" class="submenu__link" >Skrzynka podawcza</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-3763 submenu__item">
+													<a href="http://jozefow.bip.eur.pl/public/?id=85805" class="submenu__link" >Wnioski i formularze</a>
+												</li></ul>
+												</div><!--/col-->
+											</div><!--/row-->
+										</div>
+									</div></li><li class="item-13 menu__item">
+									<a href="/aktualnosci" class="menu__link" >Aktualności</a></li><li class="item-7330 menu__item">
+									<a href="https://kmjozefow.pl/" class="menu__link" >KARTA MIESZKAŃCA</a></li><li class="item-4538 menu__item">
+									<a href="https://www.jozefow.pl/budzet-obywatelski-projekty-realizowane-w-biezacym-roku-7248" class="menu__link" >Budżet Obywatelski </a></li><li class="item-14 menu__item">
+									<a href="/kalendarz/?p=1" class="menu__link" >Kalendarz</a></li><li class="item-15 menu__item menu__item--with-sub">
+									<a href="/kontakt-15" class="menu__link" >Kontakt</a><div class="submenu-box" data-break="1">
+										<div class="container submenu-box__inner">
+											<div class="row">
+												<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-92 submenu__item">
+													<a href="http://jozefow.ecms.pl/urzad-miasta-9" class="submenu__link" >Urząd Miasta </a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-52 submenu__item">
+													<a href="/kontakt-dla-mediow-6395" class="submenu__link" >Rzecznik prasowy</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-93 submenu__item">
+													<a href="/kontakt-biuro-rady-miasta-290" class="submenu__link" >Rada Miasta</a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-94 submenu__item">
+													<a href="/spolki-i-instytucje-miejskie-94" class="submenu__link" >Spółki i instytucje miejskie </a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-95 submenu__item">
+													<a href="/telefony-alarmowe-95" class="submenu__link" >Telefony alarmowe </a>
+												</li></ul></div>
+													<div class="col-lg-4 col-xl-2">
+													<ul class="submenu"><li class="item-6395 submenu__item">
+													<a href="/kontakt-dla-mediow-6395" class="submenu__link" >Kontakt dla mediów</a>
+												</li></ul>
+												</div><!--/col-->
+											</div><!--/row-->
+										</div>
+									</div></li><li class="menu__social-media-wrapper">
+								<ul class="social-media social-media--mobile"><li class="social-media__item">
+									<a href="https://www.facebook.com/MiastoJozefow" target="_blank" class="social-media__link">
+										<img
+											class="social-media__icon"
+											src="/_img/_templates/_icons2/ik_fb.svg"
+											alt="Facebook"
+										/>
+										<img
+											src="/_img/_templates/_icons2/ik_fbkontrast.svg"
+											alt="Facebook"
+											class="social-media__icon social-media__icon--contrast"
+										/>
+									</a>
+								</li><li class="social-media__item">
+									<a href="https://www.instagram.com/um_jozefow/" target="_blank" class="social-media__link">
+										<img
+											class="social-media__icon"
+											src="/_img/_templates/_icons2/ik_insta.svg"
+											alt="Instagram"
+										/>
+										<img
+											src="/_img/_templates/_icons2/ik_instakontrast.svg"
+											alt="Instagram"
+											class="social-media__icon social-media__icon--contrast"
+										/>
+									</a>
+								</li><li class="social-media__item">
+									<a href="/rzecznik-prawsowy" target="_blank" class="social-media__link">
+										<img
+											class="social-media__icon"
+											src="/_img/_templates/_icons2/ik_rzecznik.svg"
+										/>
+										<img
+											src="/_img/_templates/_icons2/ik_rzecznikkontrast.svg"
+											alt=""
+											class="social-media__icon social-media__icon--contrast"
+										/>
+										<div class="social-media__label social-media__label--blue">
+											Rzecznik <br />
+											prasowy
+										</div>
+									</a>
+								</li><li class="social-media__item">
+									<a href="/jozefow-nad-swidrem" target="_blank" class="social-media__link">
+										<img
+											class="social-media__icon"
+											src="/_img/_templates/_icons2/ik_jozefow.svg"
+										/>
+										<img
+											src="/_img/_templates/_icons2/ik_jozefowkontrast.svg"
+											alt=""
+											class="social-media__icon social-media__icon--contrast"
+										/>
+										<div class="social-media__label social-media__label--green">
+											Józefów <br />
+											nad <br />
+											Świdrem
+										</div>
+									</a>
+								</li><li class="social-media__item">
+									<a href="https://jozefow.wkontakciejst.pl/zgloszenia" target="_blank" class="social-media__link">
+										<img
+											class="social-media__icon"
+											src="/_img/_templates/_icons2/ik_naprawmy.svg"
+										/>
+										<img
+											src="/_img/_templates/_icons2/ik_naprawmykontrast.svg"
+											alt=""
+											class="social-media__icon social-media__icon--contrast"
+										/>
+										<div class="social-media__label social-media__label--red">
+											<span style="text-transform: lowercase;">m</span>Mieszkaniec
+										</div>
+									</a>
+								</li></ul>
+							</li></ul>
+							</nav>
+
+							<button id="search-button" class="search-button">
+								<img src="/_img/_templates/_icons/ik_szukaj.svg" alt="Otwórz wyszukiwarkę" onload="SVGInject(this)" />
+							</button>
+
+						</div>
+					</div><!--/top-bar__bottom-->
+
+				</div><!--/top-bar-->
+				<div class="page-header__image-wrapper page-header__image-wrapper--empty"><div id="search-box" class="search-box">
+						<form action="/search/index.php">
+							<input type="hidden" name="p" value="1">
+							<input type="hidden" name="lang_id" value="1">
+							<input type="hidden" name="_search" value="1">
+
+							<div class="search-box__inner container">
+								<input type="text" name="word" value="" class="input search-box__input" placeholder="-- wpisz wyszukiwaną frazę --" />
+
+								<select name="in_category" id="searchScope" class="select search-box__select">
+									<option value="0" selected>Cały serwis</option>
+									<option value="1" >Aktualności</option>
+									<option value="2" >Komuniakty i ogłoszenia</option>
+								</select>
+
+								<button type="submit" class="button button--primary search-box__button">
+									Szukaj
+								</button>
+							</div><!--/search-box__inner-->
+
+						</form>
+					</div><!--/search-box--><div class="social-media-desktop">
+						<button class="social-media-desktop__toggle" id="toggleSocialMedia">
+							<img
+								src="/_img/_templates/_icons/chevron-down.svg"
+								alt="Zwiń/rozwiń media społecznościowe"
+								onload="SVGInject(this)"
+							/>
+						</button>
+						<ul class="social-media"><li class="social-media__item">
+									<a href="https://www.facebook.com/MiastoJozefow" target="_blank" class="social-media__link">
+										<img
+											class="social-media__icon"
+											src="/_img/_templates/_icons2/ik_fb.svg"
+											alt="Facebook"
+										/>
+										<img
+											src="/_img/_templates/_icons2/ik_fbkontrast.svg"
+											alt="Facebook"
+											class="social-media__icon social-media__icon--contrast"
+										/>
+									</a>
+								</li><li class="social-media__item">
+									<a href="https://www.instagram.com/um_jozefow/" target="_blank" class="social-media__link">
+										<img
+											class="social-media__icon"
+											src="/_img/_templates/_icons2/ik_insta.svg"
+											alt="Instagram"
+										/>
+										<img
+											src="/_img/_templates/_icons2/ik_instakontrast.svg"
+											alt="Instagram"
+											class="social-media__icon social-media__icon--contrast"
+										/>
+									</a>
+								</li><li class="social-media__item">
+									<a href="/rzecznik-prawsowy" target="_blank" class="social-media__link">
+										<img
+											class="social-media__icon"
+											src="/_img/_templates/_icons2/ik_rzecznik.svg"
+										/>
+										<img
+											src="/_img/_templates/_icons2/ik_rzecznikkontrast.svg"
+											alt=""
+											class="social-media__icon social-media__icon--contrast"
+										/>
+										<div class="social-media__label social-media__label--blue">
+											Rzecznik <br />
+											prasowy
+										</div>
+									</a>
+								</li><li class="social-media__item">
+									<a href="/jozefow-nad-swidrem" target="_blank" class="social-media__link">
+										<img
+											class="social-media__icon"
+											src="/_img/_templates/_icons2/ik_jozefow.svg"
+										/>
+										<img
+											src="/_img/_templates/_icons2/ik_jozefowkontrast.svg"
+											alt=""
+											class="social-media__icon social-media__icon--contrast"
+										/>
+										<div class="social-media__label social-media__label--green">
+											Józefów <br />
+											nad <br />
+											Świdrem
+										</div>
+									</a>
+								</li><li class="social-media__item">
+									<a href="https://jozefow.wkontakciejst.pl/zgloszenia" target="_blank" class="social-media__link">
+										<img
+											class="social-media__icon"
+											src="/_img/_templates/_icons2/ik_naprawmy.svg"
+										/>
+										<img
+											src="/_img/_templates/_icons2/ik_naprawmykontrast.svg"
+											alt=""
+											class="social-media__icon social-media__icon--contrast"
+										/>
+										<div class="social-media__label social-media__label--red">
+											<span style="text-transform: lowercase;">m</span>Mieszkaniec
+										</div>
+									</a>
+								</li></ul>
+					</div><!--/social-media-desktop--></div><!--/page-header__image-wrapper-->
+
+			</header><main class="main main--subpage "><div class="container container--big">
+				<ul class="breadcrumbs"><li class="breadcrumbs__item"><a href="/index/?lang_id=1" class="breadcrumbs__link">
+						<img src="/_img/_templates/_icons/ik_home.png" alt="Strona główna" />
+					</a></li><li class="breadcrumbs__item"><a href="/na-skroty-23" class="breadcrumbs__link">Na skróty</a></li><li class="breadcrumbs__item"><span class="breadcrumbs__span">Działki na sprzedaż</span></li></ul>
+		</div><div class="container--big">
+				<div class="row"><div class="col-lg-12"><section class="page-content">
+							<h2 class="page-content__title">Działki na sprzedaż</h2>
+							<div>
+							<form action="index.php" class="form-inline" id="faq-form" method="get">
+			<input type="hidden" name="p" value="1">
+			<input type="hidden" name="_search" value="1">
+
+			<div class="container-fluid faq__container">
+				<div class="row">
+					<div class="col-12 col-lg-5 faq__col" data-aos="fade-right">
+
+						<label for="s_pytanie" class="label faq__label mr-sm-2">Tytuł</label>
+						<input type="text" class="input form-control mb-2 mr-sm-2 faq__input" id="s_nazwa" placeholder="" name="s_nazwa" value=""/>
+
+					</div><!--/col-->
+					<div class="col-12 col-lg-5 faq__col" data-aos="fade-left">
+
+						<label for="s_status" class="label faq__label mr-sm-2">Status</label>
+						<select name="s_status" class="select mb-2 mr-sm-2 faq__select">
+							<option value="0">-- dowolny --</option><option value="1" selected>aktualne</option><option value="2" >sprzedane</option><option value="3" >niesprzedane</option><option value="4" >przetarg odwołany</option><option value="5" >nieaktualne</option></select>
+			
+					</div><!--/col-->
+					<div class="col-12 col-lg-2 faq__col">
+
+						<input type="submit" class="button mb-2 faq__button" value="Szukaj">
+
+					</div><!--/col-->
+				</div><!--/row-->
+			</div><!--/container-->
+
+			</form>
+			<br><h2>Kryteria wyszukiwania:</h2><p><b>Status: aktualne</b></p><br><b>Ilość: 20</b></p><div class="table-responsive">
+				<table class="table">
+				<tbody><tr>
+						<td valign="top" style="width:235px;">
+							<a href="?p=2&_id=271">
+								<img src="/_img/_pictures/_mini_210x140/9155.jpg" alt="img">
+							</a>
+						</td>
+						<td valign="top">
+							<div><a href="?p=2&_id=271"><b>Pierwszy Przetarg Ustny  O g r a n i c z o n y na sprzedaż prawa własności  nieruchomości położonej w Józefowie k/Otwocka</b></a></div>
+							<div><b>Status:</b> aktualne</div><div><b>Lokalizacja:</b> dz. ew. nr. 70/2 obr. 48 ul. Jarosławska</div><div><b>Powierzchnia:</b> 47 m2 </div><div><b>Wartosc:</b> 19 000zł</div><div class="text-right"><a href="?p=2&_id=271">więcej &raquo;</a></div>
+						</td>
+					</tr><tr>
+						<td valign="top" style="width:235px;">
+							<a href="?p=2&_id=270">
+								<img src="/_img/_pictures/_mini_210x140/9154.jpg" alt="img">
+							</a>
+						</td>
+						<td valign="top">
+							<div><a href="?p=2&_id=270"><b>Pierwszy Przetarg Ustny  O g r a n i c z o n y na sprzedaż prawa własności  nieruchomości położonej w Józefowie k/Otwocka</b></a></div>
+							<div><b>Status:</b> aktualne</div><div><b>Lokalizacja:</b> Dz. Ew. Nr.  72, 73 - ul. Jarosławska		</div><div><b>Powierzchnia:</b> 1 407m2</div><div><b>Wartosc:</b> 564 000 zł</div><div class="text-right"><a href="?p=2&_id=270">więcej &raquo;</a></div>
+						</td>
+					</tr><tr>
+						<td valign="top" style="width:235px;">
+							<a href="?p=2&_id=269">
+								<img src="/_img/_pictures/_mini_210x140/9153.jpg" alt="img">
+							</a>
+						</td>
+						<td valign="top">
+							<div><a href="?p=2&_id=269"><b>Pierwszy Przetarg Ustny O g r a n i c z o n y na sprzedaż prawa własności  nieruchomości położonej w Józefowie k/Otwocka</b></a></div>
+							<div><b>Status:</b> aktualne</div><div><b>Lokalizacja:</b> Dz. Ew. Nr.  67/1  , 70/1 w obr.  48 - ul. Jarosławska		</div><div><b>Powierzchnia:</b> 341 m2</div><div><b>Wartosc:</b> 137 000zł</div><div class="text-right"><a href="?p=2&_id=269">więcej &raquo;</a></div>
+						</td>
+					</tr><tr>
+						<td valign="top" style="width:235px;">
+							<a href="?p=2&_id=268">
+								<img src="/_img/_pictures/_mini_210x140/9152.jpg" alt="img">
+							</a>
+						</td>
+						<td valign="top">
+							<div><a href="?p=2&_id=268"><b>Drugi Przetarg Ustny Nieograniczony na sprzedaż prawa własności niezabudowanej nieruchomości położonej w Józefowie k. Otwocka</b></a></div>
+							<div><b>Status:</b> aktualne</div><div><b>Lokalizacja:</b> Dz. Ew. Nr. 21/22 w obr. 16 - ul.  Radosna</div><div><b>Powierzchnia:</b> 1000 m2 </div><div><b>Wartosc:</b> 1 010 000zł</div><div class="text-right"><a href="?p=2&_id=268">więcej &raquo;</a></div>
+						</td>
+					</tr><tr>
+						<td valign="top" style="width:235px;">
+							<a href="?p=2&_id=267">
+								<img src="/_img/_pictures/_mini_210x140/9152.jpg" alt="img">
+							</a>
+						</td>
+						<td valign="top">
+							<div><a href="?p=2&_id=267"><b>Drugi Przetarg Ustny Nieograniczony na sprzedaż prawa własności niezabudowanej nieruchomości położonej w Józefowie k. Otwocka</b></a></div>
+							<div><b>Status:</b> aktualne</div><div><b>Lokalizacja:</b> Dz. Ew. Nr. 21/21 w obr. 16 - ul.  Radosna</div><div><b>Powierzchnia:</b> 1000 m2 </div><div><b>Wartosc:</b> 1 010 000zł</div><div class="text-right"><a href="?p=2&_id=267">więcej &raquo;</a></div>
+						</td>
+					</tr><tr>
+						<td valign="top" style="width:235px;">
+							<a href="?p=2&_id=266">
+								<img src="/_img/_pictures/_mini_210x140/9152.jpg" alt="img">
+							</a>
+						</td>
+						<td valign="top">
+							<div><a href="?p=2&_id=266"><b>Drugi Przetarg Ustny Nieograniczony na sprzedaż prawa własności niezabudowanej nieruchomości położonej w Józefowie k. Otwocka</b></a></div>
+							<div><b>Status:</b> aktualne</div><div><b>Lokalizacja:</b> Dz. Ew. Nr. 21/20 w obr. 16 - ul.  Radosna</div><div><b>Powierzchnia:</b> 1000 m2 </div><div><b>Wartosc:</b> 1 010 000zł</div><div class="text-right"><a href="?p=2&_id=266">więcej &raquo;</a></div>
+						</td>
+					</tr><tr>
+						<td valign="top" style="width:235px;">
+							<a href="?p=2&_id=265">
+								<img src="/_img/_pictures/_mini_210x140/7230.jpg" alt="img">
+							</a>
+						</td>
+						<td valign="top">
+							<div><a href="?p=2&_id=265"><b>Szósty Przetarg Ustny  N i e o g r a n i c z o n y na sprzedaż prawa własności  nieruchomości położonej w Józefowie k/Otwocka</b></a></div>
+							<div><b>Status:</b> aktualne</div><div><b>Lokalizacja:</b> Dz. Ew. Nr. 47 w obr. 88 - ul. Wiązowska</div><div><b>Powierzchnia:</b> 1 828 m2</div><div><b>Wartosc:</b> 1 400 000 zł</div><div class="text-right"><a href="?p=2&_id=265">więcej &raquo;</a></div>
+						</td>
+					</tr><tr>
+						<td valign="top" style="width:235px;">
+							<a href="?p=2&_id=264">
+								<img src="/_img/_pictures/_mini_210x140/7231.jpg" alt="img">
+							</a>
+						</td>
+						<td valign="top">
+							<div><a href="?p=2&_id=264"><b>Szósty Przetarg Ustny  N i e o g r a n i c z o n y na sprzedaż prawa własności  nieruchomości położonej w Józefowie k/Otwocka</b></a></div>
+							<div><b>Status:</b> aktualne</div><div><b>Lokalizacja:</b> Dz. Ew. Nr. 46 w obr. 88 - ul. Wiązowska</div><div><b>Powierzchnia:</b> 1 502 m2</div><div><b>Wartosc:</b>  1 150 000 zł</div><div class="text-right"><a href="?p=2&_id=264">więcej &raquo;</a></div>
+						</td>
+					</tr><tr>
+						<td valign="top" style="width:235px;">
+							<a href="?p=2&_id=263">
+								<img src="/_img/_pictures/_mini_210x140/7277.jpg" alt="img">
+							</a>
+						</td>
+						<td valign="top">
+							<div><a href="?p=2&_id=263"><b>Piąty Przetarg Ustny Nieograniczony na sprzedaż prawa własności niezabudowanej nieruchomości położonej w Józefowie k. Otwocka  </b></a></div>
+							<div><b>Status:</b> aktualne</div><div><b>Lokalizacja:</b> Dz. Ew. Nr. 4 w obr. 80/2 - ul.  Wilcza</div><div><b>Powierzchnia:</b> 2 404 m2</div><div><b>Wartosc:</b> 2 000 000 zł</div><div class="text-right"><a href="?p=2&_id=263">więcej &raquo;</a></div>
+						</td>
+					</tr><tr>
+						<td valign="top" style="width:235px;">
+							<a href="?p=2&_id=262">
+								<img src="/_img/_pictures/_mini_210x140/7279.jpg" alt="img">
+							</a>
+						</td>
+						<td valign="top">
+							<div><a href="?p=2&_id=262"><b>Piąty Przetarg Ustny Nieograniczony na sprzedaż prawa własności niezabudowanej nieruchomości położonej w Józefowie k. Otwocka</b></a></div>
+							<div><b>Status:</b> aktualne</div><div><b>Lokalizacja:</b> Dz. Ew. Nr. 31 w obr. 64 - ul. Sowińskiego</div><div><b>Powierzchnia:</b> 1 793 m2</div><div><b>Wartosc:</b> 1 700 000 zł</div><div class="text-right"><a href="?p=2&_id=262">więcej &raquo;</a></div>
+						</td>
+					</tr><tbody>
+				</table>
+				</div><div class="div_pagination">
+		
+				<div id="pagination_menu" class="pagination_menu"><!-- ilosc: 20 --> <span>&lt;</span>  <a href="?p=1&start=0" class="active">1</a>  <a href="?p=1&start=10" >2</a>  <a href="?p=1&start=20" >3</a>  <a href="?p=1&start=10">&gt;</a></div>
+				
+			</div></div>
+						</section>
+					</div><!--/col-->
+
+				</div><!--/row-->
+			</div><!--/container--big-->
+		</main><footer class="footer">
+				<div class="container">
+					<div class="row"><div class="col-md-6 col-lg-3 b_9">
+							<div class="footer-box">
+
+<div class="footer-box__title">Urząd Miasta Józefowa</div>
+
+<address>
+ul. Kardynała Wyszyńskiego 1<br /> 
+05-420 Józefów<br /> 
+<a href="mailto:um@jozefow.pl">um@jozefow.pl</a><br />
+<div class="footer__contact">
+Skrytka e-puap: /r7210ooisn/SkrytkaESP<br />
+Adres do e-Doręczeń: <br />AE:PL-43920-64344-GVEBJ-33
+
+<br /> 
+<a class="footer__tel" href="tel:+48227790000">tel.: 22 779 00 00</a> 
+<span class="footer__tel">fax: 22 779 00 15</span>
+</div>
+</address>
+
+<div class="footer__nip">
+Dane do umów i faktur: <br /> 
+Miasto Józefów <br /> 
+NIP: 532-001-68-96 <br /> 
+REGON: 013268729
+</div>
+
+<div class="footer__bank-info">
+Rachunek bankowy: <br />
+26 8023 0009 2001 0000 0127 0001 <br />
+Bank Spółdzielczy <br />
+ul. Kościelna 59, 05-480 Karczew
+</div>
+
+</div><!--/footer-box-->
+						</div><!--/col--><div class="col-md-6 col-lg-3 b_10">
+							<div class="footer-box">
+
+<div class="footer-box__title">Godziny otwarcia Urzędu:</div>
+
+<div>
+<span class="footer-box__day"> poniedziałek: </span> 9:00 - 17:00 
+<span class="footer-box__day"> wtorek: </span> 8:00 - 16:00 
+<span class="footer-box__day"> środa: </span> 8:00 - 16:00 
+<span class="footer-box__day"> czwartek: </span> 8:00 - 16:00 
+<span class="footer-box__day"> piątek: </span> 8:00 - 16:00
+</div>
+<br /><br /> 
+</div><!--/footer-box-->
+
+
+<div class="footer-box">
+
+<div class="footer-box__title">Godziny otwarcia USC i Referatu Ewidencji Ludności:</div>
+
+<div>
+<span class="footer-box__day"> poniedziałek: </span> 10:00 - 18:00 
+<span class="footer-box__day"> wtorek: </span> 8:00 - 16:00 
+<span class="footer-box__day"> środa: </span> wyłącznie rejestracja zgonów (dzień pracy wewnętrznej) 
+<span class="footer-box__day"> czwartek: </span> 8:00 - 16:00 
+<span class="footer-box__day"> piątek: </span> 8:00 - 16:00
+</div>
+
+</div><!--/footer-box-->
+						</div><!--/col--><div class="col-md-6 col-lg-3 b_11">
+							<div class="footer-box">
+
+<div class="footer-box__title">Godziny otwarcia Kasy Urzędu:</div>
+
+<div>
+<span class="footer-box__day"> poniedziałek: </span> 9:30 - 17:00 
+<span class="footer-box__day"> wtorek: </span> 8:30 - 16:00 
+<span class="footer-box__day"> środa: </span> 8:30 - 16:00 
+<span class="footer-box__day"> czwartek: </span> 8:30 - 16:00 
+<span class="footer-box__day"> piątek: </span> 8:30 - 16:00 
+<br /><br /> 
+<span class="footer-box__day"> przerwa: </span> 11:00 - 11:15
+</div>
+
+</div><!--/footer-box-->
+						</div><!--/col--><div class="col-md-6 col-lg-3 b_12">
+							<div class="footer-box">
+
+<div class="airly">
+<!-- Airly Widget Begin -->
+<script src="https://airly.org/map/airly.js" type="text/javascript"></script>
+<iframe id="airly_980073876" src="https://airly.org/widget/v2/?width=280&height=380&displayMeasurements=false&displayCAQI=true&autoHeight=true&autoWidth=false&language=pl&indexType=AIRLY_CAQI&unitSpeed=metric&unitTemperature=celsius&latitude=52.134134&longitude=21.23322" style="width:280px; height:auto;border:none;"></iframe>
+<!-- Airly Widget End -->
+</div>
+
+</div><!--/footer-box-->
+
+<div class="footer-box">
+<ul class="media-links">
+<li class="media-links__item">
+									<a href="/fundusze-rzadowe-3795" class="media-links__link">
+										<div class="media-links__icon">
+											<img
+												onload="SVGInject(this)"
+												src="/_img/_templates/_icons2/ik_fundusze_rzadowe.svg"
+												alt=""
+											/>
+										</div>
+
+										<div class="media-links__label">Fundusze rządowe</div>
+									</a>
+								</li>
+								<li class="media-links__item">
+									<a href="/deklaracja-dostepnosci" class="media-links__link">
+										<div class="media-links__icon">
+											<img
+												onload="SVGInject(this)"
+												src="/_img/_templates/_icons2/ik_dostepnosc.svg"
+												alt=""
+											/>
+										</div>
+
+										<div class="media-links__label">Deklaracja dostępności</div>
+									</a>
+								</li>
+								<li class="media-links__item">
+									<a href="/fundusze-ue-3738" class="media-links__link">
+										<div class="media-links__icon">
+											<div class="media-links__icon">
+												<img
+													onload="SVGInject(this)"
+													src="/_img/_templates/_icons2/ik_ue.svg"
+													alt=""
+												/>
+											</div>
+										</div>
+										<div class="media-links__label">Fundusze UE</div>
+									</a>
+								</li>
+								<li class="media-links__item">
+									<a href="pozostale-fundusze-3739" class="media-links__link" >
+										<div class="media-links__icon">
+											<img
+												onload="SVGInject(this)"
+												src="/_img/_templates/_icons2/ik_pozostale_fundusze.svg"
+												alt=""
+											/>
+										</div>
+										<div class="media-links__label">Pozostałe Fundusze</div>
+									</a>
+								</li>
+</ul>
+</div><!--/footer-box-->
+
+<div class="footer-box">
+<a href="/formularz_kontaktu/" class="button"> Formularz kontaktu </a>
+</div><!--/footer-box-->
+						</div><!--/col--></div>
+				</div>
+				<div class="copyright">
+					<div class="container">
+						Copyright &copy; Urząd Miasta Józefowa 2020; &nbsp;&nbsp;&nbsp;&nbsp; <a href="/zastrzezenia-prawne-3793">Zastrzeżenia prawne</a> | <a href="/polityka-prywatnosci">Polityka prywatności</a> | <a href="/rodo-3794" target="_blank">RODO</a> | <a href="/rss/index.php?lang_id=1&id_group=0">RSS</a> 
+					</div>
+				</div>
+			</footer><div id="div_accept_cookies" class="accept_cookies" style="position: fixed; display: block;">
+				<div class="accept_cookies_info">	
+					Portal wykorzystuje pliki cookies. Korzystanie z witryny oznacza zgodę na ich zapis lub wykorzystanie.
+					<BR>Więcej informacji znajdziesz w naszej <a href="/polityka-prywatnosci" class="accept_cookies_yes">Polityce Prywatności.</a><BR>
+                  <a id="btn_accept_cookies_yes" class="accept_cookies_yes" href="#" onclick="accept_cookies_yes()">Akceptuję politykę prywatności portalu.</a>				
+						<a id="btn_accept_cookies_close" class="accept_cookies_close" href="#" onclick="accept_cookies_close()">
+							<img src="/_img/_templates/zamknij.png" alt="zamknij" border="0">
+						</a>
+				</div>
+		</div>
+		<script type="text/javascript" language="JavaScript">
+			function createCookie(name,value,days) {
+				if (days) {
+					var date = new Date();
+					date.setTime(date.getTime()+(days*24*60*60*1000));
+					var expires = '; expires="'+date.toGMTString();
+				}
+				else var expires = '';
+				document.cookie = name+'='+value+expires+'; path=/';
+			}
+
+			function accept_cookies_yes() {
+				createCookie('accept_cookies','1',365);
+				var obj = document.getElementById('div_accept_cookies');
+				obj.style.display = 'none';
+			}
+			function accept_cookies_close() {
+				var obj = document.getElementById('div_accept_cookies');
+				obj.style.display = 'none';
+			}
+			function accept_cookies_show() {
+				var obj = document.getElementById('div_accept_cookies');
+				obj.style.display = 'block';
+			}
+			function accept_cookies_save_opt(name,value) {
+				createCookie(name,value,365);
+			}
+			function accept_cookies_toggle_options() {
+				var obj = document.getElementById('div_accept_cookies_options');
+				if(obj.style.display == 'block') {
+					obj.style.display = 'none';
+				} else {
+					obj.style.display = 'block';
+				}
+			}
+		</script><script type="text/javascript">
+	var _gaq = _gaq || [];
+	_gaq.push(['_setAccount', 'UA-44962777-1']);
+	_gaq.push(['_setDomainName', 'none']);
+	_gaq.push(['_setAllowLinker', true]);
+	_gaq.push(['_trackPageview']);
+	setTimeout("_gaq.push(['_trackEvent','CzasUzytkownika', 'BezOdrzucen', 'Powyzej 10 sekund'])", 10000);
+
+	  (function() {
+		var ga = document.createElement('script'); ga.type = 'text/javascript'; ga.async = true;
+		ga.src = ('https:' == document.location.protocol ? 'https://ssl' : 'http://www') + '.google-analytics.com/ga.js';
+		var s = document.getElementsByTagName('script')[0]; s.parentNode.insertBefore(ga, s);
+	   })();
+	</script>			
+</body>
+	</html>

@@ -729,6 +729,24 @@ h2 {
   margin: 6px 0;
 }
 .tenders p { margin: 0 0 8px; }
+.tender-filters {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.tender-kind {
+  display: inline-block;
+  margin: 0 0 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--neutral-bg);
+  color: var(--neutral);
+  font-size: 12px;
+  font-weight: 600;
+}
+.tender-links { margin-top: 12px; }
+.tender-links summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+.tenders .filterbtn { margin: 4px 0 8px; }
 
 .stage {
   position: relative;
