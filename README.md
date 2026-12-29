@@ -37,7 +37,7 @@ Aplikacja jest na [http://localhost:8000](http://localhost:8000).
 
 Hasło bazy na starcie to `land` / `land`. Na serwerze ustaw własne przez zmienne `POSTGRES_USER`, `POSTGRES_PASSWORD` i `POSTGRES_DB` (plik `.env.example`).
 
-W wyszukiwarce wpisz na przykład `140605_5.0041.26` (obręb Zakrzewska Wola, gmina Grójec) albo kliknij działkę na mapie. Można też podać sam obręb i numer, np. `Zakrzewska Wola 26` — gdy numer występuje w kilku gminach, aplikacja pokaże listę.
+W wyszukiwarce wpisz na przykład `140605_5.0041.26` (obręb Zakrzewska Wola, gmina Grójec) albo kliknij działkę na mapie. Można też podać sam obręb i numer, np. `Zakrzewska Wola 26`, albo gminę, obręb i numer, np. `Konstancin-Jeziorna Łęg 325`. ULDK jest pytane o obręb i numer, a gmina wybiera właściwy wiersz. Gdy numer występuje w kilku gminach, aplikacja pokaże listę.
 
 Z terminala kontenera:
 

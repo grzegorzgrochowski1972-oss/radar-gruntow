@@ -88,6 +88,72 @@ def test_uldk_id_and_name_search():
     assert not missing["ok"]
 
 
+class _UldkResponse:
+    def __init__(self, text: str):
+        self.text = text
+        self.status_code = 200
+        self.encoding = "utf-8"
+
+    def raise_for_status(self):
+        return None
+
+
+class _UldkClient:
+    def __init__(self, answers: dict[str, str]):
+        self.answers = answers
+        self.queries = []
+
+    def get(self, url, params=None, timeout=None):
+        query = (params or {}).get("id")
+        self.queries.append(query)
+        if query not in self.answers:
+            return _UldkResponse("-1 brak wyników\n")
+        return _UldkResponse(self.answers[query])
+
+
+def test_named_search_queries_obreb_and_filters_gmina():
+    from app.services import fetch_parcel
+
+    leg = (
+        "3\n"
+        "141802_5.0014.325|325|Łęg|Konstancin-Jeziorna|powiat piaseczyński\n"
+        "140101_2.0001.325|325|Łęg|Inna|powiat testowy\n"
+        "140102_2.0002.325|325|Łęg|Druga|powiat testowy\n"
+    )
+    gorki = (
+        "2\n"
+        "140607_5.0014.80|80|Górki|Mogielnica|powiat grójecki\n"
+        "140608_5.0001.80|80|Górki|Inna|powiat grójecki\n"
+    )
+    lugowice = "1\n140607_5.0022.237|237|Ługowice|Mogielnica - obszar wiejski|powiat grójecki\n"
+    full = (
+        "0\n"
+        "141802_5.0014.325|325|Łęg|Konstancin-Jeziorna|powiat piaseczyński|mazowieckie|"
+        "SRID=2180;POLYGON((0 0,1 0,1 1,0 1,0 0))\n"
+    )
+    client = _UldkClient(
+        {
+            "Łęg 325": leg,
+            "Górki 80": gorki,
+            "Ługowice 237": lugowice,
+            "141802_5.0014.325": full,
+            "140607_5.0014.80": full.replace("141802_5.0014.325", "140607_5.0014.80"),
+            "140607_5.0022.237": full.replace("141802_5.0014.325", "140607_5.0022.237"),
+        }
+    )
+    leg_hit = fetch_parcel(client, query="Konstancin-Jeziorna Łęg 325", lon=None, lat=None)
+    assert leg_hit["parcel"]["teryt"] == "141802_5.0014.325"
+    assert "Łęg 325" in client.queries
+    gorki_hit = fetch_parcel(client, query="Mogielnica Górki 80", lon=None, lat=None)
+    assert gorki_hit["parcel"]["teryt"] == "140607_5.0014.80"
+    lug_hit = fetch_parcel(client, query="Mogielnica Ługowice 237", lon=None, lat=None)
+    assert lug_hit["parcel"]["teryt"] == "140607_5.0022.237"
+
+    ambiguous = fetch_parcel(client, query="Łęg 325", lon=None, lat=None)
+    assert "candidates" in ambiguous
+    assert len(ambiguous["candidates"]) == 3
+
+
 def test_grojec_soil_has_no_protected_class():
     raw = "RV,RIVb,Br/RV,RVI,W/RIVb,W/RV,W/RIVa,RIVa"
     soil = parse_soil_contours(raw)
