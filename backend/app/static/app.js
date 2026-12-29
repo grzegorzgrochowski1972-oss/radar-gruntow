@@ -2109,7 +2109,9 @@ function bindListingsPanel() {
   openBtn.addEventListener("click", () => {
     drawer.hidden = false;
     loadListings();
+    loadInboundMailbox();
   });
+  bindInboundMailbox();
   closeBtn.addEventListener("click", () => {
     drawer.hidden = true;
   });
@@ -2370,7 +2372,7 @@ async function loadListings() {
           ${item.is_opportunity ? `<span class="chip opportunity">okazja ≥${pctFmt.format(item.opportunity_threshold_pct ?? opportunityThreshold)}%</span>` : ""}
         </div>
         <strong>${escapeHtml(item.title || "Ogłoszenie bez tytułu")}</strong>
-        <span class="meta">${escapeHtml(item.location_text || "brak lokalizacji")}${item.teryt ? " · TERYT " + escapeHtml(item.teryt) : ""}</span>
+        <span class="meta">${escapeHtml(item.source_label || "wklejone ręcznie")}${item.portal ? " · " + escapeHtml(item.portal) : ""} · ${escapeHtml(item.location_text || "brak lokalizacji")}${item.teryt ? " · TERYT " + escapeHtml(item.teryt) : ""}</span>
         <span class="price">${escapeHtml(price)} · ${escapeHtml(rate)}${escapeHtml(discount)}</span>
         <div class="listing-item-actions">
           ${item.teryt ? `<button type="button" data-apply="${item.id}">Prześwietl działkę</button>` : ""}
@@ -2400,6 +2402,129 @@ async function deleteListing(listingId) {
     loadListings();
   } catch (error) {
     setListingStatus(error.message, "err");
+  }
+}
+
+function setInboundStatus(message, kind) {
+  const el = document.getElementById("inbound-status");
+  if (!el) return;
+  el.hidden = !message;
+  el.textContent = message || "";
+  el.classList.toggle("ok", kind === "ok");
+  el.classList.toggle("err", kind === "err");
+}
+
+function bindInboundMailbox() {
+  const copyBtn = document.getElementById("inbound-copy");
+  const regenBtn = document.getElementById("inbound-regenerate");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", async () => {
+      const addressEl = document.getElementById("inbound-address");
+      const value = addressEl ? addressEl.textContent.replace(/\s+/g, "").trim() : "";
+      if (!value) return;
+      try {
+        await navigator.clipboard.writeText(value);
+        setInboundStatus("Adres odbiorczy został skopiowany.", "ok");
+      } catch (error) {
+        setInboundStatus("Adres jest widoczny powyżej. Można go skopiować ręcznie.", "ok");
+      }
+    });
+  }
+  if (regenBtn) {
+    regenBtn.addEventListener("click", regenerateInboundMailbox);
+  }
+}
+
+async function loadInboundMailbox() {
+  const gate = document.getElementById("inbound-gate");
+  const body = document.getElementById("inbound-mailbox-body");
+  if (!gate || !body) return;
+  try {
+    const response = await fetch("/api/inbound/mailbox");
+    if (response.status === 401 || response.status === 403) {
+      gate.hidden = false;
+      body.hidden = true;
+      gate.textContent = "Adres do przekazywania alertów pojawia się po zalogowaniu, przy aktywnym trialu albo abonamencie.";
+      return;
+    }
+    const payload = await readApiJson(response, "Nie udało się odczytać adresu odbiorczego.");
+    gate.hidden = true;
+    body.hidden = false;
+    renderInboundMailbox(payload);
+  } catch (error) {
+    gate.hidden = false;
+    body.hidden = true;
+    gate.textContent = error.message || "Nie udało się odczytać adresu odbiorczego.";
+  }
+}
+
+async function regenerateInboundMailbox() {
+  setInboundStatus("Trwa generowanie nowego adresu odbiorczego.", null);
+  try {
+    const response = await fetch("/api/inbound/mailbox/regenerate", { method: "POST" });
+    const payload = await readApiJson(response, "Nie udało się wygenerować nowego adresu.");
+    renderInboundMailbox(payload);
+    setInboundStatus(payload.message || "Wygenerowano nowy adres odbiorczy.", "ok");
+  } catch (error) {
+    setInboundStatus(error.message, "err");
+  }
+}
+
+function renderInboundMailbox(payload) {
+  const addressEl = document.getElementById("inbound-address");
+  if (addressEl) {
+    const address = payload.address || "";
+    const at = address.indexOf("@");
+    addressEl.replaceChildren();
+    if (at > 0) {
+      addressEl.append(address.slice(0, at + 1), document.createElement("wbr"), address.slice(at + 1));
+    } else {
+      addressEl.textContent = address;
+    }
+  }
+  const box = document.getElementById("inbound-confirmations");
+  const items = payload.confirmations || [];
+  if (box) {
+    if (!items.length) {
+      box.hidden = true;
+      box.innerHTML = "";
+    } else {
+      box.hidden = false;
+      box.innerHTML = items.map((item) => {
+        const code = item.confirmation_code
+          ? `<p>Kod potwierdzenia: <strong>${escapeHtml(item.confirmation_code)}</strong></p>`
+          : "";
+        const link = item.confirmation_url
+          ? `<p><a href="${escapeAttr(item.confirmation_url)}" target="_blank" rel="noreferrer">Otwórz link potwierdzenia przekazywania</a></p>`
+          : "";
+        return `<div>
+          <strong>Potwierdzenie przekazywania${item.provider ? " · " + escapeHtml(item.provider) : ""}</strong>
+          ${code}${link}
+          <button type="button" class="filterbtn" data-dismiss-confirmation="${item.id}">Oznacz jako potwierdzone</button>
+        </div>`;
+      }).join("");
+      box.querySelectorAll("[data-dismiss-confirmation]").forEach((button) => {
+        button.addEventListener("click", () => dismissInboundConfirmation(button.getAttribute("data-dismiss-confirmation")));
+      });
+    }
+  }
+  const help = document.getElementById("inbound-instructions");
+  if (help) {
+    help.innerHTML = (payload.instructions || []).map((item) => (
+      `<p><strong>${escapeHtml(item.portal)}</strong> — ${escapeHtml(item.steps)}</p>`
+    )).join("");
+  }
+}
+
+async function dismissInboundConfirmation(confirmationId) {
+  try {
+    const response = await fetch("/api/inbound/confirmations/" + encodeURIComponent(confirmationId) + "/dismiss", {
+      method: "POST",
+    });
+    await readApiJson(response, "Nie udało się oznaczyć potwierdzenia.");
+    loadInboundMailbox();
+  } catch (error) {
+    setInboundStatus(error.message, "err");
   }
 }
 

@@ -2,7 +2,7 @@
 
 Aplikacja do prześwietlenia działki dla inwestora gruntowego. Na start jest pomyślana o Warszawie i powiatach wokół (piaseczyński, pruszkowski, warszawski zachodni, legionowski, wołomiński, otwocki, grodziski, grójecki), ale wyszukiwanie idzie przez krajową usługę ULDK, więc numer TERYT z innej gminy też da się sprawdzić.
 
-Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada się adresem e-mail i hasłem; rejestracja uruchamia trial. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online obsługuje Paynow by mBank (BLIK, szybki przelew, karta, Apple Pay, Google Pay). Bez kluczy `PAYNOW_API_KEY` i `PAYNOW_SIGNATURE_KEY` checkout pozostaje wyłączony. Otodom, OLX, Gratka, Morizon i podobne portale komercyjne nie są skanowane: ich regulaminy zabraniają automatycznego pobierania ogłoszeń. Link albo treść oferty z takiego portalu można wkleić ręcznie. Automatyczny skan bierze tylko źródła z flagą `enabled` w `backend/app/market_sources.py`.
+Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada się adresem e-mail i hasłem; rejestracja uruchamia trial. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online obsługuje Paynow by mBank (BLIK, szybki przelew, karta, Apple Pay, Google Pay). Bez kluczy `PAYNOW_API_KEY` i `PAYNOW_SIGNATURE_KEY` checkout pozostaje wyłączony. Otodom, OLX, Gratka, Morizon i podobne portale komercyjne nie są skanowane: ich regulaminy zabraniają automatycznego pobierania ogłoszeń. Link albo treść oferty z takiego portalu można wkleić ręcznie. Przy aktywnym trialu albo abonamencie własne alerty e-mail z tych portali można przekazać na osobny adres odbiorczy w Ar. Automatyczny skan bierze tylko źródła z flagą `enabled` w `backend/app/market_sources.py`.
 
 ## Co widać na karcie
 
@@ -126,7 +126,43 @@ Z tekstu wyciągane są tytuł, cena w zł (`120 000 zł`, `120 tys. zł`, `85 5
 
 Gdy TERYT jest znany i działka jest już prześwietlona, stawka jest porównywana z medianą RCN tej działki. Przycisk **Prześwietl działkę i zapisz cenę ofertową** otwiera kartę, zapisuje cenę i uruchamia dotychczasową logikę okazji oraz Telegrama. Bez TERYT porównanie idzie z medianami RCN już zapisanymi dla tej gminy albo powiatu. Gdy takich danych nie ma, pojawia się komunikat: „Brak wystarczających danych RCN dla tej lokalizacji — wpisz TERYT działki, żeby porównać”. Okazja to cena co najmniej 30% poniżej mediany.
 
-Na OLX albo Otodom możesz ustawić darmowy alert z filtrem „Prywatne”, a potem wkleić treść maila albo przekazać ją na `POST /api/listings/inbound` (`subject`, `text`, `url`, `source`). To jest wejście dla Twojego własnego przekierowania, nie skaner portalu.
+Na OLX albo Otodom można ustawić darmowy alert z filtrem „Prywatne”, a potem wkleić treść maila albo przekazać ją na `POST /api/listings/inbound` (`subject`, `text`, `url`, `source`). To jest wejście dla własnego przekierowania, nie skaner portalu.
+
+## Alerty z portali na adres w Ar
+
+Przy aktywnym trialu albo abonamencie w panelu **Ogłoszenia prywatne i alerty** pojawia się osobny adres odbiorczy, na przykład `…@in.radargruntow.pl`. Adres jest losowy. Można go skopiować albo wygenerować nowy; poprzedni wtedy przestaje działać.
+
+Na OLX, Otodom, Gratce, Morizonie, Domiporcie, Adresowo i Nieruchomości-online ustawia się własne powiadomienia e-mail o nowych działkach. W Gmailu, Interii albo Onecie filtr przekazuje te wiadomości na adres w Ar. Gdy skrzynka wyśle kod albo link potwierdzenia przekazywania (np. Gmail), kod i link pojawiają się w tym samym panelu.
+
+`POST /api/inbound/email` przyjmuje webhook Resend `email.received`. Podpis sprawdza `RESEND_INBOUND_WEBHOOK_SECRET`. Treść wiadomości, gdy webhook jej nie zawiera, jest pobierana z API Resend. Załączniki są pomijane. Z maila zostają link, cena, powierzchnia, lokalizacja i wynik porównania z RCN. Pełna treść nie jest zapisywana. Ta sama oferta nie jest oceniana drugi raz. Alert Telegram i e-mail wychodzi raz, tylko gdy rabat spełnia próg konta. Na liście źródło ma etykietę „z powiadomień e-mail”.
+
+MX domeny głównej `radargruntow.pl` zostaje przy OVH (przekazywanie `kontakt@`). Odbiór działa wyłącznie na subdomenie `in.radargruntow.pl`.
+
+### DNS w OVH dla subdomeny odbiorczej
+
+Rekordy domeny głównej (`radargruntow.pl` MX, SPF itd.) zostają bez zmian. W strefie DNS `radargruntow.pl` dodaje się wyłącznie wpisy subdomeny `in`:
+
+| Typ | Subdomena | Priorytet | Cel / wartość | TTL |
+| --- | --- | --- | --- | --- |
+| MX | `in` | `10` | wartość MX z karty domeny w Resend (często `receive.forge.rmta.net` albo `receive-euw1.forge.rmta.net`; zawsze kopiować z panelu) | domyślny OVH |
+| TXT | `in` albo host DKIM wskazany przez Resend, np. `resend._domainkey.in` | — | wartość DKIM z panelu Resend po dodaniu domeny `in.radargruntow.pl` | domyślny OVH |
+
+Jeśli Resend pokaże dodatkowy rekord weryfikacyjny (TXT albo CNAME) dla `in.radargruntow.pl`, dodaje się go dokładnie tak, jak w panelu. Nie dodaje się MX Resend na `radargruntow.pl`.
+
+### Resend i Render
+
+1. W Resend: **Domains → Add Domain**, nazwa `in.radargruntow.pl`. Region najlepiej EU, jeśli konto na to pozwala.
+2. Skopiować rekordy DNS z karty domeny i dodać je w OVH jak wyżej. Poczekać na status **Verified**.
+3. Na karcie domeny włączyć **Receiving**. Skopiować rekord MX i dodać go w OVH jako MX subdomeny `in` z priorytetem `10`. Kliknąć **I've added the record** i poczekać na weryfikację MX.
+4. **Webhooks → Add Webhook**. URL: `https://radargruntow.pl/api/inbound/email`. Zdarzenie: `email.received`.
+5. Skopiować **Signing secret** webhooka.
+6. W Render, w Environment serwisu WWW, ustawić:
+   - `RESEND_INBOUND_WEBHOOK_SECRET` = signing secret z kroku 5
+   - `INBOUND_MAIL_DOMAIN` = `in.radargruntow.pl`
+   - `RESEND_API_KEY` musi już być ustawiony (pobranie treści wiadomości)
+7. Wdrożyć serwis ponownie po dodaniu zmiennych.
+
+Gdyby odbiór Resend był niedostępny, ten sam endpoint przyjmuje JSON z polami `to`, `subject`, `text`, `html` po nagłówku `X-Inbound-Secret` zgodnym z `INBOUND_WEBHOOK_SECRET`. Wtedy pocztę na subdomenie można skierować przez Cloudflare Email Routing (Worker wysyła JSON na webhook) albo trasę Mailgun.
 
 ## Ogłoszenia z rynku
 

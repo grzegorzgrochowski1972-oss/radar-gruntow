@@ -125,6 +125,7 @@ def _regulamin_body(legal: dict[str, str]) -> str:
       <p>W Serwisie udostępniana jest analiza działek na podstawie publicznych rejestrów i usług, w szczególności Geoportalu, EGiB, RCN, MPZP oraz Planu Ogólnego. Dostępne są także: orientacyjny symulator podziału działki, alerty cenowe, powiadomienia Telegram po powiązaniu czatu oraz alerty o zmianach planów miejscowych i planów ogólnych.</p>
       <p>Publiczne wyszukiwanie działek i podgląd mapy pozostają dostępne bez logowania. Część funkcji abonamentu, w tym alerty, powiązanie Telegrama i lista ogłoszeń z rynku, wymaga zapisu albo Konta z aktywnym planem.</p>
       <p>Automatyczny skan ogłoszeń działek korzysta wyłącznie ze źródeł, które pozwalają na taki odczyt, w szczególności z otwartych danych i kanałów RSS. Z ogłoszenia zapisywane są link oraz pola kluczowe: tytuł, cena, powierzchnia, lokalizacja, data i źródło. Zdjęcia i pełne opisy nie są kopiowane. Portale, których regulamin zabrania automatycznego pobierania, nie są skanowane; ofertę z takiego portalu można ocenić po wklejeniu linku albo treści.</p>
+      <p>Przy aktywnym trialu albo abonamencie można przekazywać własne alerty e-mail z portali na osobny adres odbiorczy w Serwisie. Z wiadomości wyodrębniane są linki i pola ogłoszenia. Pełna treść wiadomości nie jest przechowywana. Alert wychodzi tylko wtedy, gdy ocena spełnia zapisany próg rabatu.</p>
 
       <h2>3. Wymagania techniczne, rejestracja konta i zasady korzystania</h2>
       <p>Do korzystania z Serwisu potrzebne są: urządzenie z dostępem do Internetu, aktualna przeglądarka z włączoną obsługą JavaScript oraz cookies niezbędnych do sesji po zalogowaniu.</p>
@@ -172,6 +173,7 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>powiązany identyfikator czatu Telegram, jeśli powiadomienia zostaną włączone;</li>
         <li>zapisane filtry, alerty, obserwowane gminy i działki oraz ogłoszenia prywatne przekazane przez Usługobiorcę;</li>
         <li>ustawienia obserwacji ogłoszeń z rynku: obszar, widełki ceny i powierzchni oraz to, czy alerty automatyczne są włączone;</li>
+        <li>adres odbiorczy do przekazywania alertów z portali, wyodrębnione pola ogłoszeń oraz kod albo link potwierdzenia przekazywania, jeśli skrzynka go przyśle;</li>
         <li>logi techniczne niezbędne do działania i bezpieczeństwa Serwisu.</li>
       </ul>
 
@@ -189,7 +191,7 @@ def _privacy_body(legal: dict[str, str]) -> str:
       <ul>
         <li>Render — hosting aplikacji;</li>
         <li>Neon — baza danych;</li>
-        <li>Resend — dostawca poczty transakcyjnej;</li>
+        <li>Resend — dostawca poczty transakcyjnej oraz odbioru wiadomości przekazywanych na adres w Serwisie;</li>
         <li>Telegram — opcjonalne powiadomienia, wyłącznie po powiązaniu czatu;</li>
         <li>Paynow (mElements S.A., Grupa mBank) — obsługa płatności online (BLIK, szybkie przelewy, karty Visa i Mastercard, Apple Pay, Google Pay).</li>
       </ul>

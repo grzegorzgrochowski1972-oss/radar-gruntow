@@ -22,7 +22,9 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
                 'market_listings', 'market_watch', 'market_listing_alerts',
                 'market_fetch_cache',
                 'plan_watches', 'plan_source_snapshots', 'plan_events',
-                'plan_parcel_impacts', 'plan_alert_deliveries'
+                'plan_parcel_impacts', 'plan_alert_deliveries',
+                'inbound_mailboxes', 'inbound_confirmations', 'inbound_receipts',
+                'inbound_listing_alerts'
               )
             """
         ).fetchall()
@@ -66,6 +68,10 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
         "plan_events",
         "plan_parcel_impacts",
         "plan_alert_deliveries",
+        "inbound_mailboxes",
+        "inbound_confirmations",
+        "inbound_receipts",
+        "inbound_listing_alerts",
     }
     assert {row["column_name"] for row in user_columns} == {
         "billing_status",

@@ -548,12 +548,14 @@ def save_private_listing(item: dict) -> dict:
             INSERT INTO private_listings (
                 source_url, title, location_text, teryt, price_pln, area_m2,
                 price_per_m2, seller_type, seller_signals, rcn_median_per_m2,
-                discount_pct, is_opportunity, raw_excerpt, subscriber_id
+                discount_pct, is_opportunity, raw_excerpt, subscriber_id,
+                source_kind, portal, canonical_key
             )
             VALUES (
                 %(source_url)s, %(title)s, %(location_text)s, %(teryt)s, %(price_pln)s, %(area_m2)s,
                 %(price_per_m2)s, %(seller_type)s, %(seller_signals)s, %(rcn_median_per_m2)s,
-                %(discount_pct)s, %(is_opportunity)s, %(raw_excerpt)s, %(subscriber_id)s
+                %(discount_pct)s, %(is_opportunity)s, %(raw_excerpt)s, %(subscriber_id)s,
+                %(source_kind)s, %(portal)s, %(canonical_key)s
             )
             RETURNING id, created_at
             """,
@@ -574,6 +576,9 @@ def save_private_listing(item: dict) -> dict:
                 "is_opportunity": bool(item.get("is_opportunity")),
                 "raw_excerpt": item.get("raw_excerpt"),
                 "subscriber_id": item.get("subscriber_id"),
+                "source_kind": item.get("source_kind") or "manual",
+                "portal": item.get("portal"),
+                "canonical_key": item.get("canonical_key"),
             },
         ).fetchone()
         conn.commit()
@@ -595,7 +600,7 @@ def list_private_listings(
     clauses = ["TRUE"]
     params: dict[str, Any] = {}
     if only_private:
-        clauses.append("seller_type = 'prywatne'")
+        clauses.append("(seller_type = 'prywatne' OR source_kind = 'email_alert')")
     if only_opportunities:
         if min_discount is None:
             clauses.append("is_opportunity = TRUE")
@@ -605,11 +610,14 @@ def list_private_listings(
     if subscriber_id is not None:
         clauses.append("(subscriber_id = %(subscriber_id)s OR subscriber_id IS NULL)")
         params["subscriber_id"] = subscriber_id
+    else:
+        clauses.append("subscriber_id IS NULL")
     query = f"""
         SELECT
             id, source_url, title, location_text, teryt, price_pln, area_m2,
             price_per_m2, seller_type, seller_signals, rcn_median_per_m2,
-            discount_pct, is_opportunity, raw_excerpt, created_at, subscriber_id
+            discount_pct, is_opportunity, raw_excerpt, created_at, subscriber_id,
+            source_kind, portal, canonical_key
         FROM private_listings
         WHERE {" AND ".join(clauses)}
         ORDER BY created_at DESC, id DESC
@@ -628,7 +636,8 @@ def get_private_listing(listing_id: int) -> dict | None:
             SELECT
             id, source_url, title, location_text, teryt, price_pln, area_m2,
             price_per_m2, seller_type, seller_signals, rcn_median_per_m2,
-            discount_pct, is_opportunity, raw_excerpt, created_at, subscriber_id
+            discount_pct, is_opportunity, raw_excerpt, created_at, subscriber_id,
+            source_kind, portal, canonical_key
         FROM private_listings
         WHERE id = %s
             """,
@@ -711,6 +720,9 @@ def _listing_row(row: dict) -> dict:
     if item.get("created_at") is not None:
         item["created_at"] = item["created_at"].isoformat()
     item["is_opportunity"] = bool(item.get("is_opportunity"))
+    kind = (item.get("source_kind") or "manual").strip() or "manual"
+    item["source_kind"] = kind
+    item["source_label"] = "z powiadomień e-mail" if kind == "email_alert" else "wklejone ręcznie"
     return item
 
 

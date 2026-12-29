@@ -294,7 +294,26 @@
         </div>
         <button type="button" id="listings-close" class="layer-toggle">Zamknij</button>
       </div>
-      <p class="note listings-help">Na OLX albo Otodom ustaw darmowy alert z filtrem „Prywatne”. Wklej treść maila tutaj albo przekaż go webhookiem na <code>POST /api/listings/inbound</code>.</p>
+      <p class="note listings-help">Na OLX albo Otodom ustawia się alert e-mail. Treść można wkleić poniżej albo przekazać automatycznie na osobny adres odbiorczy w Ar.</p>
+      <section id="inbound-mailbox" class="inbound-mailbox">
+        <h3>Alerty z portali na adres w Ar</h3>
+        <p class="note">Każde konto z aktywnym trialem albo abonamentem dostaje własny, trudny do odgadnięcia adres. Przekazane alerty są oceniane automatycznie. Alert wychodzi tylko wtedy, gdy cena spełnia zapisany próg rabatu.</p>
+        <p id="inbound-gate" class="note" hidden></p>
+        <div id="inbound-mailbox-body" hidden>
+          <p class="note">Adres odbiorczy</p>
+          <p id="inbound-address" class="inbound-address"></p>
+          <div class="inbound-actions">
+            <button type="button" id="inbound-copy" class="filterbtn">Kopiuj adres</button>
+            <button type="button" id="inbound-regenerate" class="filterbtn">Wygeneruj nowy adres</button>
+          </div>
+          <div id="inbound-confirmations" class="inbound-confirmations" hidden></div>
+          <details class="inbound-help">
+            <summary>Jak ustawić alert i przekazywanie</summary>
+            <div id="inbound-instructions"></div>
+          </details>
+        </div>
+        <p id="inbound-status" class="note" hidden></p>
+      </section>
       <form id="listing-form" class="listing-form">
         <label class="field">Link do ogłoszenia
           <input name="url" maxlength="2000" placeholder="https://www.olx.pl/…" />

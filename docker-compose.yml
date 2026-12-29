@@ -32,6 +32,9 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-Ar — Radar gruntów <kontakt@radargruntow.pl>}
+      INBOUND_MAIL_DOMAIN: ${INBOUND_MAIL_DOMAIN:-in.radargruntow.pl}
+      RESEND_INBOUND_WEBHOOK_SECRET: ${RESEND_INBOUND_WEBHOOK_SECRET:-}
+      INBOUND_WEBHOOK_SECRET: ${INBOUND_WEBHOOK_SECRET:-}
       LEGAL_COMPANY_NAME: ${LEGAL_COMPANY_NAME:-Ewa Grochowska}
       LEGAL_NIP: ${LEGAL_NIP:-[NIP do uzupełnienia]}
       LEGAL_ADDRESS: ${LEGAL_ADDRESS:-ul. Brzozowa 4, 05-503 Baszkówka}
