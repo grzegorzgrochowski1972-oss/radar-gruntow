@@ -145,6 +145,7 @@ def default_watch(subscriber: dict) -> dict:
     area = (subscriber.get("area_label") or subscriber.get("area") or "").strip()
     return {
         "auto_alerts": True,
+        "tender_alerts": True,
         "areas": [area] if area else [],
         "min_price_pln": None,
         "max_price_pln": None,

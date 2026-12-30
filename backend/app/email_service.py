@@ -199,6 +199,71 @@ def _escape(value: str) -> str:
     )
 
 
+def send_tender_opportunity_email(to: str, item: dict[str, Any]) -> dict[str, Any]:
+    from urllib.parse import quote
+
+    base = public_base_url()
+    title = item.get("title") or "Ogłoszenie sprzedaży gruntu"
+    price = _pl_money(item.get("price_total"))
+    area = _pl_money(item.get("area_m2"))
+    rate = _pl_money(item.get("price_per_m2"))
+    median = _pl_money(item.get("rcn_median_per_m2"))
+    transactions = _pl_money(item.get("rcn_transactions"))
+    discount = _pl_money(item.get("discount_pct"))
+    deadline = item.get("deadline") or "brak w ogłoszeniu"
+    source = item.get("url") or ""
+    place_bits = []
+    if item.get("gmina"):
+        place_bits.append(str(item["gmina"]))
+    if item.get("obreb"):
+        place_bits.append(f"obręb {item['obreb']}")
+    parcels = item.get("parcel_numbers") or []
+    if parcels:
+        place_bits.append("działka " + ", ".join(str(part) for part in parcels if part))
+    elif item.get("teryt"):
+        place_bits.append(str(item["teryt"]))
+    place = ", ".join(place_bits) if place_bits else "brak w ogłoszeniu"
+    teryt = (item.get("teryt") or "").strip()
+    card = f"{base}/?teryt={quote(teryt, safe='')}" if teryt else f"{base}/"
+    card_label = "Karta działki" if teryt else "Lista przetargów"
+    subject = "Okazja z przetargu spełnia zapisany próg rabatu"
+    text = (
+        "Na liście przetargów jest pozycja, która spełnia zapisany próg rabatu.\n\n"
+        f"{title}\n"
+        f"Gmina / obręb / działka: {place}\n"
+        f"Cena wywoławcza: {price} zł\n"
+        f"Powierzchnia: {area} m²\n"
+        f"Stawka: {rate} zł/m²\n"
+        f"Mediana RCN: {median} zł/m²\n"
+        f"Liczba transakcji RCN: {transactions}\n"
+        f"Rabat względem mediany RCN: {discount}%\n"
+        f"Termin przetargu: {deadline}\n\n"
+        f"Źródło: {source}\n"
+        f"{card_label}: {card}\n\n"
+        "To jest orientacja z Rejestru Cen Nieruchomości, a nie operat szacunkowy.\n"
+        "W przetargu cena wywoławcza może wzrosnąć.\n"
+    )
+    html = f"""
+    <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <h1 style="font-size:20px;margin:0 0 12px">Okazja z przetargu</h1>
+      <p>Na liście przetargów jest pozycja, która spełnia zapisany próg rabatu.</p>
+      <p><strong>{_escape(title)}</strong></p>
+      <p>Gmina / obręb / działka: {_escape(place)}<br/>
+      Cena wywoławcza: {price} zł<br/>Powierzchnia: {area} m²<br/>
+      Stawka: {rate} zł/m²<br/>Mediana RCN: {median} zł/m²<br/>
+      Liczba transakcji RCN: {transactions}<br/>
+      Rabat względem mediany RCN: {discount}%<br/>
+      Termin przetargu: {_escape(str(deadline))}</p>
+      <p><a href="{_escape(source)}" style="color:#0D5C5C">Otwórz źródło ogłoszenia</a><br/>
+      <a href="{_escape(card)}" style="color:#0D5C5C">{card_label}</a></p>
+      <p>To jest orientacja z Rejestru Cen Nieruchomości, a nie operat szacunkowy.
+      W przetargu cena wywoławcza może wzrosnąć.</p>
+    </div>
+    """
+    return send_email(to=to, subject=subject, html=html, text=text)
+
+
 def send_inbound_listing_email(to: str, item: dict[str, Any]) -> dict[str, Any]:
     base = public_base_url()
     title = item.get("title") or "Ogłoszenie działki"
