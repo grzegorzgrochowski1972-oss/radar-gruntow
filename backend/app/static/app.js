@@ -329,7 +329,8 @@ function showCandidates(candidates) {
   hideSearchHint(true);
   cardEl.scrollTop = 0;
   cardEl.innerHTML = `<h2>Wybierz działkę</h2><div class="candidates"></div>`;
-  addMobileCardClose();
+  parcelSheetMeta = { name: "Wybierz działkę", figure: `${candidates.length} poz.` };
+  mountParcelSheet();
   const box = cardEl.querySelector(".candidates");
   candidates.forEach((item) => {
     const button = document.createElement("button");
@@ -347,7 +348,10 @@ function showCandidates(candidates) {
 function parcelFitPadding() {
   if (isMobileLayout()) {
     const cardOpen = cardEl && !cardEl.hidden;
-    const bottom = cardOpen ? Math.round(Math.min(window.innerHeight * 0.42, 280)) : 36;
+    const collapsed = cardOpen && cardEl.classList.contains("is-collapsed");
+    let bottom = 36;
+    if (cardOpen && collapsed) bottom = 88;
+    else if (cardOpen) bottom = Math.round(Math.min(window.innerHeight * 0.42, 280));
     return { top: 56, bottom, left: 28, right: 28 };
   }
   return { top: 48, bottom: 72, left: 64, right: 460 };
@@ -360,7 +364,8 @@ function showReport(report) {
   cardEl.scrollTop = 0;
   if (report.teryt) queryEl.value = report.teryt;
   cardEl.innerHTML = renderCard(report);
-  addMobileCardClose();
+  parcelSheetMeta = parcelSheetSummaryFromReport(report);
+  mountParcelSheet();
   bindOffer(report);
   bindPlanWatch(report);
   bindParcelPdf(report);
@@ -1873,8 +1878,10 @@ function setBusy(busy, message, isError, options) {
 
 function hideCard() {
   cardEl.hidden = true;
+  unmountParcelSheet();
   showSearchHintIfNeeded();
   clearParcelZones();
+  resizeMapSoon();
 }
 
 async function loadList(activeTeryt) {
@@ -3311,15 +3318,175 @@ function syncLayerToggleLabel() {
   }
 }
 
-function addMobileCardClose() {
+const PARCEL_SHEET_KEY = "radar-gruntow-parcel-sheet";
+let parcelSheetCollapsed = false;
+let parcelSheetMeta = { name: "Działka", figure: "" };
+let parcelSheetSwipe = null;
+let parcelSheetDidSwipe = false;
+let parcelSheetResizeTimer = 0;
+
+try {
+  parcelSheetCollapsed = sessionStorage.getItem(PARCEL_SHEET_KEY) === "collapsed";
+} catch (error) {
+  parcelSheetCollapsed = false;
+}
+
+function parcelSheetSummaryFromReport(report) {
+  if (!report) return { name: "Działka", figure: "" };
+  const number = report.parcel_number || "";
+  const precinct = report.precinct || "";
+  const name = [number, precinct].filter(Boolean).join(" · ") || report.teryt || "Działka";
+  const valuation = report.valuation || {};
+  const area = report.area || {};
+  let figure = "";
+  if (valuation.ready && valuation.median_per_m2 != null) {
+    figure = `${rateFmt.format(valuation.median_per_m2)} zł/m²`;
+  } else if (area.ewid_m2 != null) {
+    figure = `${areaFmt.format(area.ewid_m2)} m²`;
+  } else if (area.geom_m2 != null) {
+    figure = `${areaFmt.format(area.geom_m2)} m²`;
+  }
+  return { name, figure };
+}
+
+function resizeMapSoon() {
+  requestAnimationFrame(() => {
+    map.resize();
+  });
+}
+
+function rememberParcelSheetState() {
+  try {
+    sessionStorage.setItem(PARCEL_SHEET_KEY, parcelSheetCollapsed ? "collapsed" : "expanded");
+  } catch (error) {
+    /* sessionStorage może być niedostępne */
+  }
+}
+
+function parcelSheetToggleLabel() {
+  return parcelSheetCollapsed ? "Rozwiń panel działki" : "Zwiń panel działki";
+}
+
+function syncParcelSheetUi() {
+  if (!cardEl) return;
+  const mobileOpen = isMobileLayout() && !cardEl.hidden;
+  const collapsed = mobileOpen && parcelSheetCollapsed;
+  cardEl.classList.toggle("is-sheet", mobileOpen);
+  cardEl.classList.toggle("is-collapsed", collapsed);
+  document.body.classList.toggle("parcel-sheet-open", mobileOpen);
+  document.body.classList.toggle("parcel-sheet-collapsed", collapsed);
+  const label = parcelSheetToggleLabel();
+  const expanded = collapsed ? "false" : "true";
+  cardEl.querySelectorAll(".parcel-sheet-toggle, .parcel-sheet-handle").forEach((button) => {
+    button.setAttribute("aria-expanded", expanded);
+    button.setAttribute("aria-controls", "parcel-sheet-body");
+    button.setAttribute("aria-label", label);
+  });
+  const nameEl = cardEl.querySelector(".parcel-sheet-name");
+  const figureEl = cardEl.querySelector(".parcel-sheet-figure");
+  if (nameEl) nameEl.textContent = parcelSheetMeta.name || "Działka";
+  if (figureEl) figureEl.textContent = parcelSheetMeta.figure || "";
+}
+
+function setParcelSheetCollapsed(collapsed) {
+  parcelSheetCollapsed = Boolean(collapsed);
+  rememberParcelSheetState();
+  syncParcelSheetUi();
+  resizeMapSoon();
+  clearTimeout(parcelSheetResizeTimer);
+  parcelSheetResizeTimer = setTimeout(() => map.resize(), 300);
+}
+
+function toggleParcelSheet() {
   if (!isMobileLayout() || !cardEl || cardEl.hidden) return;
-  if (cardEl.querySelector(".card-close")) return;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "card-close";
-  button.textContent = "Zamknij kartę";
-  button.addEventListener("click", () => hideCard());
-  cardEl.insertBefore(button, cardEl.firstChild);
+  if (parcelSheetDidSwipe) {
+    parcelSheetDidSwipe = false;
+    return;
+  }
+  setParcelSheetCollapsed(!parcelSheetCollapsed);
+}
+
+function bindParcelSheetSwipe(node) {
+  if (!node || node.dataset.swipeBound === "1") return;
+  node.dataset.swipeBound = "1";
+  node.addEventListener("pointerdown", (event) => {
+    if (!isMobileLayout() || event.button) return;
+    parcelSheetDidSwipe = false;
+    parcelSheetSwipe = { id: event.pointerId, y: event.clientY, x: event.clientX };
+    if (node.setPointerCapture) node.setPointerCapture(event.pointerId);
+  });
+  node.addEventListener("pointerup", (event) => {
+    if (!parcelSheetSwipe || parcelSheetSwipe.id !== event.pointerId) return;
+    const dy = event.clientY - parcelSheetSwipe.y;
+    const dx = event.clientX - parcelSheetSwipe.x;
+    parcelSheetSwipe = null;
+    if (Math.abs(dy) < 36 || Math.abs(dy) <= Math.abs(dx)) return;
+    parcelSheetDidSwipe = true;
+    setParcelSheetCollapsed(dy > 0);
+  });
+  node.addEventListener("pointercancel", () => {
+    parcelSheetSwipe = null;
+  });
+}
+
+function unmountParcelSheet() {
+  if (!cardEl) return;
+  const body = cardEl.querySelector(":scope > .parcel-sheet-body");
+  cardEl.querySelector(":scope > .parcel-sheet-handle")?.remove();
+  cardEl.querySelector(":scope > .parcel-sheet-bar")?.remove();
+  if (body) {
+    while (body.firstChild) cardEl.insertBefore(body.firstChild, body);
+    body.remove();
+  }
+  cardEl.classList.remove("is-sheet", "is-collapsed");
+  document.body.classList.remove("parcel-sheet-open", "parcel-sheet-collapsed");
+}
+
+function mountParcelSheet() {
+  if (!cardEl || cardEl.hidden) return;
+  if (!isMobileLayout()) {
+    unmountParcelSheet();
+    resizeMapSoon();
+    return;
+  }
+  let body = cardEl.querySelector(":scope > .parcel-sheet-body");
+  if (!body) {
+    body = document.createElement("div");
+    body.className = "parcel-sheet-body";
+    body.id = "parcel-sheet-body";
+    while (cardEl.firstChild) body.appendChild(cardEl.firstChild);
+    cardEl.appendChild(body);
+  }
+  if (!cardEl.querySelector(":scope > .parcel-sheet-handle")) {
+    const handle = document.createElement("button");
+    handle.type = "button";
+    handle.className = "parcel-sheet-handle";
+    handle.innerHTML = "<span aria-hidden=\"true\"></span>";
+    handle.addEventListener("click", toggleParcelSheet);
+    bindParcelSheetSwipe(handle);
+    cardEl.insertBefore(handle, body);
+  }
+  if (!cardEl.querySelector(":scope > .parcel-sheet-bar")) {
+    const bar = document.createElement("div");
+    bar.className = "parcel-sheet-bar";
+    bar.innerHTML = `
+      <button type="button" class="parcel-sheet-toggle">
+        <span class="parcel-sheet-copy">
+          <strong class="parcel-sheet-name"></strong>
+          <span class="parcel-sheet-figure"></span>
+        </span>
+        <span class="parcel-sheet-chevron" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="parcel-sheet-close" aria-label="Zamknij panel działki">×</button>
+    `;
+    const toggle = bar.querySelector(".parcel-sheet-toggle");
+    const close = bar.querySelector(".parcel-sheet-close");
+    toggle.addEventListener("click", toggleParcelSheet);
+    close.addEventListener("click", () => hideCard());
+    cardEl.insertBefore(bar, body);
+  }
+  syncParcelSheetUi();
+  resizeMapSoon();
 }
 
 function syncMobileHeaderHeight() {
@@ -3541,9 +3708,12 @@ function bindMobileLayout() {
         panel.classList.remove("is-collapsed");
       }
       syncLayerToggleLabel();
+      unmountParcelSheet();
       map.resize();
     } else {
       syncLayerToggleLabel();
+      if (cardEl && !cardEl.hidden) mountParcelSheet();
+      map.resize();
     }
   });
   syncFilterCount();

@@ -1280,7 +1280,9 @@ th { color: var(--muted); font-weight: 500; }
 .filters-apply,
 .filters-backdrop,
 .side-more-toggle,
-.card-close {
+.card-close,
+.parcel-sheet-handle,
+.parcel-sheet-bar {
   display: none;
 }
 .side-toolbar .sidehead { margin-bottom: 12px; }
@@ -1710,18 +1712,156 @@ th { color: var(--muted); font-weight: 500; }
     border-radius: 16px 16px 12px 12px;
     padding: 14px 14px 16px;
   }
-  .card h2 { font-size: 22px; }
-  .card-close {
+  .card.is-sheet {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    overflow-x: hidden;
+    padding: 0;
+    max-height: min(58%, 520px);
+    height: min(58%, 520px);
+    transition: max-height 280ms ease, height 280ms ease, border-radius 280ms ease;
+  }
+  .card.is-sheet.is-collapsed {
+    max-height: 68px;
+    height: 68px;
+    border-radius: 16px 16px 12px 12px;
+  }
+  .parcel-sheet-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 100%;
+    height: 22px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    touch-action: none;
+  }
+  .parcel-sheet-handle span {
+    display: block;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: #d0d5dd;
+  }
+  .parcel-sheet-handle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .parcel-sheet-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    min-width: 0;
+    padding: 0 10px 8px 12px;
+    touch-action: none;
+  }
+  .card.is-sheet:not(.is-collapsed) .parcel-sheet-bar {
+    justify-content: flex-end;
+    padding-bottom: 4px;
+  }
+  .parcel-sheet-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+    min-height: 36px;
+    margin: 0;
+    padding: 4px 4px 4px 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    text-align: left;
+  }
+  .card.is-sheet:not(.is-collapsed) .parcel-sheet-toggle {
+    justify-content: flex-end;
+    padding: 0;
+  }
+  .parcel-sheet-toggle:focus-visible,
+  .parcel-sheet-close:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .parcel-sheet-copy {
+    display: none;
+    min-width: 0;
+    flex: 1;
+  }
+  .card.is-sheet.is-collapsed .parcel-sheet-copy {
+    display: grid;
+    gap: 1px;
+  }
+  .parcel-sheet-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .parcel-sheet-figure {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .parcel-sheet-chevron {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    margin: 0 6px 3px 0;
+    border-right: 2px solid #344054;
+    border-bottom: 2px solid #344054;
+    transform: rotate(45deg);
+    transition: transform 280ms ease;
+  }
+  .card.is-sheet.is-collapsed .parcel-sheet-chevron {
+    margin-bottom: 0;
+    transform: rotate(-135deg);
+  }
+  .parcel-sheet-close {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 36px;
-    margin: 0 0 8px auto;
-    padding: 6px 10px;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    padding: 0;
     border: 1px solid var(--line);
     background: #f8fafc;
     border-radius: 9px;
+    color: #344054;
+    font-size: 22px;
+    line-height: 1;
     font-weight: 600;
+  }
+  .parcel-sheet-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overflow-x: hidden;
+    padding: 0 14px 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .card.is-sheet.is-collapsed .parcel-sheet-body {
+    display: none;
+  }
+  .card h2 { font-size: 22px; }
+  .card-close { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .card.is-sheet,
+    .parcel-sheet-chevron {
+      transition: none;
+    }
   }
   .metrics { grid-template-columns: 1fr 1fr; }
   .metric b { font-size: 18px; }
@@ -1755,6 +1895,10 @@ th { color: var(--muted); font-weight: 500; }
   }
   .maplibregl-ctrl-bottom-right { bottom: 12px; }
   .maplibregl-ctrl-top-left { top: 8px; left: 8px; }
+  body.parcel-sheet-collapsed .maplibregl-ctrl-bottom-right,
+  body.parcel-sheet-collapsed .maplibregl-ctrl-bottom-left {
+    bottom: 84px;
+  }
   body, .app, .workspace, .side, .stage, .listings-drawer, .plans-dialog {
     max-width: 100%;
   }

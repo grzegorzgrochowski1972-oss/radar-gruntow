@@ -62,6 +62,35 @@ def test_homepage_search_hint_sits_under_search_not_over_map():
     assert "localStorage.setItem(SEARCH_HINT_KEY" in js.text
 
 
+def test_mobile_parcel_sheet_collapses_without_changing_desktop_card():
+    client = TestClient(app)
+    page = client.get("/")
+    assert page.status_code == 200
+    html = page.text
+    assert 'id="card"' in html
+    css = client.get("/static/app.css")
+    assert css.status_code == 200
+    css_text = css.text
+    desktop_card = css_text.split(".card {", 1)[1].split("}", 1)[0]
+    assert "right: 16px" in desktop_card
+    assert "width: min(420px, calc(100% - 32px))" in desktop_card
+    mobile = css_text.split("@media (max-width: 768px)", 1)[1]
+    assert ".card.is-sheet.is-collapsed" in mobile
+    assert ".parcel-sheet-handle" in mobile
+    assert "overflow-x: hidden" in mobile
+    js = client.get("/static/app.js")
+    assert js.status_code == 200
+    js_text = js.text
+    assert "Zwiń panel działki" in js_text
+    assert "Rozwiń panel działki" in js_text
+    assert 'aria-expanded' in js_text
+    assert 'aria-controls", "parcel-sheet-body"' in js_text
+    assert "radar-gruntow-parcel-sheet" in js_text
+    assert "sessionStorage.setItem(PARCEL_SHEET_KEY" in js_text
+    assert "map.resize()" in js_text
+    assert "Zamknij panel działki" in js_text
+
+
 def _walk_geojson_coords(node, acc):
     if not node:
         return
