@@ -17,6 +17,7 @@ from app.db import (
     insert_paynow_payment,
     list_parcel_reports,
     list_paynow_payments_for_user,
+    list_invoices_for_user,
     mark_invoice_hook_called,
     mark_paynow_payment_created,
     mark_paynow_payment_error,
@@ -25,7 +26,7 @@ from app.db import (
     update_paynow_payment_status,
 )
 from app.email_service import send_payment_confirmation_email
-from app.invoicing import on_payment_completed
+from app.invoicing import on_payment_completed, public_invoice
 from app.parcel_pdf import build_parcel_pdf
 from app.paynow_service import (
     PAYMENT_STATUSES,
@@ -102,6 +103,7 @@ def billing_config_for_user(user: dict | None) -> dict:
             "entitlements": entitlements(subscriber) if subscriber else entitlements(None),
             "payments": [_public_payment(item) for item in list_paynow_payments_for_user(user["id"])],
             "reports": list_parcel_reports(user["id"]),
+            "invoices": [public_invoice(item) for item in list_invoices_for_user(user["id"])],
         }
     )
     return payload

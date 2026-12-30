@@ -45,7 +45,7 @@ def test_pdf_builder_returns_pdf_bytes():
     assert len(payload) > 200
 
 
-def test_invoice_hook_is_noop_stub():
+def test_invoice_hook_skips_incomplete_payload():
     assert on_payment_completed({"external_id": "x", "product_code": "inwestor_month", "amount_brutto_pln": 99}) is None
 
 

@@ -604,3 +604,32 @@ CREATE INDEX IF NOT EXISTS idx_parcel_reports_user
 CREATE UNIQUE INDEX IF NOT EXISTS parcel_reports_payment_uidx
     ON parcel_reports (payment_external_id)
     WHERE payment_external_id IS NOT NULL;
+
+-- Faktura VAT z Fakturowni. Jedna płatność Paynow ma najwyżej jeden dokument.
+CREATE TABLE IF NOT EXISTS invoices (
+    id BIGSERIAL PRIMARY KEY,
+    payment_external_id TEXT NOT NULL UNIQUE REFERENCES paynow_payments (external_id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    fakturownia_id BIGINT,
+    number TEXT,
+    view_url TEXT,
+    pdf_url TEXT,
+    token TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    email_status TEXT,
+    amount_grosze INTEGER NOT NULL,
+    product_code TEXT,
+    paid_on DATE,
+    last_error TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    issued_at TIMESTAMPTZ,
+    sent_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_invoices_user
+    ON invoices (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_invoices_retry
+    ON invoices (status, updated_at)
+    WHERE status IN ('pending', 'failed', 'skipped', 'issued');
