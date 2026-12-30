@@ -91,6 +91,30 @@ def test_mobile_parcel_sheet_collapses_without_changing_desktop_card():
     assert "Zamknij panel działki" in js_text
 
 
+def test_desktop_layout_keeps_mobile_tabs_and_adds_light_chrome():
+    client = TestClient(app)
+    html = client.get("/").text
+    css = client.get("/static/app.css").text
+    js = client.get("/static/app.js").text
+    assert 'id="desktop-menu-open"' in html
+    assert 'id="side-collapse"' in html
+    assert 'id="side-tab-dzialki"' in html
+    assert 'id="side-tab-konto"' in html
+    assert "Konto i alerty" in html
+    assert 'data-mobile-tab="mapa"' in html
+    assert 'data-mobile-tab="dzialki"' in html
+    assert 'data-mobile-tab="menu"' in html
+    assert "@media (min-width: 769px)" in css
+    assert "--sidebar-w: 340px" in css
+    assert "radar-gruntow-desktop-sidebar" in js
+    assert "localStorage.setItem(DESKTOP_SIDEBAR_KEY" in js
+    assert "Pokaż warstwy mapy" in js
+    mobile = css.split("@media (max-width: 768px)", 1)[1].split("@media (min-width: 769px)", 1)[0]
+    assert ".mobile-tabs" in mobile
+    assert "body.mobile-tab-mapa .side { display: none; }" in mobile
+    assert ".card.is-sheet.is-collapsed" in mobile
+
+
 def _walk_geojson_coords(node, acc):
     if not node:
         return

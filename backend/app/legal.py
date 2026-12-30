@@ -88,54 +88,71 @@ def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    :root {{ --ink:#101820; --muted:#667085; --line:#e6e9ee; --accent:#0D5C5C; --bg:#f6f8f8; }}
+    :root {{ --ink:#101820; --muted:#667085; --line:#e6e9ee; --accent:#0f766e; --accent-2:#115e59; --bg:#f3f5f7; }}
     * {{ box-sizing: border-box; }}
     body {{ margin:0; color:var(--ink); background:var(--bg); font-family:Inter,"Segoe UI",sans-serif; line-height:1.6; }}
-    a {{ color:var(--accent); }}
-    .wrap {{ max-width: 820px; margin: 0 auto; padding: 28px 20px 48px; }}
-    header {{ display:flex; align-items:center; gap:12px; margin-bottom: 22px; }}
-    header img {{ width:40px; height:40px; border-radius:11px; }}
-    header strong {{ display:block; font-size:22px; letter-spacing:-0.04em; }}
-    header span {{ display:block; color:var(--muted); font-size:13px; }}
+    a {{ color:var(--accent-2); }}
+    .top {{
+      display:flex; align-items:center; justify-content:space-between; gap:16px;
+      min-height:56px; padding:8px 16px; background:#fff; border-bottom:1px solid var(--line);
+    }}
+    .brand {{ display:flex; align-items:center; gap:10px; color:inherit; text-decoration:none; }}
+    .brand img {{ width:32px; height:32px; border-radius:9px; }}
+    .brand strong {{ display:block; font-size:18px; letter-spacing:-0.04em; color:#0b2545; }}
+    .brand span {{ display:block; color:var(--muted); font-size:11px; }}
+    .top-links {{ display:flex; gap:8px; flex-wrap:wrap; }}
+    .top-links a {{ font-weight:600; text-decoration:none; padding:8px 10px; border-radius:9px; }}
+    .top-links a:hover {{ background:#f0fdfa; }}
+    .top-links a:focus-visible, .brand:focus-visible, .back:focus-visible {{ outline:2px solid var(--accent); outline-offset:2px; }}
+    .wrap {{ max-width: 820px; margin: 0 auto; padding: 24px 20px 40px; }}
     .back {{ display:inline-block; margin-bottom: 18px; font-weight:600; text-decoration:none; }}
     .back:hover {{ text-decoration:underline; }}
     article {{ background:#fff; border:1px solid var(--line); border-radius:18px; padding: 24px 22px 12px; }}
-    h1 {{ margin:0 0 8px; font-size:28px; letter-spacing:-0.03em; color:var(--accent); }}
-    h2 {{ margin: 26px 0 8px; font-size:18px; color:var(--accent); }}
+    h1 {{ margin:0 0 8px; font-size:28px; letter-spacing:-0.03em; color:var(--accent-2); }}
+    h2 {{ margin: 26px 0 8px; font-size:18px; color:var(--accent-2); }}
     p, li {{ font-size:15px; }}
-    footer {{ margin-top: 22px; color:var(--muted); font-size:13px; }}
+    footer {{
+      display:flex; flex-wrap:wrap; justify-content:center; gap:12px;
+      margin:0; padding:8px 16px; color:var(--muted); font-size:12px;
+      background:#fff; border-top:1px solid var(--line);
+    }}
     footer a {{ font-weight:600; }}
     .contact-list {{ list-style:none; padding:0; margin: 12px 0 18px; }}
     .contact-list li {{ margin: 0 0 10px; }}
     .contact-list span {{ display:block; color:var(--muted); font-size:13px; }}
     @media (max-width: 768px) {{
       .wrap {{ padding: 16px 14px 32px; overflow-x: hidden; }}
-      header strong {{ font-size: 20px; }}
+      .brand strong {{ font-size: 18px; }}
       article {{ padding: 16px 14px 8px; }}
       h1 {{ font-size: 22px; overflow-wrap: anywhere; }}
       h2 {{ font-size: 17px; }}
       p, li {{ overflow-wrap: anywhere; }}
-      footer {{ display: flex; flex-wrap: wrap; gap: 8px 10px; }}
     }}
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <img src="/static/ar-logo.svg" width="40" height="40" alt="" />
+  <header class="top">
+    <a class="brand" href="/">
+      <img src="/static/ar-logo.svg" width="32" height="32" alt="" />
       <div>
         <strong>Ar</strong>
         <span>Radar gruntów</span>
       </div>
-    </header>
+    </a>
+    <nav class="top-links" aria-label="Nawigacja">
+      <a href="/?cennik=1">Cennik</a>
+      <a href="/">Mapa</a>
+    </nav>
+  </header>
+  <div class="wrap">
     <a class="back" href="/">← Wróć do serwisu</a>
     <article>
       <h1>{escape(heading)}</h1>
       <p>Serwis <strong>Ar — Radar gruntów</strong> (<a href="https://radargruntow.pl">https://radargruntow.pl</a>).</p>
       {body}
     </article>
-    {_footer_html(legal)}
   </div>
+  {_footer_html(legal)}
 </body>
 </html>
 """

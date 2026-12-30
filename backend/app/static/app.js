@@ -357,7 +357,10 @@ function parcelFitPadding() {
     else if (cardOpen) bottom = Math.round(Math.min(window.innerHeight * 0.42, 280));
     return { top: 56, bottom, left: 28, right: 28 };
   }
-  return { top: 48, bottom: 72, left: 64, right: 460 };
+  const cardOpen = cardEl && !cardEl.hidden;
+  const collapsed = cardOpen && parcelSheetCollapsed;
+  const right = cardOpen ? (collapsed ? 80 : 430) : 48;
+  return { top: 48, bottom: 56, left: 64, right };
 }
 
 function showReport(report) {
@@ -381,9 +384,6 @@ function showReport(report) {
     }
   }
   showParcelZones(report);
-  if (!isMobileLayout() && window.matchMedia("(max-width: 960px)").matches) {
-    cardEl.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
 }
 
 function renderCard(report) {
@@ -2236,12 +2236,17 @@ function bindLayerSwitcher() {
   const toggle = document.getElementById("layer-toggle");
   const opacity = document.getElementById("planning-opacity");
   if (!panel || !toggle) return;
-  if (isMobileLayout()) {
-    panel.classList.add("is-collapsed");
-  }
+  panel.classList.add("is-collapsed");
   syncLayerToggleLabel();
-  toggle.addEventListener("click", () => {
+  toggle.addEventListener("click", (event) => {
+    event.stopPropagation();
     panel.classList.toggle("is-collapsed");
+    syncLayerToggleLabel();
+  });
+  document.addEventListener("click", (event) => {
+    if (panel.classList.contains("is-collapsed")) return;
+    if (panel.contains(event.target)) return;
+    panel.classList.add("is-collapsed");
     syncLayerToggleLabel();
   });
   panel.querySelectorAll("input[data-layer]").forEach((input) => {
@@ -3399,13 +3404,9 @@ function syncLayerToggleLabel() {
   if (!panel || !toggle) return;
   const collapsed = panel.classList.contains("is-collapsed");
   toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-  if (isMobileLayout()) {
-    toggle.textContent = collapsed ? "Warstwy" : "Ukryj";
-    toggle.setAttribute("aria-label", collapsed ? "Pokaż warstwy mapy" : "Ukryj warstwy mapy");
-  } else {
-    toggle.textContent = collapsed ? "Pokaż" : "Ukryj";
-    toggle.removeAttribute("aria-label");
-  }
+  toggle.setAttribute("aria-controls", "layer-switcher-body");
+  toggle.textContent = collapsed ? "Warstwy" : "Ukryj";
+  toggle.setAttribute("aria-label", collapsed ? "Pokaż warstwy mapy" : "Ukryj warstwy mapy");
 }
 
 const PARCEL_SHEET_KEY = "radar-gruntow-parcel-sheet";
@@ -3457,14 +3458,18 @@ function parcelSheetToggleLabel() {
   return parcelSheetCollapsed ? "Rozwiń panel działki" : "Zwiń panel działki";
 }
 
+function parcelCardOpen() {
+  return Boolean(cardEl && !cardEl.hidden);
+}
+
 function syncParcelSheetUi() {
   if (!cardEl) return;
-  const mobileOpen = isMobileLayout() && !cardEl.hidden;
-  const collapsed = mobileOpen && parcelSheetCollapsed;
-  cardEl.classList.toggle("is-sheet", mobileOpen);
+  const sheetOpen = parcelCardOpen();
+  const collapsed = sheetOpen && parcelSheetCollapsed;
+  cardEl.classList.toggle("is-sheet", sheetOpen);
   cardEl.classList.toggle("is-collapsed", collapsed);
-  document.body.classList.toggle("parcel-sheet-open", mobileOpen);
-  document.body.classList.toggle("parcel-sheet-collapsed", collapsed);
+  document.body.classList.toggle("parcel-sheet-open", sheetOpen && isMobileLayout());
+  document.body.classList.toggle("parcel-sheet-collapsed", collapsed && isMobileLayout());
   const label = parcelSheetToggleLabel();
   const expanded = collapsed ? "false" : "true";
   cardEl.querySelectorAll(".parcel-sheet-toggle, .parcel-sheet-handle").forEach((button) => {
@@ -3488,7 +3493,7 @@ function setParcelSheetCollapsed(collapsed) {
 }
 
 function toggleParcelSheet() {
-  if (!isMobileLayout() || !cardEl || cardEl.hidden) return;
+  if (!cardEl || cardEl.hidden) return;
   if (parcelSheetDidSwipe) {
     parcelSheetDidSwipe = false;
     return;
@@ -3534,11 +3539,6 @@ function unmountParcelSheet() {
 
 function mountParcelSheet() {
   if (!cardEl || cardEl.hidden) return;
-  if (!isMobileLayout()) {
-    unmountParcelSheet();
-    resizeMapSoon();
-    return;
-  }
   let body = cardEl.querySelector(":scope > .parcel-sheet-body");
   if (!body) {
     body = document.createElement("div");
@@ -3679,16 +3679,18 @@ function syncFilterCount() {
 }
 
 function openFiltersSheet() {
-  if (!isMobileLayout()) return;
   document.body.classList.add("filters-sheet-open");
   const backdrop = document.getElementById("filters-backdrop");
   const openBtn = document.getElementById("filters-open");
   const sheet = document.getElementById("filters-sheet");
-  if (backdrop) backdrop.hidden = false;
+  if (backdrop) backdrop.hidden = !isMobileLayout();
   if (openBtn) openBtn.setAttribute("aria-expanded", "true");
-  if (sheet) sheet.setAttribute("role", "dialog");
-  if (sheet) sheet.setAttribute("aria-modal", "true");
-  if (sheet) sheet.setAttribute("aria-labelledby", "filters-sheet-title");
+  if (sheet) {
+    sheet.setAttribute("role", isMobileLayout() ? "dialog" : "region");
+    if (isMobileLayout()) sheet.setAttribute("aria-modal", "true");
+    else sheet.removeAttribute("aria-modal");
+    sheet.setAttribute("aria-labelledby", "filters-sheet-title");
+  }
   const first = document.querySelector("#filters input");
   if (first) first.focus();
 }
@@ -3707,7 +3709,7 @@ function closeFiltersSheet() {
     sheet.removeAttribute("aria-labelledby");
   }
   syncFilterCount();
-  if (wasOpen && openBtn && isMobileLayout()) openBtn.focus();
+  if (wasOpen && openBtn) openBtn.focus();
 }
 
 function setSideMoreOpen(open) {
@@ -3745,7 +3747,12 @@ function bindMobileLayout() {
       setMobileTab(tab);
     });
   });
-  if (filtersOpen) filtersOpen.addEventListener("click", openFiltersSheet);
+  if (filtersOpen) {
+    filtersOpen.addEventListener("click", () => {
+      if (document.body.classList.contains("filters-sheet-open")) closeFiltersSheet();
+      else openFiltersSheet();
+    });
+  }
   if (filtersClose) filtersClose.addEventListener("click", closeFiltersSheet);
   if (filtersBackdrop) filtersBackdrop.addEventListener("click", closeFiltersSheet);
   if (filtersApply) {
@@ -3765,6 +3772,11 @@ function bindMobileLayout() {
   }
   if (accountOpen) {
     accountOpen.addEventListener("click", () => {
+      if (!isMobileLayout()) {
+        setDesktopSidebarCollapsed(false);
+        setDesktopSideTab("konto");
+        return;
+      }
       closeMobileNav(false);
       setMobileTab("dzialki");
       setSideMoreOpen(true);
@@ -3784,23 +3796,25 @@ function bindMobileLayout() {
       closeFiltersSheet();
       return;
     }
+    if (document.body.classList.contains("desktop-menu-open")) {
+      closeDesktopMenu(true);
+      return;
+    }
     if (document.body.classList.contains("mobile-nav-open")) closeMobileNav(true);
   });
   window.addEventListener("resize", () => {
     syncMobileHeaderHeight();
     if (!isMobileLayout()) {
       closeMobileNav(false);
-      closeFiltersSheet();
       document.body.classList.remove("mobile-tab-dzialki");
       document.body.classList.add("mobile-tab-mapa");
-      const panel = document.getElementById("layer-switcher");
-      if (panel && panel.classList.contains("is-collapsed") && document.getElementById("layer-toggle")?.textContent === "Warstwy") {
-        panel.classList.remove("is-collapsed");
-      }
       syncLayerToggleLabel();
-      unmountParcelSheet();
+      applyDesktopSidebar();
+      if (cardEl && !cardEl.hidden) mountParcelSheet();
       map.resize();
     } else {
+      closeDesktopMenu(false);
+      document.body.classList.remove("desktop-side-collapsed", "desktop-side-konto", "desktop-menu-open");
       syncLayerToggleLabel();
       if (cardEl && !cardEl.hidden) mountParcelSheet();
       map.resize();
@@ -3811,7 +3825,128 @@ function bindMobileLayout() {
   if (isMobileLayout()) setMobileTab("mapa");
 }
 
+const DESKTOP_SIDEBAR_KEY = "radar-gruntow-desktop-sidebar";
+let desktopSideTab = "dzialki";
+let desktopSidebarCollapsed = false;
+
+try {
+  desktopSidebarCollapsed = localStorage.getItem(DESKTOP_SIDEBAR_KEY) === "collapsed";
+} catch (error) {
+  desktopSidebarCollapsed = false;
+}
+
+function rememberDesktopSidebar() {
+  try {
+    localStorage.setItem(DESKTOP_SIDEBAR_KEY, desktopSidebarCollapsed ? "collapsed" : "expanded");
+  } catch (error) {
+    /* localStorage może być niedostępne */
+  }
+}
+
+function applyDesktopSidebar() {
+  const collapsed = !isMobileLayout() && desktopSidebarCollapsed;
+  document.body.classList.toggle("desktop-side-collapsed", collapsed);
+  document.body.classList.toggle("desktop-side-konto", !isMobileLayout() && desktopSideTab === "konto");
+  const collapseBtn = document.getElementById("side-collapse");
+  const expandBtn = document.getElementById("side-expand");
+  const rail = document.getElementById("side-rail");
+  if (collapseBtn) {
+    collapseBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    collapseBtn.setAttribute("aria-label", "Zwiń panel boczny");
+  }
+  if (expandBtn) {
+    expandBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    expandBtn.setAttribute("aria-label", "Rozwiń panel boczny");
+  }
+  if (rail) rail.hidden = !collapsed;
+  const dzialkiTab = document.getElementById("side-tab-dzialki");
+  const kontoTab = document.getElementById("side-tab-konto");
+  if (dzialkiTab) dzialkiTab.setAttribute("aria-selected", desktopSideTab === "dzialki" ? "true" : "false");
+  if (kontoTab) kontoTab.setAttribute("aria-selected", desktopSideTab === "konto" ? "true" : "false");
+}
+
+function setDesktopSidebarCollapsed(collapsed) {
+  desktopSidebarCollapsed = Boolean(collapsed);
+  rememberDesktopSidebar();
+  applyDesktopSidebar();
+  resizeMapSoon();
+  setTimeout(() => map.resize(), 220);
+}
+
+function setDesktopSideTab(tab) {
+  desktopSideTab = tab === "konto" ? "konto" : "dzialki";
+  applyDesktopSidebar();
+}
+
+function openDesktopMenu() {
+  if (isMobileLayout()) return;
+  document.body.classList.add("desktop-menu-open");
+  const panel = document.getElementById("desktop-menu-panel");
+  const toggle = document.getElementById("desktop-menu-open");
+  if (panel) panel.hidden = false;
+  if (toggle) toggle.setAttribute("aria-expanded", "true");
+  const first = panel && panel.querySelector("button, a");
+  if (first) first.focus();
+}
+
+function closeDesktopMenu(restoreFocus) {
+  const wasOpen = document.body.classList.contains("desktop-menu-open");
+  document.body.classList.remove("desktop-menu-open");
+  const panel = document.getElementById("desktop-menu-panel");
+  const toggle = document.getElementById("desktop-menu-open");
+  if (panel) panel.hidden = true;
+  if (toggle) toggle.setAttribute("aria-expanded", "false");
+  if (wasOpen && restoreFocus && toggle && !isMobileLayout()) toggle.focus();
+}
+
+function bindDesktopLayout() {
+  const collapseBtn = document.getElementById("side-collapse");
+  const expandBtn = document.getElementById("side-expand");
+  const menuToggle = document.getElementById("desktop-menu-open");
+  const menuPanel = document.getElementById("desktop-menu-panel");
+  if (collapseBtn) collapseBtn.addEventListener("click", () => setDesktopSidebarCollapsed(true));
+  if (expandBtn) expandBtn.addEventListener("click", () => setDesktopSidebarCollapsed(false));
+  document.querySelectorAll(".side-tab").forEach((button) => {
+    button.addEventListener("click", () => {
+      setDesktopSideTab(button.id === "side-tab-konto" ? "konto" : "dzialki");
+    });
+  });
+  document.querySelectorAll(".side-rail-btn").forEach((button) => {
+    button.addEventListener("click", () => {
+      setDesktopSidebarCollapsed(false);
+      setDesktopSideTab(button.getAttribute("data-side-tab"));
+    });
+  });
+  if (menuToggle) {
+    menuToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (document.body.classList.contains("desktop-menu-open")) closeDesktopMenu(true);
+      else openDesktopMenu();
+    });
+  }
+  if (menuPanel) {
+    menuPanel.querySelectorAll("[data-proxy]").forEach((item) => {
+      item.addEventListener("click", () => {
+        const target = document.getElementById(item.getAttribute("data-proxy"));
+        closeDesktopMenu(false);
+        if (target) target.click();
+      });
+    });
+    menuPanel.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => closeDesktopMenu(false));
+    });
+  }
+  document.addEventListener("click", (event) => {
+    if (!document.body.classList.contains("desktop-menu-open")) return;
+    const menu = document.querySelector(".desktop-menu");
+    if (menu && menu.contains(event.target)) return;
+    closeDesktopMenu(false);
+  });
+  applyDesktopSidebar();
+}
+
 bindMobileLayout();
+bindDesktopLayout();
 
 function optionalNumber(value) {
   const text = String(value || "").trim().replace(",", ".");
