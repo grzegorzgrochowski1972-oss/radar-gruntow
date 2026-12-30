@@ -324,7 +324,7 @@ Katalog planów: `GET /api/plans`. Podgląd zapisu: `GET /api/subscription`. Kon
 
 Adres jest identyfikatorem zapisu. Można zapisać sam e-mail (przeglądarka dostaje losowy klucz, w bazie jest tylko jego skrót) albo założyć konto z hasłem. Hasło jest przechowywane jako skrót `scrypt`. Po zalogowaniu trial, Telegram i alerty są powiązane z kontem. Istniejący zapis jest łączony z kontem po adresie e-mail, bez względu na wielkość liter. Nie ma publicznej listy adresów.
 
-Rejestracja: `POST /api/auth/register`. Logowanie: `POST /api/auth/login`. Sesja: `GET /api/auth/me`. Reset hasła: `POST /api/auth/forgot-password` i `POST /api/auth/reset-password`. Regulamin: `/regulamin`. Polityka prywatności: `/polityka-prywatnosci`.
+Rejestracja: `POST /api/auth/register`. Logowanie: `POST /api/auth/login`. Sesja: `GET /api/auth/me`. Reset hasła: `POST /api/auth/forgot-password` i `POST /api/auth/reset-password`. Regulamin: `/regulamin`. Polityka prywatności: `/polityka-prywatnosci`. Dane firmy i kontakt: `/kontakt`.
 
 Powiadomienia o okazjach wychodzą przy trialu oraz planach Start, Inwestor, Pro i dostępie przyznanym. Na planie Darmowy alerty nie wychodzą.
 

@@ -37,18 +37,24 @@
           <span>Radar gruntów</span>
         </div>
       </div>
-      <form id="search-form" class="search">
-        <span class="icon" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <circle cx="11" cy="11" r="7"></circle>
-            <path d="M20 20l-3.5-3.5"></path>
-          </svg>
-        </span>
-        <label class="sr" for="query">Identyfikator działki</label>
-        <input id="query" name="query" autocomplete="off" placeholder="TERYT, np. 140605_5.0041.26, albo obręb i numer" />
-        <button type="button" id="search-clear" class="search-clear" hidden aria-label="Wyczyść wyszukiwanie">×</button>
-        <button type="submit" id="search-btn">Prześwietl</button>
-      </form>
+      <div class="search-cluster">
+        <form id="search-form" class="search">
+          <span class="icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="M20 20l-3.5-3.5"></path>
+            </svg>
+          </span>
+          <label class="sr" for="query">Identyfikator działki</label>
+          <input id="query" name="query" autocomplete="off" placeholder="TERYT, np. 140605_5.0041.26, albo obręb i numer" />
+          <button type="button" id="search-clear" class="search-clear" hidden aria-label="Wyczyść wyszukiwanie">×</button>
+          <button type="submit" id="search-btn">Prześwietl</button>
+        </form>
+        <div id="empty" class="empty search-hint" role="note">
+          <p>Wpisz działkę albo kliknij mapę. Karta zawiera powierzchnię, glebę, planowanie i cenę z RCN.</p>
+          <button type="button" id="empty-dismiss" class="empty-dismiss" aria-label="Zamknij wskazówkę">×</button>
+        </div>
+      </div>
       <div class="top-actions">
         <button type="button" id="plans-open" class="listings-open">Cennik</button>
         <button type="button" id="plan-changes-open" class="listings-open">Zmiany planów</button>
@@ -169,22 +175,13 @@
           </div>
         </aside>
         <p class="map-hint">Kliknij mapę, żeby pobrać działkę z ULDK.</p>
-        <div id="empty" class="empty">
-          <h2>Wpisz działkę albo kliknij mapę</h2>
-          <p>Karta zawiera powierzchnię, kształt, glebę, planowanie, drogę i orientacyjną cenę z RCN.</p>
-          <div class="steps">
-            <div class="step"><b>1. Szukaj</b><span>TERYT albo kliknięcie w mapę</span></div>
-            <div class="step"><b>2. Oceń</b><span>Warunki działki w jednym widoku</span></div>
-            <div class="step"><b>3. Porównaj</b><span>Zapisane analizy i filtry</span></div>
-          </div>
-        </div>
         <article id="card" class="card" hidden></article>
       </div>
     </div>
     <footer class="site-footer">
-      <div class="site-footer-identity">{{LEGAL_IDENTITY}}</div>
       <a href="/regulamin">Regulamin</a>
       <a href="/polityka-prywatnosci">Polityka prywatności</a>
+      <a href="/kontakt">Dane firmy i kontakt</a>
       <a href="mailto:{{LEGAL_EMAIL}}">{{LEGAL_EMAIL}}</a>
     </footer>
     <div id="plans-modal" class="plans-modal" hidden>

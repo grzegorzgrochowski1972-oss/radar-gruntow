@@ -7,6 +7,9 @@ const listEl = document.getElementById("parcel-list");
 const queryEl = document.getElementById("query");
 const searchBtn = document.getElementById("search-btn");
 const searchClearBtn = document.getElementById("search-clear");
+const emptyEl = document.getElementById("empty");
+const emptyDismissBtn = document.getElementById("empty-dismiss");
+const SEARCH_HINT_KEY = "radar-gruntow-search-hint-dismissed";
 const PARCEL_FETCH_ERROR = "Nie udało się pobrać danych działki. Warto spróbować ponownie za chwilę.";
 const GENERIC_FETCH_ERROR = "Nie udało się pobrać danych. Warto spróbować ponownie za chwilę.";
 
@@ -93,6 +96,37 @@ document.getElementById("search-form").addEventListener("submit", (event) => {
   event.preventDefault();
   runAnalyze({ query: queryEl.value.trim() });
 });
+
+function searchHintDismissed() {
+  try {
+    return localStorage.getItem(SEARCH_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function persistSearchHintDismissed() {
+  try {
+    localStorage.setItem(SEARCH_HINT_KEY, "1");
+  } catch {
+    /* localStorage może być niedostępne */
+  }
+}
+
+function hideSearchHint(persist) {
+  if (emptyEl) emptyEl.hidden = true;
+  if (persist) persistSearchHintDismissed();
+}
+
+function showSearchHintIfNeeded() {
+  if (!emptyEl) return;
+  emptyEl.hidden = searchHintDismissed();
+}
+
+if (emptyDismissBtn) {
+  emptyDismissBtn.addEventListener("click", () => hideSearchHint(true));
+}
+showSearchHintIfNeeded();
 
 queryEl.addEventListener("input", syncSearchClear);
 searchClearBtn.addEventListener("click", clearSearch);
@@ -288,7 +322,7 @@ async function runAnalyze(body) {
 
 function showCandidates(candidates) {
   cardEl.hidden = false;
-  document.getElementById("empty").hidden = true;
+  hideSearchHint(true);
   cardEl.scrollTop = 0;
   cardEl.innerHTML = `<h2>Wybierz działkę</h2><div class="candidates"></div>`;
   const box = cardEl.querySelector(".candidates");
@@ -306,7 +340,7 @@ function showCandidates(candidates) {
 
 function showReport(report) {
   cardEl.hidden = false;
-  document.getElementById("empty").hidden = true;
+  hideSearchHint(true);
   cardEl.scrollTop = 0;
   if (report.teryt) queryEl.value = report.teryt;
   cardEl.innerHTML = renderCard(report);
@@ -1822,7 +1856,7 @@ function setBusy(busy, message, isError, options) {
 
 function hideCard() {
   cardEl.hidden = true;
-  document.getElementById("empty").hidden = false;
+  showSearchHintIfNeeded();
   clearParcelZones();
 }
 

@@ -37,6 +37,31 @@ def test_homepage_uses_ar_brand_and_svg_logo():
     assert "#2EE6B8" in logo.text
 
 
+def test_homepage_search_hint_sits_under_search_not_over_map():
+    client = TestClient(app)
+    page = client.get("/")
+    assert page.status_code == 200
+    html = page.text
+    assert 'id="empty"' in html
+    assert "Wpisz działkę albo kliknij mapę" in html
+    assert 'id="empty-dismiss"' in html
+    assert 'aria-label="Zamknij wskazówkę"' in html
+    assert 'class="search-cluster"' in html
+    empty_at = html.find('id="empty"')
+    search_at = html.find('id="search-form"')
+    stage_at = html.find('class="stage"')
+    map_at = html.find('id="map"')
+    assert 0 <= search_at < empty_at < stage_at < map_at
+    assert "Wpisz działkę albo kliknij mapę" not in html[stage_at:]
+    css = client.get("/static/app.css")
+    assert css.status_code == 200
+    assert "left: 50%" not in css.text.split(".empty {", 1)[1].split("}", 1)[0]
+    js = client.get("/static/app.js")
+    assert js.status_code == 200
+    assert "radar-gruntow-search-hint-dismissed" in js.text
+    assert "localStorage.setItem(SEARCH_HINT_KEY" in js.text
+
+
 def _walk_geojson_coords(node, acc):
     if not node:
         return
