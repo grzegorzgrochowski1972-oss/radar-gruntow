@@ -87,19 +87,30 @@ def parse_soil_contours(raw: str | None) -> dict:
     }
 
 
-def parse_kieg_html(text: str) -> dict:
+_PARCEL_AREA_RE = re.compile(
+    r"Pole pow(?:ierzchni)?\.?\s+w ewidencji gruntów\s*\(ha\)\s+([0-9]+(?:[.,][0-9]+)?)",
+    re.IGNORECASE,
+)
+_ANY_HA_RE = re.compile(r"\(ha\)\s+([0-9]+(?:[.,][0-9]+)?)")
+_TERYT_IN_KIEG_RE = re.compile(r"\d{6}_\d\.\d{4}\.[0-9]+(?:/[0-9]+)?")
+
+
+def parse_kieg_html(text: str, teryt: str | None = None) -> dict:
+    """Czyta powierzchnię ewidencyjną działki. Przy kilku obiektach wybiera wskazany TERYT."""
     plain = _strip_html(text)
-    contour = _between(plain, "Oznaczenie konturu", "Data publikacji")
-    area_ha = None
-    area_match = re.search(r"\(ha\)\s+([0-9]+(?:[.,][0-9]+)?)", plain)
-    if area_match:
-        area_ha = float(area_match.group(1).replace(",", "."))
+    block = _kieg_block_for_teryt(plain, teryt) if teryt else plain
+    contour = _between(block, "Oznaczenie konturu", "Data publikacji")
+    area_ha = _kieg_area_ha(block)
     group = None
-    group_match = re.search(r"Grupa rejestrowa\s+(\d+)", plain)
+    group_match = re.search(r"Grupa rejestrowa\s+(\d+)", block)
     if group_match:
         group = group_match.group(1)
-    use = _between(plain, "Oznaczenie użytku", "Oznaczenie konturu")
+    use = _between(block, "Oznaczenie użytku", "Oznaczenie konturu")
     soil = parse_soil_contours(contour)
+    identifier = None
+    id_match = _TERYT_IN_KIEG_RE.search(block)
+    if id_match:
+        identifier = id_match.group(0)
     return {
         "plain": plain,
         "contour": contour,
@@ -107,9 +118,51 @@ def parse_kieg_html(text: str) -> dict:
         "area_ha": area_ha,
         "area_m2": None if area_ha is None else round(area_ha * 10000, 1),
         "registry_group": group,
+        "teryt": identifier,
         **soil,
         "ok": bool(contour or area_ha),
     }
+
+
+def cadastral_area_consistent(ewid_m2, geom_m2, *, low: float = 0.75, high: float = 1.35) -> bool:
+    """Odrzuca powierzchnię z konturu albo sąsiedniej działki, gdy mocno odbiega od geometrii."""
+    if ewid_m2 is None or geom_m2 is None:
+        return True
+    try:
+        ewid = float(ewid_m2)
+        geom = float(geom_m2)
+    except (TypeError, ValueError):
+        return True
+    if geom <= 0 or ewid <= 0:
+        return True
+    ratio = ewid / geom
+    return low <= ratio <= high
+
+
+def _kieg_area_ha(plain: str) -> float | None:
+    match = _PARCEL_AREA_RE.search(plain or "")
+    if not match:
+        match = _ANY_HA_RE.search(plain or "")
+    if not match:
+        return None
+    return float(match.group(1).replace(",", "."))
+
+
+def _kieg_block_for_teryt(plain: str, teryt: str | None) -> str:
+    if not teryt or not plain:
+        return plain
+    wanted = teryt.strip()
+    starts = [match.start() for match in re.finditer(r"Identyfikator działki", plain)]
+    if len(starts) <= 1:
+        return plain
+    blocks = []
+    for index, start in enumerate(starts):
+        end = starts[index + 1] if index + 1 < len(starts) else len(plain)
+        blocks.append(plain[start:end])
+    for block in blocks:
+        if wanted in block:
+            return block
+    return plain
 
 
 def interpret_mpzp(text: str | None) -> dict:

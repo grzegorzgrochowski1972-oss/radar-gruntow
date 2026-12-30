@@ -11,7 +11,7 @@ from shapely.ops import transform
 
 from app.config import NEIGHBOR_RADIUS_M, RCN_MONTHS, RCN_RADIUS_M, ROAD_TOUCH_M
 from app.geometry import assess_vectors, as_multipolygon, shape_metrics
-from app.parsers import interpret_mpzp, interpret_plan_gml
+from app.parsers import cadastral_area_consistent, interpret_mpzp, interpret_plan_gml
 from app.services import (
     TO_4326,
     centroid_wgs,
@@ -97,7 +97,7 @@ def _build(http, raw: dict) -> dict:
     ]
 
     jobs = {
-        "kieg": lambda: fetch_kieg(http, centroid.x, centroid.y),
+        "kieg": lambda: fetch_kieg(http, centroid.x, centroid.y, teryt=raw.get("teryt") or None),
         "mpzp": lambda: fetch_mpzp(http, centroid.x, centroid.y),
         "plan": lambda: fetch_plan_ogolny(http, centroid.x, centroid.y),
         "kiut": lambda: fetch_kiut(http, centroid.x, centroid.y),
@@ -115,6 +115,13 @@ def _build(http, raw: dict) -> dict:
             results[name] = future.result()
 
     soil, soil_source = _soil(results["kieg"])
+    soil = _trust_cadastral_area(soil, metrics["area_m2"])
+    if soil.get("area_rejected"):
+        soil_source = dict(soil_source)
+        soil_source["detail"] = (
+            (soil_source.get("detail") or "")
+            + " Powierzchnia z KIEG odbiega od geometrii ULDK, więc nie jest brana jako powierzchnia całej działki."
+        ).strip()
     sources.append(soil_source)
     mpzp, mpzp_source = _mpzp(results["mpzp"])
     sources.append(mpzp_source)
@@ -240,6 +247,20 @@ def _guard(fn):
     except Exception as exc:
         log.info("Źródło niedostępne: %s", exc)
         return {"ok": False, "error": str(exc)}
+
+
+def _trust_cadastral_area(soil: dict, geom_m2: float | None) -> dict:
+    """Zostawia powierzchnię ewidencyjną tylko wtedy, gdy opisuje całą działkę."""
+    ewid = soil.get("area_m2")
+    if cadastral_area_consistent(ewid, geom_m2):
+        return soil
+    cleaned = dict(soil)
+    cleaned["area_m2_kieg_raw"] = ewid
+    cleaned["area_ha_kieg_raw"] = soil.get("area_ha")
+    cleaned["area_m2"] = None
+    cleaned["area_ha"] = None
+    cleaned["area_rejected"] = True
+    return cleaned
 
 
 def _soil(result: dict) -> tuple[dict, dict]:
