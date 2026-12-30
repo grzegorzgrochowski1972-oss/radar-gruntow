@@ -486,6 +486,27 @@ def _mixed_flip_account(
     return result
 
 
+def _utility_sentence(report: dict) -> str:
+    gesut = ((report.get("utilities") or {}).get("gesut") or {})
+    if not gesut.get("available"):
+        return ""
+    networks = gesut.get("networks") or {}
+    bits = []
+    power = networks.get("power") or {}
+    if power.get("status") == "crosses":
+        bits.append(
+            "Przewód elektroenergetyczny przecina działkę, więc prawdopodobna jest strefa ochronna i ograniczenia zabudowy."
+        )
+    media = []
+    for key, label in (("water", "wodociąg"), ("gas", "gaz"), ("power", "prąd")):
+        status = (networks.get(key) or {}).get("status")
+        if status in {"crosses", "boundary"}:
+            media.append(label)
+    if media:
+        bits.append("Media przy działce albo na niej: " + ", ".join(media) + ".")
+    return " ".join(bits)
+
+
 def parcel_verdict(report: dict, *, price_below_median: bool | None = None) -> dict:
     """Jedna ocena. Nieznanego planu ogólnego nie traktuje jako wyniku."""
     road = (report.get("road") or {}).get("direct_public_road_access")
@@ -508,10 +529,11 @@ def parcel_verdict(report: dict, *, price_below_median: bool | None = None) -> d
     if status in _BLOCKING_SPLIT:
         blockers.append("nie widać sensownego podziału na działki po około 1000–1200 m²")
     plan_sentence = _plan_sentence(in_ouz)
+    utility_sentence = _utility_sentence(report)
     if blockers:
         return _verdict(
             "odpusc",
-            f"Lepiej odpuścić: {_join(blockers)}. {plan_sentence} To nie jest decyzja o warunkach zabudowy.",
+            f"Lepiej odpuścić: {_join(blockers)}. {plan_sentence} {utility_sentence} To nie jest decyzja o warunkach zabudowy.",
         )
 
     gaps: list[str] = []
@@ -554,6 +576,7 @@ def parcel_verdict(report: dict, *, price_below_median: bool | None = None) -> d
             (
                 f"Kształt mieści orientacyjnie {count}, jest styk z drogą i nie widać gleby I–III, "
                 f"strefy zalewowej ani Natury 2000.{price_bit} {plan_sentence}"
+                + (f" {utility_sentence}" if utility_sentence else "")
                 + ("" if "warunk" in plan_sentence else " To nie jest decyzja o warunkach zabudowy.")
             ),
         )
@@ -564,7 +587,7 @@ def parcel_verdict(report: dict, *, price_below_median: bool | None = None) -> d
         price_bit = " Cena ofertowa jest wyraźnie poniżej mediany RCN, ale nie zasłania braków powyżej."
     return _verdict(
         "sprawdz",
-        f"Wymaga sprawdzenia: {_join(gaps)}.{price_bit} {plan_sentence} To nie jest decyzja o warunkach zabudowy.",
+        f"Wymaga sprawdzenia: {_join(gaps)}.{price_bit} {plan_sentence} {utility_sentence} To nie jest decyzja o warunkach zabudowy.",
     )
 
 

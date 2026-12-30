@@ -10,6 +10,8 @@ from shapely import wkt
 from shapely.ops import transform
 
 from app.config import NEIGHBOR_RADIUS_M, RCN_MONTHS, RCN_RADIUS_M, ROAD_TOUCH_M
+from app.gesut import DISCLAIMER as GESUT_DISCLAIMER
+from app.gesut import analyze_gesut
 from app.geometry import assess_vectors, as_multipolygon, shape_metrics
 from app.parsers import cadastral_area_consistent, interpret_mpzp, interpret_plan_gml
 from app.services import (
@@ -101,6 +103,7 @@ def _build(http, raw: dict) -> dict:
         "mpzp": lambda: fetch_mpzp(http, centroid.x, centroid.y),
         "plan": lambda: fetch_plan_ogolny(http, centroid.x, centroid.y),
         "kiut": lambda: fetch_kiut(http, centroid.x, centroid.y),
+        "gesut": lambda: analyze_gesut(http, geom),
         "kowr": lambda: fetch_kowr(http, centroid.x, centroid.y),
         "flood": lambda: fetch_flood_points(http, sample_lonlat(geom_4326)),
         "natura": lambda: fetch_natura(http, geom_4326),
@@ -140,6 +143,30 @@ def _build(http, raw: dict) -> dict:
     utilities["dist_to_power_m"] = power["dist_to_power_m"]
     utilities["power_source"] = power["source"]
     utilities["power_note"] = power["note"]
+    gesut = results["gesut"]["value"] if results["gesut"].get("ok") else None
+    if not isinstance(gesut, dict):
+        gesut = {
+            "available": False,
+            "source": "KIUT / GESUT",
+            "note": "Usługa KIUT nie odpowiedziała. Uzbrojenie terenu: brak danych.",
+            "disclaimer": GESUT_DISCLAIMER,
+            "networks": {},
+        }
+    utilities["gesut"] = gesut
+    if gesut.get("available"):
+        utilities["power_note"] = _gesut_power_note(gesut)
+        utilities["power_source"] = "KIUT / GESUT"
+        utilities["note"] = gesut.get("disclaimer")
+        power_net = (gesut.get("networks") or {}).get("power") or {}
+        if power_net.get("distance_m") is not None:
+            utilities["dist_to_power_m"] = power_net.get("distance_m")
+        water_net = (gesut.get("networks") or {}).get("water") or {}
+        utilities["dist_to_water_m"] = water_net.get("distance_m")
+    else:
+        utilities["power_note"] = (
+            (power.get("note") or "")
+            + " Dane GESUT były niedostępne, więc zdanie o linii energetycznej pochodzi z OpenStreetMap."
+        ).strip()
 
     valuation, rcn_source = _valuation(results["rcn"], geom, soil)
     sources.append(rcn_source)
@@ -495,6 +522,21 @@ def _plan(result: dict) -> tuple[dict, dict]:
         "status": status,
         "detail": payload["note"],
     }
+
+
+def _gesut_power_note(gesut: dict) -> str:
+    power = (gesut.get("networks") or {}).get("power") or {}
+    status = power.get("status")
+    if status == "crosses":
+        return "Według GESUT przewód elektroenergetyczny przecina działkę albo leży na niej. Źródło: KIUT."
+    if status == "boundary":
+        return "Według GESUT przewód elektroenergetyczny biegnie wzdłuż granicy działki, w odległości do 5 m. Źródło: KIUT."
+    if status == "nearby":
+        dist = power.get("distance_m")
+        return f"Według GESUT najbliższy przewód elektroenergetyczny jest około {dist} m od działki. Źródło: KIUT."
+    if status == "none":
+        return "Na warstwie GESUT w promieniu 100 m nie widać przewodu elektroenergetycznego. Źródło: KIUT."
+    return "Warstwa elektroenergetyczna GESUT nie dała wyniku. Źródło: KIUT."
 
 
 def _utilities(result: dict) -> tuple[dict, dict]:
