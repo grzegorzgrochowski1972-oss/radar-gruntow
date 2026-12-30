@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import logging
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
@@ -154,11 +155,20 @@ def _get_map(http, layer, bounds, width, height) -> Image.Image | None:
         "FORMAT": "image/png",
         "TRANSPARENT": "TRUE",
     }
-    response = http.get(KIUT_WMS, params=params, timeout=min(max(HTTP_TIMEOUT, 8), 20))
-    response.raise_for_status()
-    if "image" not in (response.headers.get("content-type") or ""):
-        raise RuntimeError("KIUT nie zwrócił obrazu")
-    return Image.open(io.BytesIO(response.content)).convert("RGBA")
+    last_exc: Exception | None = None
+    for attempt in range(3):
+        try:
+            response = http.get(KIUT_WMS, params=params, timeout=min(max(HTTP_TIMEOUT, 8), 20))
+            response.raise_for_status()
+            if "image" not in (response.headers.get("content-type") or ""):
+                raise RuntimeError("KIUT nie zwrócił obrazu")
+            return Image.open(io.BytesIO(response.content)).convert("RGBA")
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 2:
+                time.sleep(0.4 * (2 ** attempt))
+    assert last_exc is not None
+    raise last_exc
 
 
 def _opaque_points(image: Image.Image, bounds) -> list[tuple[float, float, int, int]]:
@@ -223,12 +233,18 @@ def _attributes(http, layer, bounds, width, height, hits, parcel) -> dict | None
         "INFO_FORMAT": "text/xml",
         "FEATURE_COUNT": "5",
     }
-    try:
-        response = http.get(KIUT_WMS, params=params, timeout=12)
-        response.raise_for_status()
-        text = response.text
-    except Exception as exc:
-        log.info("Atrybuty KIUT pominięte: %s", exc)
+    text = None
+    for attempt in range(3):
+        try:
+            response = http.get(KIUT_WMS, params=params, timeout=12)
+            response.raise_for_status()
+            text = response.text
+            break
+        except Exception as exc:
+            log.info("Atrybuty KIUT, próba %s: %s", attempt + 1, exc)
+            if attempt < 2:
+                time.sleep(0.4 * (2 ** attempt))
+    if text is None:
         return None
     plain = re.sub(r"<[^>]+>", " ", text)
     labels = re.findall(r"\b(eNN|eN|eS|eW|wo\d+|g[A-Za-z]?\d+|k[A-Za-z]?\d+)\b", plain)

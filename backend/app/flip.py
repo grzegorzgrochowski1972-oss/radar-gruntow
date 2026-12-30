@@ -497,6 +497,11 @@ def _utility_sentence(report: dict) -> str:
         bits.append(
             "Przewód elektroenergetyczny przecina działkę, więc prawdopodobna jest strefa ochronna i ograniczenia zabudowy."
         )
+    gas = networks.get("gas") or {}
+    if gas.get("status") == "crosses":
+        bits.append(
+            "Gazociąg przecina działkę, więc prawdopodobna jest strefa kontrolowana; może być potrzebne przełożenie przewodu albo służebność przesyłu."
+        )
     media = []
     for key, label in (("water", "wodociąg"), ("gas", "gaz"), ("power", "prąd")):
         status = (networks.get(key) or {}).get("status")

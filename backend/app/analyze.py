@@ -131,7 +131,6 @@ def _build(http, raw: dict) -> dict:
     plan, plan_source = _plan(results["plan"])
     sources.append(plan_source)
     utilities, kiut_source = _utilities(results["kiut"])
-    sources.append(kiut_source)
     kowr, kowr_source = _kowr(results["kowr"])
     sources.append(kowr_source)
     flood, flood_source = _unwrap(results["flood"], "flood", "ISOK — powódź rzeczna")
@@ -162,11 +161,16 @@ def _build(http, raw: dict) -> dict:
             utilities["dist_to_power_m"] = power_net.get("distance_m")
         water_net = (gesut.get("networks") or {}).get("water") or {}
         utilities["dist_to_water_m"] = water_net.get("distance_m")
+        kiut_source["detail"] = gesut.get("note") or "Sprawdzono sieci GESUT na całej działce i w promieniu 100 m."
+        kiut_source["status"] = "ok"
     else:
         utilities["power_note"] = (
             (power.get("note") or "")
             + " Dane GESUT były niedostępne, więc zdanie o linii energetycznej pochodzi z OpenStreetMap."
         ).strip()
+        kiut_source["detail"] = gesut.get("note") or "Sprawdzenie sieci GESUT na działce nie powiodło się."
+        kiut_source["status"] = "error"
+    sources.append(kiut_source)
 
     valuation, rcn_source = _valuation(results["rcn"], geom, soil)
     sources.append(rcn_source)
