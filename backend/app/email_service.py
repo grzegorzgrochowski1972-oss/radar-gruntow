@@ -12,10 +12,19 @@ from app.config import email_from, public_base_url, resend_api_key
 log = logging.getLogger(__name__)
 
 RESEND_URL = "https://api.resend.com/emails"
+RESEND_BATCH_URL = "https://api.resend.com/emails/batch"
 SEND_TIMEOUT = 15.0
+BATCH_TIMEOUT = 30.0
 
 
-def send_email(*, to: str, subject: str, html: str, text: str) -> dict[str, Any]:
+def send_email(
+    *,
+    to: str,
+    subject: str,
+    html: str,
+    text: str,
+    headers: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """Wysyła wiadomość albo zwraca wynik bez wyjątku, gdy poczta nie jest skonfigurowana."""
     api_key = resend_api_key()
     if not api_key:
@@ -30,13 +39,15 @@ def send_email(*, to: str, subject: str, html: str, text: str) -> dict[str, Any]
             "skipped": True,
             "reason": "missing_api_key",
         }
-    payload = {
+    payload: dict[str, Any] = {
         "from": email_from(),
         "to": [to],
         "subject": subject,
         "html": html,
         "text": text,
     }
+    if headers:
+        payload["headers"] = headers
     try:
         with httpx.Client(timeout=SEND_TIMEOUT) as client:
             response = client.post(
@@ -74,6 +85,81 @@ def send_email(*, to: str, subject: str, html: str, text: str) -> dict[str, Any]
             "sent": False,
             "skipped": False,
             "reason": "network_error",
+        }
+
+
+def send_email_batch(messages: list[dict[str, Any]]) -> dict[str, Any]:
+    """Wysyła paczkę przez API batch Resend. Pusta lista nic nie robi."""
+    if not messages:
+        return {"ok": True, "sent": True, "skipped": False, "ids": []}
+    api_key = resend_api_key()
+    if not api_key:
+        log.warning("Wysyłka e-mail jest wyłączona: brak RESEND_API_KEY. Paczka newslettera nie wyszła.")
+        return {
+            "ok": False,
+            "sent": False,
+            "skipped": True,
+            "reason": "missing_api_key",
+            "ids": [],
+        }
+    payload = []
+    for item in messages:
+        row: dict[str, Any] = {
+            "from": email_from(),
+            "to": [item["to"]],
+            "subject": item["subject"],
+            "html": item["html"],
+            "text": item["text"],
+        }
+        if item.get("headers"):
+            row["headers"] = item["headers"]
+        payload.append(row)
+    try:
+        with httpx.Client(timeout=BATCH_TIMEOUT) as client:
+            response = client.post(
+                RESEND_BATCH_URL,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+            )
+        if response.status_code >= 400:
+            log.warning("Dostawca poczty odrzucił paczkę newslettera (HTTP %s).", response.status_code)
+            return {
+                "ok": False,
+                "sent": False,
+                "skipped": False,
+                "reason": "provider_error",
+                "status_code": response.status_code,
+                "ids": [],
+            }
+        body: dict[str, Any] = {}
+        try:
+            parsed = response.json()
+            if isinstance(parsed, dict):
+                body = parsed
+            elif isinstance(parsed, list):
+                body = {"data": parsed}
+        except ValueError:
+            body = {}
+        ids = []
+        data = body.get("data") if isinstance(body.get("data"), list) else body.get("ids")
+        if isinstance(data, list):
+            for entry in data:
+                if isinstance(entry, dict) and entry.get("id"):
+                    ids.append(entry["id"])
+                elif isinstance(entry, str):
+                    ids.append(entry)
+        return {"ok": True, "sent": True, "skipped": False, "ids": ids}
+    except Exception:
+        log.warning("Paczka newslettera nie została wysłana z powodu błędu połączenia.")
+        return {
+            "ok": False,
+            "sent": False,
+            "skipped": False,
+            "reason": "network_error",
+            "ids": [],
         }
 
 

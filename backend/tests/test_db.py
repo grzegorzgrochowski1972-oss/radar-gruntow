@@ -25,7 +25,9 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
                 'plan_parcel_impacts', 'plan_alert_deliveries',
                 'inbound_mailboxes', 'inbound_confirmations', 'inbound_receipts',
                 'inbound_listing_alerts', 'parcel_analysis_usage', 'parcel_reports',
-                'tender_alert_deliveries', 'invoices'
+                'tender_alert_deliveries', 'invoices',
+                'newsletter_issues', 'newsletter_items',
+                'newsletter_deliveries', 'newsletter_events'
               )
             """
         ).fetchall()
@@ -80,6 +82,10 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
         "parcel_reports",
         "tender_alert_deliveries",
         "invoices",
+        "newsletter_issues",
+        "newsletter_items",
+        "newsletter_deliveries",
+        "newsletter_events",
     }
     assert {row["column_name"] for row in user_columns} == {
         "billing_status",

@@ -146,6 +146,7 @@ const subscriberTokenKey = "radar-gruntow-token";
 let currentAccount = null;
 bindAuthPanel();
 refreshAuth().then(() => refreshSubscription()).then(() => handlePaymentReturn());
+bindNewsletterPanel();
 bindListingsPanel();
 bindMarketPanel();
 bindPlansPanel();
@@ -1032,9 +1033,76 @@ async function refreshAuth() {
       if (payload.subscription.telegram) renderTelegram(payload.subscription.telegram);
     }
     loadPlanWatchSettings();
+    renderNewsletterPanel(payload.newsletter);
   } catch {
     currentAccount = null;
     renderAuthState();
+    renderNewsletterPanel(null);
+  }
+}
+
+function bindNewsletterPanel() {
+  const accept = document.getElementById("newsletter-invite-accept");
+  const dismiss = document.getElementById("newsletter-invite-dismiss");
+  const toggle = document.getElementById("newsletter-opt-in");
+  if (accept) accept.addEventListener("click", () => saveNewsletterPref(true));
+  if (dismiss) dismiss.addEventListener("click", dismissNewsletterInvite);
+  if (toggle) toggle.addEventListener("change", () => saveNewsletterPref(toggle.checked));
+}
+
+function renderNewsletterPanel(prefs) {
+  const form = document.getElementById("newsletter-form");
+  const invite = document.getElementById("newsletter-invite");
+  const inviteText = document.getElementById("newsletter-invite-text");
+  const toggle = document.getElementById("newsletter-opt-in");
+  const loggedIn = Boolean(currentAccount && currentAccount.email);
+  if (form) form.hidden = !loggedIn;
+  if (!loggedIn || !prefs) {
+    if (invite) invite.hidden = true;
+    return;
+  }
+  if (toggle) toggle.checked = Boolean(prefs.opt_in);
+  if (invite) invite.hidden = !prefs.show_invite;
+  if (inviteText) inviteText.textContent = prefs.invite_text || "";
+}
+
+async function saveNewsletterPref(optIn) {
+  const status = document.getElementById("newsletter-status");
+  try {
+    const response = await fetch("/api/newsletter", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ opt_in: Boolean(optIn) }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(errorDetail(payload));
+    renderNewsletterPanel(payload);
+    if (status) {
+      status.hidden = false;
+      status.textContent = payload.opt_in
+        ? "Zapis na newsletter został włączony."
+        : "Zapis na newsletter został wyłączony.";
+    }
+  } catch (error) {
+    if (status) {
+      status.hidden = false;
+      status.textContent = error.message || "Nie udało się zapisać ustawienia newslettera.";
+    }
+  }
+}
+
+async function dismissNewsletterInvite() {
+  try {
+    const response = await fetch("/api/newsletter/invite/dismiss", {
+      method: "POST",
+      credentials: "same-origin",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.ok) renderNewsletterPanel(payload);
+  } catch {
+    const invite = document.getElementById("newsletter-invite");
+    if (invite) invite.hidden = true;
   }
 }
 
@@ -1085,6 +1153,7 @@ async function submitRegister(event) {
     email: String(data.get("email") || "").trim(),
     password: String(data.get("password") || ""),
     accepted_terms: true,
+    newsletter_opt_in: Boolean(form.querySelector('input[name="newsletter_opt_in"]') && form.querySelector('input[name="newsletter_opt_in"]').checked),
   }, "Konto zostało utworzone.");
 }
 
@@ -1179,6 +1248,7 @@ async function logoutAccount() {
     emailInput.value = "";
   }
   renderAuthState();
+  renderNewsletterPanel(null);
   billingConfig = billingConfig ? { ...billingConfig, billing_status: null, payments: [], invoices: [], eligible_for_first_month_promo: true } : null;
   refreshSubscription();
   loadBillingConfig();

@@ -633,3 +633,81 @@ CREATE INDEX IF NOT EXISTS idx_invoices_user
 CREATE INDEX IF NOT EXISTS idx_invoices_retry
     ON invoices (status, updated_at)
     WHERE status IN ('pending', 'failed', 'skipped', 'issued');
+
+-- Newsletter: zgoda RODO, wydania, pozycje i dostawy. Istniejące konta nie są zapisywane automatycznie.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS newsletter_opt_in BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS newsletter_consent_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS newsletter_consent_source TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS newsletter_consent_text_version TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS newsletter_unsubscribed_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS newsletter_invite_dismissed_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS newsletter_issues (
+    id BIGSERIAL PRIMARY KEY,
+    week_key TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL,
+    subject TEXT,
+    html TEXT,
+    text_body TEXT,
+    content JSONB,
+    approval_required BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    approved_at TIMESTAMPTZ,
+    sending_at TIMESTAMPTZ,
+    sent_at TIMESTAMPTZ,
+    expires_at TIMESTAMPTZ,
+    owner_preview_sent_at TIMESTAMPTZ,
+    last_error TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_newsletter_issues_status
+    ON newsletter_issues (status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS newsletter_items (
+    id BIGSERIAL PRIMARY KEY,
+    issue_id BIGINT NOT NULL REFERENCES newsletter_issues (id) ON DELETE CASCADE,
+    section TEXT NOT NULL,
+    item_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    summary TEXT,
+    item_date DATE,
+    source_url TEXT,
+    source_name TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT newsletter_items_issue_key UNIQUE (issue_id, item_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_newsletter_items_key
+    ON newsletter_items (item_key);
+
+CREATE TABLE IF NOT EXISTS newsletter_deliveries (
+    id BIGSERIAL PRIMARY KEY,
+    issue_id BIGINT NOT NULL REFERENCES newsletter_issues (id) ON DELETE CASCADE,
+    user_id BIGINT REFERENCES users (id) ON DELETE SET NULL,
+    email TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    provider_id TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    sent_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT newsletter_deliveries_once UNIQUE (issue_id, email, kind)
+);
+
+CREATE INDEX IF NOT EXISTS idx_newsletter_deliveries_issue
+    ON newsletter_deliveries (issue_id, status);
+
+CREATE TABLE IF NOT EXISTS newsletter_events (
+    id BIGSERIAL PRIMARY KEY,
+    provider_email_id TEXT,
+    event_type TEXT NOT NULL,
+    email TEXT,
+    payload JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS newsletter_events_provider_uidx
+    ON newsletter_events (provider_email_id, event_type)
+    WHERE provider_email_id IS NOT NULL;
