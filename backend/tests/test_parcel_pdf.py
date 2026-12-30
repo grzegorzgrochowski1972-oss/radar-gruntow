@@ -288,17 +288,24 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert "IVa" in compact
     assert "IVb" in compact
     assert "IVa, IVb" in compact or "V, IVb" in compact
-    assert "Szacowana wartość (wg przeznaczenia terenu)" in compact
+    assert "Szacowana wartość" in compact
+    assert "tys. zł" in compact
+    assert "Scenariusz ostrożny" in compact
+    assert "Scenariusz z planem" in compact
     assert "nagłówkiem jest szacunek strefowy" not in compact
     assert "Szacunek strefowy (nagłówek)" not in compact
-    assert "Rodzaj gruntu" in compact
-    assert "grunt rolny" in compact
+    assert "Dobór porównań" not in compact
+    assert "Strefa" in compact
     assert "MPZP obejmuje" in compact
     assert "5 399" in compact or "5399" in compact
+    assert "6 723" in compact or "6723" in compact
+    assert "RV, RIVb, Br/RV" in compact
     assert "nie przebiegają linie wysokiego" in compact
     assert "nie ma linii linia" not in compact
     assert "https://mapy.geoportal.gov.pl/imap/Imgp_2.html?identifyParcel=140605_5.0041.26" not in compact
-    assert "różni się od wyceny całej działki o ponad 40%" in compact
+    assert "cenach gruntu budowlanego" in compact
+    raw = _extract(build_parcel_pdf(_sample_report()))
+    assert "5\u00a0223\u00a0m²" in raw or "5 223 m²" in raw.replace("\u00a0", " ")
 
 
 def test_pdf_formats_polish_numbers_and_warsaw_dates():

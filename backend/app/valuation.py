@@ -163,6 +163,7 @@ def build_valuation(
     use_set = similar if len(similar) >= 3 else comparable
     basis = "podobny metraż (od 0,3 do 3 razy powierzchnia działki)" if use_set is similar and similar else "wszystkie grunty niezabudowane w promieniu"
     summary = _range_from(use_set, area_m2)
+    summary.update(_inner_band(use_set, area_m2))
     used = {id(item) for item in use_set} if summary["ready"] else set()
     for item in rejected:
         item["in_median"] = id(item) in used
@@ -372,6 +373,7 @@ def zone_valuation(
             fallback = label
             break
     summary = _range_from(chosen, area_m2)
+    summary.update(_inner_band(chosen, area_m2))
     summary["n"] = len(chosen)
     summary["fallback"] = fallback
     summary["ready"] = len(chosen) >= MIN_ZONE_COMPS and summary.get("median_per_m2") is not None
@@ -410,6 +412,8 @@ def zone_weighted_estimate(zoning: dict, zone_rcn: dict) -> dict | None:
                 "p25_per_m2": float(zone["p25_per_m2"]),
                 "median_per_m2": float(zone["median_per_m2"]),
                 "p75_per_m2": float(zone["p75_per_m2"]),
+                "p40_per_m2": None if zone.get("p40_per_m2") is None else float(zone["p40_per_m2"]),
+                "p60_per_m2": None if zone.get("p60_per_m2") is None else float(zone["p60_per_m2"]),
                 "n": zone.get("n"),
                 "fallback": zone.get("fallback"),
             }
@@ -423,12 +427,85 @@ def zone_weighted_estimate(zoning: dict, zone_rcn: dict) -> dict | None:
         low = mid
     if mid > high:
         high = mid
+    p40 = None
+    p60 = None
+    if all(item["p40_per_m2"] is not None and item["p60_per_m2"] is not None for item in parts):
+        p40 = round(sum(item["p40_per_m2"] * item["area_m2"] for item in parts))
+        p60 = round(sum(item["p60_per_m2"] * item["area_m2"] for item in parts))
     return {
         "value_low": low,
         "value_median": mid,
         "value_high": high,
+        "value_p40": p40,
+        "value_p60": p60,
+        "p25_per_m2": None,
+        "p75_per_m2": None,
         "parts": parts,
         "road_m2": zoning.get("road_m2"),
+    }
+
+
+def customer_headline(valuation: dict, zone_estimate: dict | None) -> dict | None:
+    """Nagłówek dla klienta: przy dwóch metodach widełki między nimi, nie P25–P75."""
+    whole = valuation.get("value_median") if valuation.get("ready") else None
+    zone = None if not zone_estimate else zone_estimate.get("value_median")
+    if whole is not None and zone is not None:
+        conservative = round(float(whole))
+        optimistic = round(float(zone))
+        low, high = sorted((conservative, optimistic))
+        return {
+            "mode": "two_methods",
+            "conservative": conservative,
+            "optimistic": optimistic,
+            "value_low": low,
+            "value_high": high,
+            "low_tys": int(round(low / 1000)),
+            "high_tys": int(round(high / 1000)),
+            "sparse": False,
+            "note": (
+                "Niższa kwota to wycena całej działki jak gruntu rolnego. "
+                "Wyższa zakłada, że część budowlana sprzeda się po cenach gruntu budowlanego, bo plan na to pozwala."
+            ),
+        }
+    source = zone_estimate if zone is not None else valuation if whole is not None else None
+    if not source or source.get("value_median") is None:
+        return None
+    low_v = source.get("value_low")
+    high_v = source.get("value_high")
+    sparse = bool(low_v and high_v and float(low_v) > 0 and float(high_v) / float(low_v) > 2.5)
+    if sparse and source.get("value_p40") is not None and source.get("value_p60") is not None:
+        low, high = source["value_p40"], source["value_p60"]
+    else:
+        low, high = source.get("value_low"), source.get("value_high")
+    mid = round(float(source["value_median"]))
+    if low is not None and mid < low:
+        low = mid
+    if high is not None and mid > high:
+        high = mid
+    return {
+        "mode": "single",
+        "value_median": mid,
+        "value_low": None if low is None else round(float(low)),
+        "value_high": None if high is None else round(float(high)),
+        "sparse": sparse,
+        "note": (
+            "Dane są rzadkie: rozrzut stawek jest duży, więc widełki zawężono do środkowych transakcji."
+            if sparse
+            else None
+        ),
+    }
+
+
+def _inner_band(deals: list[dict], area_m2: float | None) -> dict:
+    rates = [item["price_per_m2"] for item in deals if item.get("price_per_m2") is not None]
+    p40 = quantile(rates, 0.40)
+    p60 = quantile(rates, 0.60)
+    ready = len(rates) >= 3 and area_m2 is not None
+    return {
+        "p40_per_m2": None if p40 is None else round(p40, 2),
+        "p60_per_m2": None if p60 is None else round(p60, 2),
+        "value_p40": None if not ready or p40 is None else round(p40 * area_m2),
+        "value_p60": None if not ready or p60 is None else round(p60 * area_m2),
     }
 
 

@@ -214,7 +214,7 @@ def _styles() -> dict[str, ParagraphStyle]:
             fontSize=9.5,
             leading=13,
             textColor=_INK,
-            alignment=TA_JUSTIFY,
+            alignment=TA_LEFT,
             spaceAfter=1.4 * mm,
         ),
         "small": ParagraphStyle(
@@ -421,25 +421,11 @@ def _planning_section(report: dict, styles: dict) -> list:
     else:
         story.append(Paragraph("Strefy planu: brak danych.", styles["body"]))
 
-    if zoning.get("available"):
-        story.append(
-            _kv_table(
-                [
-                    ("Strefa budowlana", _m2(zoning.get("building_m2"))),
-                    ("Strefa rolna / niebudowlana", _m2(zoning.get("agricultural_m2"))),
-                    ("Droga", _m2(zoning.get("road_m2"))),
-                    ("Obszar uzupełnienia zabudowy", _ouz_text(plan, zoning)),
-                ],
-                styles,
-            )
-        )
-    else:
-        story.append(Paragraph(f"Plan ogólny / OUZ: {escape(_ouz_text(plan, zoning))}", styles["body"]))
-    story.append(Paragraph(_humanize(_mpzp_coverage_text(report)), styles["small"]))
+    story.append(Paragraph(f"Obszar uzupełnienia zabudowy: {escape(_ouz_text(plan, zoning))}.", styles["body"]))
+    story.append(Paragraph(_humanize(_mpzp_coverage_text(report)), styles["body"]))
     story.append(
         Paragraph(
-            "OUZ opisuje się udziałem powierzchni działki. Częściowe pokrycie nie oznacza, "
-            "że cała działka leży w obszarze uzupełnienia zabudowy. To nie jest decyzja o warunkach zabudowy.",
+            "Częściowe pokrycie OUZ nie oznacza, że cała działka leży w tym obszarze. To nie jest decyzja o warunkach zabudowy.",
             styles["small"],
         )
     )
@@ -515,65 +501,35 @@ def _rcn_section(report: dict, styles: dict) -> list:
 
     weighted = (zone_rcn.get("estimate") or None) or _zone_weighted_from_report(zoning, zone_rcn)
     overall = valuation.get("value_median")
-    if weighted:
+    headline = report.get("headline") or _headline_from_report(valuation, weighted)
+    if headline and headline.get("mode") == "two_methods":
         story.append(
             _kv_table(
                 [
-                    ("Szacowana wartość (wg przeznaczenia terenu)", f"{_money(weighted.get('value_median'))} zł"),
                     (
-                        "Widełki tej wyceny",
-                        f"{_money(weighted.get('value_low'))} – {_money(weighted.get('value_high'))} zł",
+                        "Szacowana wartość",
+                        f"ok. {_plain(headline.get('low_tys'))}–{_plain(headline.get('high_tys'))} tys. zł",
                     ),
-                    (
-                        "Kontrola: wycena całej działki",
-                        f"{_money(overall)} zł" if overall is not None else "brak danych",
-                    ),
-                    (
-                        "Widełki kontroli całej działki",
-                        f"{_money(valuation.get('value_low'))} – {_money(valuation.get('value_high'))} zł"
-                        if valuation.get("ready")
-                        else "brak danych",
-                    ),
+                    ("Scenariusz ostrożny, cała działka", f"{_money(headline.get('conservative'))} zł"),
+                    ("Scenariusz z planem, przeznaczenie terenu", f"{_money(headline.get('optimistic'))} zł"),
                 ],
                 styles,
             )
         )
-        story.append(
-            Paragraph(
-                "Widełki przy szacowanej wartości dotyczą wyceny według przeznaczenia terenu, "
-                "a nie mediany całej działki.",
-                styles["small"],
-            )
-        )
-        gap = _estimate_gap(weighted.get("value_median"), overall)
-        if gap is not None and gap > 0.40:
-            story.append(
-                Paragraph(
-                    "Wycena według przeznaczenia terenu różni się od wyceny całej działki o ponad 40%. "
-                    "Działka łączy grunt budowlany i rolny, a te grunty sprzedają się po innych stawkach. "
-                    "Dlatego jako wartość podaje się wycenę według przeznaczenia, a wycenę całej działki zostawia się do porównania.",
-                    styles["body"],
-                )
-            )
-    elif valuation.get("ready"):
-        story.append(
-            _kv_table(
-                [
-                    ("Szacowana wartość", f"{_money(overall)} zł"),
-                    (
-                        "Widełki tej wyceny",
-                        f"{_money(valuation.get('value_low'))} – {_money(valuation.get('value_high'))} zł",
-                    ),
-                    (
-                        "Mediana ogólna",
-                        f"{_rate(valuation.get('median_per_m2'))} zł/m², {_plain(valuation.get('n'))} {_trans_word(int(valuation.get('n') or 0))}",
-                    ),
-                    ("Powierzchnia użyta do wyceny", _m2(valuation.get("area_m2_used"))),
-                ],
-                styles,
-            )
-        )
-    else:
+        if headline.get("note"):
+            story.append(Paragraph(_humanize(str(headline["note"])), styles["body"]))
+    elif headline:
+        rows = [
+            ("Szacowana wartość", f"{_money(headline.get('value_median'))} zł"),
+            (
+                "Widełki tej wyceny",
+                f"{_money(headline.get('value_low'))} – {_money(headline.get('value_high'))} zł",
+            ),
+        ]
+        story.append(_kv_table(rows, styles))
+        if headline.get("note"):
+            story.append(Paragraph(_humanize(str(headline["note"])), styles["body"]))
+    elif not valuation.get("ready"):
         story.append(
             Paragraph(
                 escape(
@@ -583,21 +539,36 @@ def _rcn_section(report: dict, styles: dict) -> list:
                 styles["body"],
             )
         )
-
     building = zone_rcn.get("building") or {}
     farm = zone_rcn.get("agricultural") or {}
-    story.append(Paragraph("Mediany według stref", styles["body"]))
-    story.append(
+    zone_block = [
+        Paragraph("Mediany według stref", styles["body"]),
         _kv_table(
             [
                 ("Część budowlana", _zone_median_text(building)),
                 ("Część rolna / niebudowlana", _zone_median_text(farm)),
             ],
             styles,
-        )
-    )
+        ),
+    ]
     if weighted:
-        story.append(Paragraph(_humanize(_zone_estimate_sentence(weighted, zoning, zone_rcn)), styles["body"]))
+        zone_block.append(Paragraph(_humanize(_zone_estimate_sentence(weighted, zoning, zone_rcn)), styles["body"]))
+        zone_block.append(
+            Paragraph(
+                _humanize(
+                    "Szczegóły rozrzutu: wycena według przeznaczenia "
+                    f"{_money(weighted.get('value_low'))}–{_money(weighted.get('value_high'))} zł "
+                    "(25. i 75. percentyl stawek stref). "
+                    + (
+                        f"Wycena całej działki {_money(valuation.get('value_low'))}–{_money(valuation.get('value_high'))} zł."
+                        if valuation.get("ready")
+                        else ""
+                    )
+                ),
+                styles["small"],
+            )
+        )
+    story.append(KeepTogether(zone_block))
     table = _comparable_table(valuation, styles)
     if table is not None:
         story.append(KeepTogether([Paragraph("Najbliższe porównywalne transakcje", styles["body"]), table]))
@@ -628,7 +599,7 @@ def _risks_section(report: dict, styles: dict) -> list:
         (
             "Gleby klas I–III",
             _risk_flag(soil.get("has_protected_soil_1_3"), None)
-            + (f"; kontur {soil.get('raw')}" if soil.get("raw") else ""),
+            + (f"; kontur {_soil_contour(soil.get('raw'))}" if soil.get("raw") else ""),
         ),
         (
             "Klasy bonitacyjne",
@@ -933,7 +904,7 @@ def _m2(value) -> str:
     number = _as_float(value)
     if number is None:
         return "brak danych"
-    return f"{_group_int(round(number))} m²"
+    return f"{_group_int(round(number))}{_NBSP}m²"
 
 
 def _meters(value) -> str:
@@ -941,8 +912,8 @@ def _meters(value) -> str:
     if number is None:
         return "brak danych"
     if abs(number - round(number)) < 0.05:
-        return f"{_group_int(round(number))} m"
-    return f"{_decimal(number, 1)} m"
+        return f"{_group_int(round(number))}{_NBSP}m"
+    return f"{_decimal(number, 1)}{_NBSP}m"
 
 
 def _rate(value) -> str:
@@ -1079,9 +1050,12 @@ def _humanize(text: str) -> str:
             return match.group(1)
         return _group_int(number)
 
+    value = re.sub(r"(?<![\d_./])(\d{4,})(?=\s*m)", lambda m: _group_int(int(m.group(1))), value)
     value = re.sub(r"(?<![\d_./])(\d{4,})(?![\d_./])", _group_plain, value)
-    value = re.sub(r"(\d) m²", lambda m: m.group(1) + _NBSP + "m²", value)
-    value = re.sub(r"(\d) m\b", lambda m: m.group(1) + _NBSP + "m", value)
+    value = re.sub(r"(\d)[ \u00a0](\d{3})(?!\d)", lambda m: m.group(1) + _NBSP + m.group(2), value)
+    value = re.sub(r"(\d)[ \u00a0]?(m²)", lambda m: m.group(1) + _NBSP + "m²", value)
+    value = re.sub(r"(\d)[ \u00a0]?(m)\b", lambda m: m.group(1) + _NBSP + "m", value)
+    value = re.sub(r"(\d)[ \u00a0]?(zł)", lambda m: m.group(1) + _NBSP + "zł", value)
     return value
 
 
@@ -1176,15 +1150,7 @@ def _zone_estimate_sentence(weighted: dict, zoning: dict, zone_rcn: dict) -> str
             f"{labels.get(part['key'], part['key'])} {_m2(part['area_m2'])} × "
             f"{_rate(part['median_per_m2'])} zł/m²"
         )
-    fallbacks = []
-    for key, label in (("building", "budowlanej"), ("agricultural", "rolnej")):
-        zone = zone_rcn.get(key) or {}
-        if zone.get("fallback"):
-            fallbacks.append(f"części {label}: {zone['fallback']}, {_plain(zone.get('n'))} transakcji")
-    text = "Wycena według przeznaczenia sumuje strefy: " + "; ".join(bits) + ". Pas drogowy nie jest wyceniany osobno."
-    if fallbacks:
-        text += " Dobór porównań: " + "; ".join(fallbacks) + "."
-    return text
+    return "Wycena według przeznaczenia sumuje strefy: " + "; ".join(bits) + ". Pas drogowy nie jest wyceniany osobno."
 
 
 def _mpzp_coverage_text(report: dict) -> str:
@@ -1194,17 +1160,19 @@ def _mpzp_coverage_text(report: dict) -> str:
     covered = sum(float(item.get("area_m2") or 0) for item in mpzp_zones)
     geom = _as_float(zoning.get("parcel_area_m2") or area.get("geom_m2"))
     ewid = _as_float(area.get("ewid_m2"))
-    rest = None if geom is None else max(0.0, geom - covered)
+    covered_r = None if not covered else int(round(covered))
+    geom_r = None if geom is None else int(round(geom))
+    rest_r = None if geom_r is None or covered_r is None else max(0, geom_r - covered_r)
     bits = []
-    if covered:
-        bits.append(f"MPZP obejmuje {_m2(covered)}.")
-    if rest and rest > 1:
+    if covered_r:
+        bits.append(f"MPZP obejmuje {_m2(covered_r)}.")
+    if rest_r and rest_r > 1:
         pog = zoning.get("pog_zones") or []
         source = "planu ogólnego" if pog else "braku planu miejscowego"
-        bits.append(f"Pozostałe {_m2(rest)} nie mają wektorowego MPZP; przeznaczenie tej części pochodzi z {source}.")
-    if geom is not None and ewid is not None:
+        bits.append(f"Pozostałe {_m2(rest_r)} nie mają wektorowego MPZP; przeznaczenie tej części pochodzi z {source}.")
+    if geom_r is not None and ewid is not None:
         bits.append(
-            f"Powierzchnie stref sumują się do powierzchni z geometrii {_m2(geom)}, "
+            f"Powierzchnie stref sumują się do powierzchni z geometrii {_m2(geom_r)}, "
             f"a powierzchnia ewidencyjna wynosi {_m2(ewid)}. "
             "Różnica wynika z zaokrąglenia ewidencji do ara i z pomiaru poligonu, nie z pominiętej części działki."
         )
@@ -1218,6 +1186,14 @@ def _short_url(url: str) -> str:
 
 
 def _land_type(deal: dict) -> str:
+    zone = {
+        "building": "budowlana",
+        "agricultural": "rolna",
+        "road": "droga",
+        "other": "inna strefa",
+    }.get(deal.get("zone_class") or "")
+    if zone:
+        return zone
     use = (deal.get("use") or "").strip()
     labels = {
         "gruntyRolne": "grunt rolny",
@@ -1262,7 +1238,7 @@ def _comparable_table(valuation: dict, styles: dict):
         Paragraph("Powierzchnia", styles["th"]),
         Paragraph("Cena za m²", styles["th"]),
         Paragraph("Odległość", styles["th"]),
-        Paragraph("Rodzaj gruntu", styles["th"]),
+        Paragraph("Strefa", styles["th"]),
     ]]
     for deal in deals:
         rows.append(
@@ -1286,6 +1262,16 @@ def _deal_date(value) -> str:
         return f"{int(day)}.{int(month):02d}.{year}"
     except Exception:
         return text
+
+
+def _headline_from_report(valuation: dict, weighted: dict | None) -> dict | None:
+    from app.valuation import customer_headline
+
+    return customer_headline(valuation, weighted)
+
+
+def _soil_contour(raw) -> str:
+    return re.sub(r",\s*", ", ", str(raw or ""))
 
 
 def _soil_classes(soil: dict) -> str:
