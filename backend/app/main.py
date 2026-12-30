@@ -91,6 +91,7 @@ from app.db import (
     get_subscriber_for_user,
     get_user_by_email,
     get_user_by_id,
+    ensure_db,
     init_db,
     latest_asking_input,
     link_subscriber_user,
@@ -578,10 +579,10 @@ def auth_reset_password(body: ResetPasswordIn):
 @app.get("/api/health")
 def health():
     try:
-        init_db()
+        ensure_db()
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
-    return {"ok": True}
+    return JSONResponse({"ok": True})
 
 
 @app.get("/api/status")
@@ -589,7 +590,7 @@ def admin_status():
     """Pokrycie rejestru Mazowsza i źródeł BIP. Bez sekretów i bez danych kont."""
     payload = coverage_payload()
     payload["ok"] = True
-    return payload
+    return JSONResponse(payload)
 
 
 @app.get("/api/regions")

@@ -86,16 +86,27 @@ TARGET_GMINY = gmina_names() | {"gora kalwaria", "prazmow", "grojec", "lomianki"
 
 _CACHE_TTL = timedelta(hours=3)
 _FETCH_TIMEOUT = float(os.environ.get("TENDERS_FETCH_TIMEOUT", "8"))
-_OVERALL_BUDGET = float(os.environ.get("TENDERS_OVERALL_BUDGET", "420"))
+_OVERALL_BUDGET = float(os.environ.get("TENDERS_OVERALL_BUDGET", "90"))
 _WORKERS = int(os.environ.get("TENDERS_WORKERS", "4"))
-_BATCH_SIZE = int(os.environ.get("TENDERS_BATCH_SIZE", "16"))
-_BATCH_PAUSE_S = float(os.environ.get("TENDERS_BATCH_PAUSE_S", "0.4"))
-_ENRICH_LIMIT = int(os.environ.get("TENDERS_ENRICH_LIMIT", "40"))
+_BATCH_SIZE = int(os.environ.get("TENDERS_BATCH_SIZE", "6"))
+_BATCH_PAUSE_S = float(os.environ.get("TENDERS_BATCH_PAUSE_S", "120"))
+_START_DELAY_S = float(os.environ.get("TENDERS_START_DELAY_S", "30"))
+_ENRICH_LIMIT = int(os.environ.get("TENDERS_ENRICH_LIMIT", "20"))
+_MAX_BYTES = int(os.environ.get("TENDERS_MAX_BYTES", str(2 * 1024 * 1024)))
+_BACKOFF_S = float(os.environ.get("TENDERS_BACKOFF_S", str(24 * 3600)))
 _lock = threading.Lock()
 _snapshot: dict | None = None
 _refreshing = False
 _robots: dict[str, RobotFileParser | None] = {}
 _http_get_impl = None  # test hook
+_backoff: dict[str, tuple[float, str]] = {}
+_status_cache: dict | None = None
+_pool: ThreadPoolExecutor | None = None
+_http_client: httpx.Client | None = None
+_host_locks: dict[str, threading.Lock] = {}
+_host_locks_guard = threading.Lock()
+_cycle_index = 0
+_cycle_results: dict[str, dict] = {}
 _rcn_lookup_impl = None  # test hook
 _teryt_lookup_impl = None  # test hook
 _detail_memory: dict[str, dict] = {}
@@ -177,8 +188,6 @@ def tender_status(
         else:
             _refresh_in_background()
             snapshot = _pending_snapshot()
-    elif _is_stale(snapshot):
-        _refresh_in_background()
     return _scoped_snapshot(
         snapshot,
         scope,
@@ -197,8 +206,8 @@ def start_tender_refresh() -> None:
 def refresh_tenders(*, wait: bool = True) -> dict:
     global _refreshing, _snapshot
     with _lock:
-        if _refreshing and _snapshot is not None:
-            return _snapshot
+        if _refreshing:
+            return _snapshot or _pending_snapshot()
         _refreshing = True
     try:
         snapshot = _collect()
@@ -217,10 +226,14 @@ def refresh_tenders(*, wait: bool = True) -> dict:
 
 
 def reset_tender_cache() -> None:
-    global _snapshot
+    global _snapshot, _status_cache, _cycle_index
     with _lock:
         _snapshot = None
+        _status_cache = None
+        _cycle_index = 0
+        _cycle_results.clear()
     _robots.clear()
+    _backoff.clear()
     with _rcn_lock:
         _rcn_cache.clear()
 
@@ -597,21 +610,19 @@ def _collect() -> dict:
     timeout = max(1.0, _OVERALL_BUDGET)
     batch_size = max(1, _BATCH_SIZE)
     workers = max(1, min(_WORKERS, batch_size))
+    pool = _worker_pool()
     for offset in range(0, len(providers), batch_size):
         if time.monotonic() - started > timeout:
             break
         batch = providers[offset: offset + batch_size]
         remaining = max(1.0, timeout - (time.monotonic() - started))
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(_safe_fetch, provider): provider for provider in batch}
-            try:
-                for future in as_completed(futures, timeout=remaining):
-                    provider = futures[future]
-                    results[provider.id] = future.result()
-            except TimeoutError:
-                pass
-        if offset + batch_size < len(providers) and _BATCH_PAUSE_S > 0:
-            time.sleep(_BATCH_PAUSE_S)
+        futures = {pool.submit(_safe_fetch, provider): provider for provider in batch}
+        try:
+            for future in as_completed(futures, timeout=remaining):
+                provider = futures[future]
+                results[provider.id] = future.result()
+        except TimeoutError:
+            pass
     for provider in providers:
         if provider.id not in results:
             results[provider.id] = {
@@ -689,6 +700,15 @@ def _collect() -> dict:
 
 
 def coverage_payload() -> dict:
+    global _status_cache
+    if _status_cache is not None:
+        return dict(_status_cache)
+    payload = _build_coverage_payload()
+    _status_cache = payload
+    return dict(payload)
+
+
+def _build_coverage_payload() -> dict:
     from app.bip_registry import coverage_report
     from app.teryt import registry_summary
 
@@ -764,6 +784,14 @@ def _pending_snapshot() -> dict:
 
 def _safe_fetch(provider: TenderProvider) -> dict:
     checked = _now_iso()
+    cached = _backoff_reason(provider.id)
+    if cached:
+        return {
+            "status": "blocked",
+            "items": [],
+            "error": cached,
+            "checked_at": checked,
+        }
     try:
         items = provider.fetch() or []
         cleaned = []
@@ -773,10 +801,26 @@ def _safe_fetch(provider: TenderProvider) -> dict:
                 continue
             cleaned.append(_decorate(item, source or {"name": provider.name}, default_kind=item.get("kind")))
         status = "ok" if cleaned else "empty"
+        _clear_backoff(provider.id)
         return {"status": status, "items": cleaned, "error": None, "checked_at": checked}
     except Exception as exc:
         text = str(exc)
-        blocked = any(word in text.lower() for word in ("zablok", "403", "incapsula", "javascript", "cloudflare", "robots.txt"))
+        blocked = any(
+            word in text.lower()
+            for word in (
+                "zablok",
+                "403",
+                "incapsula",
+                "javascript",
+                "cloudflare",
+                "robots.txt",
+                "certificate",
+                "ssl",
+                "nie odpowiedziało w czasie",
+            )
+        )
+        if blocked:
+            _remember_backoff(provider.id, text)
         log.info("Źródło przetargów %s: %s", provider.name, text)
         return {
             "status": "blocked" if blocked else "error",
@@ -1891,24 +1935,133 @@ def _is_stale(snapshot: dict) -> bool:
 
 
 def _refresh_in_background() -> None:
-    if os.environ.get("TENDERS_BACKGROUND", "1") == "0":
-        refresh_tenders(wait=True)
-        return
-    thread = threading.Thread(target=refresh_tenders, kwargs={"wait": True}, daemon=True)
-    thread.start()
+    """Odświeżanie zostaje w wątku tła. Żądanie WWW nie uruchamia pełnego skanu."""
+    return
 
 
 def _background_loop() -> None:
-    try:
-        refresh_tenders(wait=True)
-    except Exception as exc:
-        log.warning("Pierwsze odświeżenie przetargów nie doszło do skutku: %s", exc)
+    time.sleep(max(0.0, _START_DELAY_S))
     while True:
-        time.sleep(int(_CACHE_TTL.total_seconds()))
         try:
-            refresh_tenders(wait=True)
+            _refresh_next_batch()
         except Exception as exc:
-            log.warning("Odświeżenie przetargów nie doszło do skutku: %s", exc)
+            log.warning("Partia odświeżenia przetargów nie doszła do skutku: %s", exc)
+        time.sleep(max(1.0, _BATCH_PAUSE_S))
+
+
+def _refresh_next_batch() -> None:
+    global _cycle_index, _snapshot, _refreshing
+    providers = list(PROVIDERS)
+    if not providers:
+        return
+    with _lock:
+        if _refreshing:
+            return
+        _refreshing = True
+        start = _cycle_index
+    try:
+        batch = providers[start: start + max(1, _BATCH_SIZE)]
+        if not batch:
+            batch = providers[: max(1, _BATCH_SIZE)]
+            start = 0
+        pool = _worker_pool()
+        futures = {pool.submit(_safe_fetch, provider): provider for provider in batch}
+        try:
+            for future in as_completed(futures, timeout=max(15.0, _FETCH_TIMEOUT * 3)):
+                provider = futures[future]
+                try:
+                    _cycle_results[provider.id] = future.result()
+                except Exception as exc:
+                    _cycle_results[provider.id] = {
+                        "status": "error",
+                        "items": [],
+                        "error": str(exc),
+                        "checked_at": _now_iso(),
+                    }
+        except TimeoutError:
+            for future, provider in futures.items():
+                if provider.id not in _cycle_results:
+                    _cycle_results[provider.id] = {
+                        "status": "error",
+                        "items": [],
+                        "error": "Przekroczono czas oczekiwania na źródło.",
+                        "checked_at": _now_iso(),
+                    }
+        next_index = start + len(batch)
+        finished = next_index >= len(providers)
+        snapshot = _snapshot_from_results(providers, dict(_cycle_results), finished=finished)
+        with _lock:
+            _snapshot = snapshot
+            _cycle_index = 0 if finished else next_index
+            if finished:
+                _cycle_results.clear()
+        if finished:
+            try:
+                from app.tender_notify import notify_tender_opportunities
+
+                notify_tender_opportunities(snapshot.get("items") or [])
+            except Exception as exc:
+                log.warning("Alerty okazji z przetargów nie wyszły: %s", exc)
+    finally:
+        with _lock:
+            _refreshing = False
+
+
+def _snapshot_from_results(providers: list[TenderProvider], results: dict[str, dict], *, finished: bool) -> dict:
+    previous = _cached_snapshot() or {}
+    items: list[dict] = []
+    errors: list[dict] = []
+    sources_status = []
+    source_by_id = {item["id"]: item for item in SOURCES}
+    for provider in providers:
+        row = results.get(provider.id)
+        if row is None:
+            continue
+        source = source_by_id.get(getattr(provider, "id", ""), {})
+        sources_status.append(
+            {
+                "id": provider.id,
+                "name": provider.name,
+                "url": getattr(provider, "url", None) or source.get("url") or "",
+                "status": row["status"],
+                "items_count": len(row["items"]),
+                "checked_at": row["checked_at"],
+                "error": row.get("error"),
+            }
+        )
+        if row["status"] in {"error", "blocked"}:
+            errors.append({"id": provider.id, "name": provider.name, "error": row.get("error") or row["status"]})
+        items.extend(row["items"])
+    if not finished and previous.get("items"):
+        seen = {(item.get("url"), item.get("title")) for item in items}
+        for item in previous.get("items") or []:
+            key = (item.get("url"), item.get("title"))
+            if key not in seen:
+                items.append(item)
+    items = _dedupe(items)
+    items = [item for item in items if _still_current(item)]
+    if finished:
+        items = _enrich_items(items)
+        items = [_with_opportunity(item) for item in items]
+    items.sort(key=lambda item: (item.get("deadline") is None, item.get("deadline") or "9999", item.get("title") or ""))
+    ok_count = sum(1 for row in sources_status if row["status"] in {"ok", "empty"})
+    return {
+        "status": "ok" if items else "empty",
+        "message": (
+            "Lista jest odświeżana partiami z publicznych źródeł. "
+            "Cena, powierzchnia, termin i TERYT są tylko wtedy, gdy były w ogłoszeniu."
+        ),
+        "links": PUBLIC_LINKS,
+        "items": items,
+        "errors": errors,
+        "sources": sources_status,
+        "sources_ok": ok_count,
+        "sources_total": len(providers),
+        "refreshed_at": _now_iso() if finished else previous.get("refreshed_at"),
+        "refresh_seconds": 0,
+        "coverage": coverage_payload(),
+        "partial": not finished,
+    }
 
 
 def _normalize_day(value: str) -> str:
@@ -1952,23 +2105,36 @@ def _http_get(url: str) -> httpx.Response:
         "User-Agent": TENDER_USER_AGENT,
         "Accept": "text/html,application/xhtml+xml,application/rss+xml,application/json,application/pdf,*/*",
     }
+    host_lock = _lock_for_url(url)
     try:
-        with httpx.Client(timeout=_FETCH_TIMEOUT, follow_redirects=True, headers=headers) as client:
-            response = client.get(url)
+        with host_lock:
+            with _client().stream("GET", url, headers=headers) as response:
+                chunks: list[bytes] = []
+                size = 0
+                for chunk in response.iter_bytes():
+                    size += len(chunk)
+                    if size > _MAX_BYTES:
+                        raise RuntimeError(f"{url} przekroczyło limit {_MAX_BYTES} bajtów.")
+                    chunks.append(chunk)
+                content = b"".join(chunks)
+                status_code = response.status_code
+                resp_headers = response.headers
+                request = response.request
     except httpx.TimeoutException as exc:
         raise RuntimeError(f"{url} nie odpowiedziało w czasie {_FETCH_TIMEOUT:.0f} s.") from exc
     except httpx.HTTPError as exc:
         raise RuntimeError(f"{url} nie odpowiedziało: {exc}") from exc
-    if response.status_code in {401, 403, 429}:
-        raise RuntimeError(f"{url} zablokowało automatyczne pobranie (HTTP {response.status_code}).")
-    if response.status_code != 200:
-        raise RuntimeError(f"{url} zwróciło HTTP {response.status_code}.")
-    if not response.content:
+    built = httpx.Response(status_code, headers=resp_headers, content=content, request=request)
+    if built.status_code in {401, 403, 429}:
+        raise RuntimeError(f"{url} zablokowało automatyczne pobranie (HTTP {built.status_code}).")
+    if built.status_code != 200:
+        raise RuntimeError(f"{url} zwróciło HTTP {built.status_code}.")
+    if not built.content:
         raise RuntimeError(f"{url} zablokowało automatyczne pobranie.")
-    head = response.content[:500]
+    head = built.content[:500]
     if b"Incapsula" in head or b"_Incapsula_Resource" in head:
         raise RuntimeError(f"{url} zablokowało automatyczne pobranie.")
-    return response
+    return built
 
 
 def _respect_robots(url: str) -> None:
@@ -1979,8 +2145,7 @@ def _respect_robots(url: str) -> None:
         parser = RobotFileParser()
         robots_url = host + "/robots.txt"
         try:
-            with httpx.Client(timeout=4, follow_redirects=True, headers={"User-Agent": TENDER_USER_AGENT}) as client:
-                response = client.get(robots_url)
+            response = _client().get(robots_url, timeout=4)
             if response.status_code == 200 and response.text:
                 parser.parse(response.text.splitlines())
             else:
@@ -1993,3 +2158,51 @@ def _respect_robots(url: str) -> None:
         return
     if not parser.can_fetch(TENDER_USER_AGENT, url):
         raise RuntimeError(f"{url} jest wyłączone w robots.txt.")
+
+
+def _worker_pool() -> ThreadPoolExecutor:
+    global _pool
+    if _pool is None:
+        _pool = ThreadPoolExecutor(max_workers=max(1, min(_WORKERS, 6)), thread_name_prefix="tenders")
+    return _pool
+
+
+def _client() -> httpx.Client:
+    global _http_client
+    if _http_client is None:
+        _http_client = httpx.Client(
+            timeout=_FETCH_TIMEOUT,
+            follow_redirects=True,
+            limits=httpx.Limits(max_connections=6, max_keepalive_connections=4),
+            headers={"User-Agent": TENDER_USER_AGENT},
+        )
+    return _http_client
+
+
+def _lock_for_url(url: str) -> threading.Lock:
+    host = urlparse(url).netloc.lower()
+    with _host_locks_guard:
+        lock = _host_locks.get(host)
+        if lock is None:
+            lock = threading.Lock()
+            _host_locks[host] = lock
+        return lock
+
+
+def _backoff_reason(source_id: str) -> str | None:
+    row = _backoff.get(source_id)
+    if not row:
+        return None
+    until, reason = row
+    if time.monotonic() >= until:
+        _backoff.pop(source_id, None)
+        return None
+    return reason
+
+
+def _remember_backoff(source_id: str, reason: str) -> None:
+    _backoff[source_id] = (time.monotonic() + _BACKOFF_S, reason)
+
+
+def _clear_backoff(source_id: str) -> None:
+    _backoff.pop(source_id, None)
