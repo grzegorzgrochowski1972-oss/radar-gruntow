@@ -143,6 +143,7 @@ def _sample_report(**overrides) -> dict:
                 {"date": "2026-10-01", "area_m2": 10000, "price_per_m2": 2.5, "distance_m": 168, "in_median": True, "use": "gruntyRolne"},
                 {"date": "2025-06-26", "area_m2": 8100, "price_per_m2": 28.4, "distance_m": 1352, "in_median": True},
                 {"date": "2024-04-25", "area_m2": 10000, "price_per_m2": 8.0, "distance_m": 1469, "in_median": True},
+                {"date": "2025-06-26", "area_m2": 7777, "price_per_m2": 28.4, "distance_m": 1352, "in_median": True, "zone_class": "road"},
             ],
         },
         "zone_rcn": {
@@ -273,7 +274,7 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     compact = " ".join(text.split())
     assert "13,6" in compact
     assert "1" in compact and "652" in compact
-    assert "w obszarze uzupełnienia zabudowy" in compact
+    assert "Obszar uzupełnienia zabudowy" in compact
     assert "cała działka w obszarze uzupełnienia zabudowy" not in compact
     assert "Pozostała część działki jest poza OUZ" in compact or "poza OUZ" in compact
     assert "163SJ" in compact
@@ -298,7 +299,15 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert "Strefa" in compact
     assert "MPZP obejmuje" in compact
     assert "5 399" in compact or "5399" in compact
-    assert "6 723" in compact or "6723" in compact
+    assert "6 724" in compact or "6724" in compact
+    assert "6 723" not in compact
+    assert "działki o podobnej powierzchni" in compact
+    assert "dobór:" not in compact
+    assert "Obszar uzupełnienia zabudowy: 1" in compact
+    assert "m² leży w obszarze uzupełnienia zabudowy" not in compact
+    assert "jak gruntu rolnego" not in compact
+    assert "ogólnej mediany" in compact
+    assert "7 777" not in compact and "7777" not in compact
     assert "RV, RIVb, Br/RV" in compact
     assert "nie przebiegają linie wysokiego" in compact
     assert "nie ma linii linia" not in compact

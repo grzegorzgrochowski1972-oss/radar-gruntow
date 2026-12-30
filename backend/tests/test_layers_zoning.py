@@ -336,6 +336,9 @@ def test_zone_valuation_skips_built_up_and_falls_back_when_area_is_thin():
     assert headline["mode"] == "two_methods"
     assert headline["low_tys"] == 268
     assert headline["high_tys"] == 483
+    assert "jak gruntu rolnego" not in headline["note"]
+    assert "ogólnej mediany" in headline["note"]
+    assert "cenach gruntu budowlanego" in headline["note"]
     sparse = customer_headline(
         {
             "ready": True,

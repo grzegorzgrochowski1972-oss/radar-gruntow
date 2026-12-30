@@ -869,18 +869,15 @@ def _ouz_text(plan: dict, zoning: dict) -> str:
         return "brak obszaru uzupełnienia zabudowy na działce"
     pct_bit = f" ({_pct(pct)} powierzchni działki)" if pct is not None else ""
     if pct is not None and pct >= 99.5:
-        return f"cała działka w obszarze uzupełnienia zabudowy: {_m2(area)}{pct_bit}"
-    return (
-        f"{_m2(area)}{pct_bit} leży w obszarze uzupełnienia zabudowy; "
-        "pozostała część działki jest poza OUZ"
-    )
+        return f"cała działka, {_m2(area)}{pct_bit}"
+    return f"{_m2(area)}{pct_bit}; pozostała część działki jest poza OUZ"
 
 
 def _zone_median_text(item: dict) -> str:
     n = item.get("n")
     if item.get("ready") and item.get("median_per_m2") is not None:
         count = f", {_plain(n)} {_trans_word(int(n))}" if n is not None else ""
-        fallback = f", dobór: {item.get('fallback')}" if item.get("fallback") else ""
+        fallback = f", {_fallback_plain(item.get('fallback'))}" if item.get("fallback") else ""
         return f"{_rate(item.get('median_per_m2'))} zł/m²{count}{fallback}"
     if n:
         return f"brak mediany ({_plain(n)} {_trans_word(int(n))}; potrzeba co najmniej 5)"
@@ -1160,9 +1157,10 @@ def _mpzp_coverage_text(report: dict) -> str:
     covered = sum(float(item.get("area_m2") or 0) for item in mpzp_zones)
     geom = _as_float(zoning.get("parcel_area_m2") or area.get("geom_m2"))
     ewid = _as_float(area.get("ewid_m2"))
-    covered_r = None if not covered else int(round(covered))
+    covered_r = None if not covered else sum(int(round(float(item.get("area_m2") or 0))) for item in mpzp_zones)
     geom_r = None if geom is None else int(round(geom))
-    rest_r = None if geom_r is None or covered_r is None else max(0, geom_r - covered_r)
+    rest_raw = None if geom is None else max(0.0, geom - covered)
+    rest_r = None if rest_raw is None else int(round(rest_raw))
     bits = []
     if covered_r:
         bits.append(f"MPZP obejmuje {_m2(covered_r)}.")
@@ -1183,6 +1181,23 @@ def _short_url(url: str) -> str:
     text = str(url or "")
     match = re.match(r"https?://([^/]+)", text)
     return match.group(1) if match else text
+
+
+def _fallback_plain(label: str | None) -> str:
+    mapping = {
+        "strefa 0,3–3×": "działki o podobnej powierzchni",
+        "strefa 0,2–5×": "działki o zbliżonej powierzchni",
+        "powierzchnia całej działki 0,3–3×": "działki o powierzchni podobnej do całej działki",
+        "bez filtra powierzchni": "działki bez ograniczenia powierzchni",
+    }
+    return mapping.get(label or "", label or "")
+
+
+def _road_comparable(deal: dict) -> bool:
+    if deal.get("zone_class") == "road":
+        return True
+    symbol = str(deal.get("mpzp") or "").upper()
+    return symbol.startswith("KD") or "DROGA" in symbol
 
 
 def _land_type(deal: dict) -> str:
@@ -1221,9 +1236,13 @@ def _zones_differ_strongly(zone_rcn: dict) -> bool:
 
 
 def _comparable_table(valuation: dict, styles: dict):
-    deals = [item for item in (valuation.get("deals") or []) if item.get("in_median")]
+    deals = [item for item in (valuation.get("deals") or []) if item.get("in_median") and not _road_comparable(item)]
     if not deals:
-        deals = [item for item in (valuation.get("deals") or []) if item.get("price_per_m2") is not None]
+        deals = [
+            item
+            for item in (valuation.get("deals") or [])
+            if item.get("price_per_m2") is not None and not _road_comparable(item)
+        ]
     deals = sorted(
         deals,
         key=lambda item: (
