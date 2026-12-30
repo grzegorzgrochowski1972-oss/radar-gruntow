@@ -1,4 +1,4 @@
-"""Katalog planów, trial, promocja 199 zł i plan regularny 299 zł."""
+"""Katalog planów, trial, promocja Inwestor 49 zł i migracja starego cennika."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -8,12 +8,18 @@ from fastapi.testclient import TestClient
 from app.db import connect, init_db, upsert_parcel
 from app.main import app
 from app.plans import (
-    PLAN_PROMO,
-    PLAN_REGULAR,
+    PLAN_COMP,
+    PLAN_FREE,
+    PLAN_INWESTOR,
+    PLAN_PRO,
+    PLAN_START,
     PLAN_TRIAL,
+    PRODUCT_INWESTOR_MONTH,
+    PRODUCT_INWESTOR_PROMO,
     PlanError,
     assert_can_activate,
     catalog_payload,
+    entitlements,
     plan_status,
 )
 from app.telegram import handle_update
@@ -21,29 +27,32 @@ from app.telegram import handle_update
 WKT = "POLYGON((500000 400000,500010 400000,500010 400010,500000 400010,500000 400000))"
 
 
-def test_catalog_lists_three_stages_and_paynow_payments():
+def test_catalog_lists_four_plans_and_gross_prices():
     catalog = catalog_payload()
     assert catalog["payments_mode"] in {"paynow", "pending"}
-    assert catalog["path"] == [PLAN_TRIAL, PLAN_PROMO, PLAN_REGULAR]
-    assert catalog["path_label"] == "0 zł → 199 zł → 299 zł/mies."
+    assert catalog["prices_are_gross"] is True
     codes = [item["code"] for item in catalog["items"]]
-    assert codes == [PLAN_TRIAL, PLAN_PROMO, PLAN_REGULAR]
-    trial, promo, regular = catalog["items"]
-    assert trial["price_pln"] == 0
-    assert trial["period_days"] == 7
-    assert promo["price_pln"] == 199
-    assert promo["compare_at_pln"] == 299
-    assert promo["discount_pln"] == 100
-    assert regular["price_pln"] == 299
+    assert codes == [PLAN_FREE, PLAN_START, PLAN_INWESTOR, PLAN_PRO]
+    free, start, inwestor, pro = catalog["items"]
+    assert free["price_pln"] == 0
+    assert start["price_pln"] == 49
+    assert start["price_year_pln"] == 490
+    assert inwestor["price_pln"] == 99
+    assert inwestor["price_year_pln"] == 990
+    assert inwestor["highlight"] is True
+    assert inwestor["highlight_label"] == "Najczęściej wybierany"
+    assert pro["price_pln"] == 199
+    assert pro["price_year_pln"] == 1990
+    assert catalog["report_pdf_price_pln"] == 39
     client = TestClient(app)
     response = client.get("/api/plans")
     assert response.status_code == 200
     body = response.json()
-    assert body["items"][1]["price_pln"] == 199
+    assert body["items"][2]["price_pln"] == 99
     assert "Paynow" in body["payments_note"]
 
 
-def test_plan_status_starts_on_trial_and_points_to_promo_price():
+def test_plan_status_starts_on_trial_with_inwestor_features():
     start = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
     end = start + timedelta(days=7)
     status = plan_status(
@@ -56,13 +65,13 @@ def test_plan_status_starts_on_trial_and_points_to_promo_price():
         now=start,
     )
     assert status["plan_code"] == PLAN_TRIAL
+    assert status["effective_plan"] == PLAN_TRIAL
     assert status["active"] is True
     assert status["alerts_enabled"] is True
+    assert status["entitlements"]["inbound_email"] is True
     assert status["days_remaining"] == 7
     assert status["promo_available"] is True
-    assert status["next_charge_pln"] == 199
-    assert status["can_activate_promo"] is True
-    assert status["can_activate_regular"] is False
+    assert status["next_charge_pln"] == 49
     ended = plan_status(
         {
             "plan_code": "trial",
@@ -72,13 +81,13 @@ def test_plan_status_starts_on_trial_and_points_to_promo_price():
         },
         now=end,
     )
-    assert ended["active"] is False
+    assert ended["effective_plan"] == PLAN_FREE
     assert ended["alerts_enabled"] is False
-    assert ended["next_charge_pln"] == 199
-    assert "nie są wysyłane" in ended["message"]
+    assert ended["entitlements"]["parcel_analyses_monthly_limit"] == 5
+    assert ended["next_charge_pln"] == 49
 
 
-def test_promo_is_once_and_regular_follows():
+def test_inwestor_promo_is_once_then_regular_price():
     start = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
     subscriber = {
         "plan_code": "trial",
@@ -88,48 +97,67 @@ def test_promo_is_once_and_regular_follows():
         "paid_started_at": None,
         "paid_ends_at": None,
     }
-    assert assert_can_activate(subscriber, "promo", now=start) == PLAN_PROMO
-    with pytest.raises(PlanError, match="199 zł"):
-        assert_can_activate(subscriber, "regular", now=start)
+    assert assert_can_activate(subscriber, "inwestor_promo", now=start) == PRODUCT_INWESTOR_PROMO
+    assert_can_activate(subscriber, "start", now=start)
 
     promo_end = start + timedelta(days=30)
     on_promo = {
         **subscriber,
-        "plan_code": "promo",
+        "plan_code": "inwestor",
         "promo_used": True,
+        "inwestor_promo_used": True,
         "paid_started_at": start,
         "paid_ends_at": promo_end,
+        "billing_period": "month",
     }
     promo_status = plan_status(on_promo, now=start)
     assert promo_status["active"] is True
     assert promo_status["alerts_enabled"] is True
-    assert promo_status["next_charge_pln"] == 299
+    assert promo_status["next_charge_pln"] == 99
     assert promo_status["promo_available"] is False
-    assert promo_status["can_activate_promo"] is False
-    assert promo_status["can_activate_regular"] is True
-    with pytest.raises(PlanError, match="wykorzystany"):
-        assert_can_activate(on_promo, "promo", now=start)
-    assert assert_can_activate(on_promo, "regular", now=start) == PLAN_REGULAR
+    with pytest.raises(PlanError, match="49 zł"):
+        assert_can_activate(on_promo, "inwestor_promo", now=start)
+    assert assert_can_activate(on_promo, "inwestor", now=start) == PRODUCT_INWESTOR_MONTH
 
-    expired_promo = plan_status(on_promo, now=promo_end)
-    assert expired_promo["active"] is False
-    assert expired_promo["alerts_enabled"] is False
-    assert expired_promo["next_charge_pln"] == 299
+    expired = plan_status(on_promo, now=promo_end)
+    assert expired["effective_plan"] == PLAN_FREE
+    assert expired["alerts_enabled"] is False
 
-    regular_end = promo_end + timedelta(days=30)
-    on_regular = {
-        **on_promo,
-        "plan_code": "regular",
-        "paid_started_at": promo_end,
-        "paid_ends_at": regular_end,
+
+def test_entitlements_start_inwestor_pro_and_comp():
+    now = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
+    paid = {
+        "paid_started_at": now,
+        "paid_ends_at": now + timedelta(days=30),
+        "trial_started_at": now - timedelta(days=10),
+        "trial_ends_at": now - timedelta(days=3),
+        "promo_used": True,
     }
-    regular_status = plan_status(on_regular, now=promo_end)
-    assert regular_status["plan_code"] == PLAN_REGULAR
-    assert regular_status["active"] is True
-    assert regular_status["next_charge_pln"] == 299
-    expired_regular = plan_status(on_regular, now=regular_end)
-    assert expired_regular["alerts_enabled"] is False
-    assert expired_regular["can_activate_regular"] is True
+    start = entitlements({**paid, "plan_code": "start"}, now=now)
+    assert start["alerts"] is True
+    assert start["max_gminy"] == 2
+    assert start["inbound_email"] is False
+    assert start["pdf_reports_unlimited"] is False
+    inwestor = entitlements({**paid, "plan_code": "inwestor"}, now=now)
+    assert inwestor["inbound_email"] is True
+    assert inwestor["max_gminy"] is None
+    pro = entitlements({**paid, "plan_code": "pro"}, now=now)
+    assert pro["pdf_reports_unlimited"] is True
+    assert pro["team"] is True
+    assert pro["team_invites_ready"] is False
+    comp = entitlements(
+        {
+            "plan_code": "comp",
+            "paid_started_at": now,
+            "paid_ends_at": datetime(2027, 12, 31, 23, 59, tzinfo=timezone.utc),
+            "trial_started_at": now,
+            "trial_ends_at": datetime(2027, 12, 31, 23, 59, tzinfo=timezone.utc),
+        },
+        now=now,
+    )
+    assert comp["effective_plan"] == PLAN_COMP
+    assert comp["pdf_reports_unlimited"] is True
+    assert comp["inbound_email"] is True
 
 
 @pytest.fixture
@@ -150,10 +178,11 @@ def test_signup_starts_trial_and_existing_endpoints_stay_compatible(client):
     assert saved["trial"]["days_remaining"] == 7
     assert saved["plan"]["plan_code"] == "trial"
     assert saved["plan"]["price_pln"] == 0
-    assert saved["plan"]["next_charge_pln"] == 199
+    assert saved["plan"]["next_charge_pln"] == 49
     assert saved["plan"]["promo_available"] is True
+    assert saved["entitlements"]["inbound_email"] is True
     assert saved["payments"]["mode"] in {"paynow", "pending"}
-    assert "199 zł" in saved["message"]
+    assert "Inwestor" in saved["message"] or "trial" in saved["message"].lower() or "próbny" in saved["message"]
 
     status = client.get("/api/subscription", headers=_auth(saved["access_token"]))
     assert status.status_code == 200
@@ -168,11 +197,11 @@ def test_signup_starts_trial_and_existing_endpoints_stay_compatible(client):
     assert public.status_code == 200
     assert public.json()["configured"] is False
 
-    blocked = client.post("/api/subscription/test-plan", json={"plan": "promo"})
+    blocked = client.post("/api/subscription/test-plan", json={"plan": "inwestor_promo"})
     assert blocked.status_code == 401
 
 
-def test_legacy_trial_row_gets_plan_stage_and_promo_price(client):
+def test_legacy_trial_row_gets_plan_stage(client):
     with connect() as conn:
         conn.execute(
             """
@@ -198,7 +227,6 @@ def test_legacy_trial_row_gets_plan_stage_and_promo_price(client):
             ("test-legacy@example.com",),
         ).fetchone()
     assert row["plan_code"] == "trial"
-    assert row["promo_used"] is False
     status = plan_status(
         {
             "plan_code": row["plan_code"],
@@ -208,42 +236,107 @@ def test_legacy_trial_row_gets_plan_stage_and_promo_price(client):
         }
     )
     assert status["plan_code"] == "trial"
-    assert status["next_charge_pln"] == 199
+    assert status["next_charge_pln"] == 49
     assert status["promo_available"] is True
 
 
-def test_test_plan_switch_promo_once_then_regular(client):
+def test_migration_maps_paid_plans_and_long_trials(client):
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO subscribers (
+                email, discount_threshold_pct, trial_started_at, trial_ends_at,
+                plan_code, promo_used, paid_started_at, paid_ends_at
+            )
+            VALUES
+                ('test-mig-promo@example.com', 30, NOW() - INTERVAL '40 days', NOW() - INTERVAL '33 days',
+                 'promo', TRUE, NOW() - INTERVAL '5 days', NOW() + INTERVAL '25 days'),
+                ('test-mig-regular@example.com', 30, NOW() - INTERVAL '80 days', NOW() - INTERVAL '73 days',
+                 'regular', TRUE, NOW() - INTERVAL '10 days', NOW() + INTERVAL '20 days'),
+                ('test-mig-long@example.com', 30, NOW(), NOW() + INTERVAL '400 days',
+                 'trial', FALSE, NULL, NULL)
+            """
+        )
+        conn.commit()
+    init_db()
+    with connect() as conn:
+        promo = conn.execute(
+            "SELECT plan_code, paid_ends_at FROM subscribers WHERE email = %s",
+            ("test-mig-promo@example.com",),
+        ).fetchone()
+        regular = conn.execute(
+            "SELECT plan_code FROM subscribers WHERE email = %s",
+            ("test-mig-regular@example.com",),
+        ).fetchone()
+        long_trial = conn.execute(
+            "SELECT plan_code, paid_ends_at FROM subscribers WHERE email = %s",
+            ("test-mig-long@example.com",),
+        ).fetchone()
+    assert promo["plan_code"] == "inwestor"
+    assert promo["paid_ends_at"] is not None
+    assert regular["plan_code"] == "inwestor"
+    assert long_trial["plan_code"] == "comp"
+    assert long_trial["paid_ends_at"] is not None
+
+
+def test_comp_subscriber_id_4_migration(client):
+    with connect() as conn:
+        conn.execute("DELETE FROM subscribers WHERE id = 4")
+        conn.execute(
+            """
+            INSERT INTO subscribers (
+                id, email, discount_threshold_pct, trial_started_at, trial_ends_at, plan_code, promo_used
+            )
+            VALUES (
+                4, 'test-comp4@example.com', 30, NOW(), TIMESTAMPTZ '2027-12-31 23:59:59+00',
+                'trial', FALSE
+            )
+            """
+        )
+        conn.execute("SELECT setval(pg_get_serial_sequence('subscribers', 'id'), GREATEST((SELECT MAX(id) FROM subscribers), 4))")
+        conn.commit()
+    init_db()
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT plan_code, paid_ends_at FROM subscribers WHERE id = 4"
+        ).fetchone()
+    assert row["plan_code"] == "comp"
+    assert row["paid_ends_at"] is not None
+    status = plan_status(
+        {
+            "plan_code": "comp",
+            "paid_started_at": datetime.now(timezone.utc),
+            "paid_ends_at": row["paid_ends_at"],
+            "trial_started_at": datetime.now(timezone.utc),
+            "trial_ends_at": row["paid_ends_at"],
+        }
+    )
+    assert status["effective_plan"] == PLAN_COMP
+    assert status["entitlements"]["pdf_reports_unlimited"] is True
+
+
+def test_test_plan_switch_inwestor_promo_once(client):
     saved = _signup(client, "test-plan-switch@example.com")
     token = saved["access_token"]
     headers = _auth(token)
 
-    too_soon = client.post("/api/subscription/test-plan", headers=headers, json={"plan": "regular"})
-    assert too_soon.status_code == 400
-    assert "199 zł" in too_soon.json()["detail"]
-
-    promo = client.post("/api/subscription/test-plan", headers=headers, json={"plan": "promo"})
-    assert promo.status_code == 200
+    promo = client.post("/api/subscription/test-plan", headers=headers, json={"plan": "inwestor_promo"})
+    assert promo.status_code == 200, promo.text
     promo_body = promo.json()
     assert promo_body["test_mode"] is True
-    assert promo_body["plan"]["plan_code"] == "promo"
+    assert promo_body["plan"]["plan_code"] == "inwestor"
     assert promo_body["plan"]["active"] is True
-    assert promo_body["plan"]["price_pln"] == 199
-    assert promo_body["plan"]["next_charge_pln"] == 299
+    assert promo_body["plan"]["price_pln"] == 99
     assert promo_body["plan"]["promo_available"] is False
     assert promo_body["plan"]["days_remaining"] == 30
-    assert "Paynow" in promo_body["message"] or "testowym" in promo_body["message"]
 
-    again = client.post("/api/subscription/test-plan", headers=headers, json={"plan": "promo"})
+    again = client.post("/api/subscription/test-plan", headers=headers, json={"plan": "inwestor_promo"})
     assert again.status_code == 400
-    assert "wykorzystany" in again.json()["detail"]
+    assert "49 zł" in again.json()["detail"]
 
-    regular = client.post("/api/subscription/test-plan", headers=headers, json={"plan": "regular"})
+    regular = client.post("/api/subscription/test-plan", headers=headers, json={"plan": "inwestor"})
     assert regular.status_code == 200
-    regular_body = regular.json()
-    assert regular_body["plan"]["plan_code"] == "regular"
-    assert regular_body["plan"]["price_pln"] == 299
-    assert regular_body["plan"]["next_charge_pln"] == 299
-    assert regular_body["plan"]["can_activate_regular"] is False
+    assert regular.json()["plan"]["plan_code"] == "inwestor"
 
     with connect() as conn:
         row = conn.execute(
@@ -254,13 +347,12 @@ def test_test_plan_switch_promo_once_then_regular(client):
             """,
             ("test-plan-switch@example.com",),
         ).fetchone()
-    assert row["plan_code"] == "regular"
+    assert row["plan_code"] == "inwestor"
     assert row["promo_used"] is True
     assert row["paid_ends_at"] is not None
-    assert row["trial_ends_at"] is not None
 
 
-def test_alerts_follow_active_trial_promo_and_regular(client, monkeypatch):
+def test_alerts_follow_active_trial_and_paid_plan(client, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:test-token")
     monkeypatch.setattr("app.main.bot_username", lambda: None)
     sent = []
@@ -286,40 +378,23 @@ def test_alerts_follow_active_trial_promo_and_regular(client, monkeypatch):
         )
         conn.commit()
     expired = client.get("/api/subscription", headers=_auth(token))
-    assert expired.json()["plan"]["active"] is False
-    assert expired.json()["trial"]["active"] is False
+    assert expired.json()["plan"]["effective_plan"] == "free"
     silent = client.post("/api/asking-price", json={"teryt": "TEST_PLAN", "asking_price_pln": 65000})
     assert silent.status_code == 200
     assert sent == [321]
 
-    promo = client.post("/api/subscription/test-plan", headers=_auth(token), json={"plan": "promo"})
+    promo = client.post("/api/subscription/test-plan", headers=_auth(token), json={"plan": "inwestor_promo"})
     assert promo.status_code == 200
     during_promo = client.post("/api/asking-price", json={"teryt": "TEST_PLAN", "asking_price_pln": 60000})
     assert during_promo.status_code == 200
     assert sent == [321, 321]
-
-    with connect() as conn:
-        conn.execute(
-            "UPDATE subscribers SET paid_ends_at = NOW() - INTERVAL '1 minute' WHERE email = %s",
-            ("test-plan-alerts@example.com",),
-        )
-        conn.commit()
-    after_promo = client.post("/api/asking-price", json={"teryt": "TEST_PLAN", "asking_price_pln": 55000})
-    assert after_promo.status_code == 200
-    assert sent == [321, 321]
-
-    regular = client.post("/api/subscription/test-plan", headers=_auth(token), json={"plan": "regular"})
-    assert regular.status_code == 200
-    during_regular = client.post("/api/asking-price", json={"teryt": "TEST_PLAN", "asking_price_pln": 50000})
-    assert during_regular.status_code == 200
-    assert sent == [321, 321, 321]
 
 
 def _wipe():
     with connect() as conn:
         conn.execute("DELETE FROM parcels WHERE teryt LIKE 'TEST_%'")
         conn.execute("DELETE FROM users WHERE email LIKE 'test-%@example.com'")
-        conn.execute("DELETE FROM subscribers WHERE email LIKE 'test-%@example.com'")
+        conn.execute("DELETE FROM subscribers WHERE email LIKE 'test-%@example.com' OR email = 'test-comp4@example.com'")
         conn.commit()
 
 

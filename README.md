@@ -2,7 +2,7 @@
 
 Aplikacja do prześwietlenia działki dla inwestora gruntowego. Na start jest pomyślana o Warszawie i powiatach wokół (piaseczyński, pruszkowski, warszawski zachodni, legionowski, wołomiński, otwocki, grodziski, grójecki), ale wyszukiwanie idzie przez krajową usługę ULDK, więc numer TERYT z innej gminy też da się sprawdzić.
 
-Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada się adresem e-mail i hasłem; rejestracja uruchamia trial. Abonament ma 3 etapy: trial 7 dni za 0 zł, pierwszy miesiąc za 199 zł i plan regularny 299 zł/mies. Płatności online obsługuje Paynow by mBank (BLIK, szybki przelew, karta, Apple Pay, Google Pay). Bez kluczy `PAYNOW_API_KEY` i `PAYNOW_SIGNATURE_KEY` checkout pozostaje wyłączony. Otodom, OLX, Gratka, Morizon i podobne portale komercyjne nie są skanowane: ich regulaminy zabraniają automatycznego pobierania ogłoszeń. Link albo treść oferty z takiego portalu można wkleić ręcznie. Przy aktywnym trialu albo abonamencie własne alerty e-mail z tych portali można przekazać na osobny adres odbiorczy w Ar. Automatyczny skan bierze tylko źródła z flagą `enabled` w `backend/app/market_sources.py`.
+Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada się adresem e-mail i hasłem; rejestracja uruchamia 7-dniowy trial z funkcjami planu Inwestor. Potem konto jest na planie Darmowy, chyba że zostanie opłacony Start, Inwestor albo Pro. Ceny brutto: Start 49 zł / 30 dni albo 490 zł / rok, Inwestor 99 zł / 30 dni albo 990 zł / rok, Pro 199 zł / 30 dni albo 1990 zł / rok, raport PDF działki 39 zł. Płatności online obsługuje Paynow by mBank (BLIK, szybki przelew, karta, Apple Pay, Google Pay). Bez kluczy `PAYNOW_API_KEY` i `PAYNOW_SIGNATURE_KEY` checkout pozostaje wyłączony. Otodom, OLX, Gratka, Morizon i podobne portale komercyjne nie są skanowane: ich regulaminy zabraniają automatycznego pobierania ogłoszeń. Link albo treść oferty z takiego portalu można wkleić ręcznie. Przy planie Inwestor, Pro albo trialu własne alerty e-mail z tych portali można przekazać na osobny adres odbiorczy w Ar. Automatyczny skan bierze tylko źródła z flagą `enabled` w `backend/app/market_sources.py`.
 
 ## Co widać na karcie
 
@@ -230,29 +230,31 @@ Cena za metr powstaje z ceny brutto transakcji podzielonej przez powierzchnię n
 
 Po prześwietleniu działki można wpisać cenę z oferty, w złotych. Aplikacja dzieli ją przez powierzchnię użytą do widełek RCN i porównuje ze stawką mediany za m². Okazja to cena co najmniej 30% poniżej tej mediany. Porównanie pojawia się tylko wtedy, gdy widełki są gotowe, czyli gdy są co najmniej trzy porównywalne transakcje. Na karcie widać cenę ofertową, cenę za m², medianę RCN, rabat i to, czy próg 30% jest spełniony. To nadal orientacja z RCN, nie operat szacunkowy. Cenę z oferty wpisujesz ręcznie albo jest wyciągana z wklejonego tekstu lub z jednorazowego pobrania linku, który sam wkleisz. Kwota nie jest zgadywana, gdy jej nie ma.
 
-## Abonament: trial, pierwszy miesiąc i plan regularny
+## Abonament: Darmowy, Start, Inwestor i Pro
 
-W panelu bocznym jest formularz adresu e-mail. Zapis uruchamia **trial 7 dni za 0 zł**: pełny dostęp i alerty Telegram. W bazie zostają początek i koniec trialu. Ten sam adres nie przedłuża trialu. Istniejący zapis bez etapu po starcie aplikacji dostaje `plan_code = trial` i nadal może skorzystać z promocji.
+W panelu bocznym jest formularz adresu e-mail. Zapis uruchamia **trial 7 dni za 0 zł** z funkcjami planu Inwestor. W bazie zostają początek i koniec trialu. Ten sam adres nie przedłuża trialu. Po trialu konto przechodzi na plan Darmowy.
 
-Ścieżka ceny: **0 zł → 199 zł → 299 zł/mies.**
+Ceny brutto:
 
-1. Trial 7 dni — 0 zł.
-2. Pierwszy miesiąc — 199 zł zamiast 299 zł (rabat 100 zł, tylko raz, 30 dni). Można go włączyć w trakcie trialu albo po jego końcu.
-3. Plan regularny — 299 zł/mies. po wykorzystaniu miesiąca promocyjnego.
+1. Darmowy — 0 zł: 5 analiz działek w miesiącu kalendarzowym, lista przetargów bez okazji, bez alertów.
+2. Start — 49 zł / 30 dni albo 490 zł / rok: nielimitowane analizy, okazje, alerty w maksymalnie 2 gminach.
+3. Inwestor — 99 zł / 30 dni albo 990 zł / rok: pełne alerty, nielimitowane gminy, adres do przekazywania maili. Pierwsze 30 dni za 49 zł raz na konto.
+4. Pro — 199 zł / 30 dni albo 1990 zł / rok: wszystko z Inwestora, raporty PDF bez limitu, zespół do 3 osób (zaproszenia wkrótce).
+5. Raport PDF działki — 39 zł jednorazowo.
 
-Cennik jest w górnym pasku (**Cennik**) i w panelu abonamentu. Panel pokazuje aktualny plan, status, pozostałe dni, datę i kwotę kolejnego odnowienia oraz to, czy rabat 100 zł jeszcze przysługuje. Zalogowane konto opłaca dostęp przyciskiem **Opłać 30 dni — 199 zł** albo **Przedłuż o 30 dni — 299 zł**. Płatność idzie przez Paynow (BLIK, szybki przelew, karta, Apple Pay, Google Pay).
+Cennik jest w górnym pasku (**Cennik**) i w panelu abonamentu. Płatność jest jednorazowa za okres i nie odnawia się automatycznie. Przed końcem okresu wychodzi przypomnienie z linkiem do płatności. Przy checkout można podać dane do faktury. Hak `on_payment_completed(payment)` jest wywoływany raz po potwierdzeniu płatności; Fakturownia zostanie podpięta osobno.
 
-Katalog planów: `GET /api/plans`. Podgląd zapisu: `GET /api/subscription`. Konfiguracja płatności: `GET /api/billing/config`. Checkout: `POST /api/billing/checkout`. Status zamówienia: `GET /api/billing/orders/{order_id}`. Webhook Paynow: `POST /api/billing/paynow/webhook`. Gdy klucze Paynow nie są ustawione, `POST /api/subscription/test-plan` nadal pozwala przełączyć etap w testach.
+Katalog planów: `GET /api/plans`. Podgląd zapisu: `GET /api/subscription`. Konfiguracja płatności: `GET /api/billing/config`. Checkout: `POST /api/billing/checkout`. Status zamówienia: `GET /api/billing/orders/{order_id}`. Raporty PDF: `GET /api/reports` i `GET /api/reports/{id}`. Webhook Paynow: `POST /api/billing/paynow/webhook`. Gdy klucze Paynow nie są ustawione, `POST /api/subscription/test-plan` nadal pozwala przełączyć plan w testach.
 
 Adres jest identyfikatorem zapisu. Można zapisać sam e-mail (przeglądarka dostaje losowy klucz, w bazie jest tylko jego skrót) albo założyć konto z hasłem. Hasło jest przechowywane jako skrót `scrypt`. Po zalogowaniu trial, Telegram i alerty są powiązane z kontem. Istniejący zapis jest łączony z kontem po adresie e-mail, bez względu na wielkość liter. Nie ma publicznej listy adresów.
 
 Rejestracja: `POST /api/auth/register`. Logowanie: `POST /api/auth/login`. Sesja: `GET /api/auth/me`. Reset hasła: `POST /api/auth/forgot-password` i `POST /api/auth/reset-password`. Regulamin: `/regulamin`. Polityka prywatności: `/polityka-prywatnosci`.
 
-Powiadomienia o okazjach wychodzą przy aktywnym trialu, aktywnym miesiącu za 199 zł i aktywnym planie 299 zł. Po wygaśnięciu etapu alerty nie wychodzą, dopóki nie zostanie aktywowany kolejny okres.
+Powiadomienia o okazjach wychodzą przy trialu oraz planach Start, Inwestor, Pro i dostępie przyznanym. Na planie Darmowy alerty nie wychodzą.
 
 ## Telegram
 
-Powiadomienie idzie tylko wtedy, gdy naraz spełnione są te warunki: cena ofertowa jest okazją według progu tego abonenta (domyślnie co najmniej 30% poniżej mediany RCN i co najmniej 3 porównywalne transakcje), działka pasuje do zapisanego obszaru, abonament jest aktywny (trial, pierwszy miesiąc 199 zł albo plan regularny 299 zł), czat Telegram jest powiązany, w środowisku jest `TELEGRAM_BOT_TOKEN`, a działka przechodzi sprawdzalne warunki flipu. Te warunki to potwierdzony dojazd do drogi publicznej, brak chronionej gleby klas I–III, brak strefy zalewowej i brak Natura 2000. Sensowny podział jest wymagany tylko wtedy, gdy symulator go policzył. Brak geometrii sam z siebie alertu nie kasuje, ale policzony brak podziału już tak.
+Powiadomienie idzie tylko wtedy, gdy naraz spełnione są te warunki: cena ofertowa jest okazją według progu tego abonenta (domyślnie co najmniej 30% poniżej mediany RCN i co najmniej 3 porównywalne transakcje), działka pasuje do zapisanego obszaru, plan pozwala na alerty (trial, Start, Inwestor, Pro albo dostęp przyznany), czat Telegram jest powiązany, w środowisku jest `TELEGRAM_BOT_TOKEN`, a działka przechodzi sprawdzalne warunki flipu. Te warunki to potwierdzony dojazd do drogi publicznej, brak chronionej gleby klas I–III, brak strefy zalewowej i brak Natura 2000. Sensowny podział jest wymagany tylko wtedy, gdy symulator go policzył. Brak geometrii sam z siebie alertu nie kasuje, ale policzony brak podziału już tak.
 
 Pusty obszar abonenta nikogo nie wyklucza. Wpisany obszar musi pasować do województwa, powiatu, gminy albo obrębu działki (na przykład „powiat grójecki” albo „Grójec”).
 

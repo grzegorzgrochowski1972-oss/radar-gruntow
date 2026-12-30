@@ -49,7 +49,7 @@ from app.listings import (
     validate_listing_url,
 )
 from app.notify import deliver
-from app.plans import plan_status
+from app.plans import entitlements, plan_status
 from app.telegram import telegram_configured
 from app.valuation import OPPORTUNITY_DISCOUNT_PCT, meets_discount_threshold
 
@@ -120,8 +120,7 @@ def process_inbound_email(
         "promo_used": mailbox.get("promo_used"),
         "area": mailbox.get("area"),
     }
-    plan = plan_status(subscriber)
-    if not plan.get("active"):
+    if not entitlements(subscriber).get("inbound_email"):
         save_receipt(
             local_part=local_part,
             provider_email_id=provider_email_id,
@@ -129,7 +128,7 @@ def process_inbound_email(
             status="inactive_plan",
         )
         raise InboundRejected(
-            "Ocena alertów z e-maila wymaga aktywnego trialu albo abonamentu.",
+            "Ocena alertów z e-maila wymaga planu Inwestor, Pro albo aktywnego trialu.",
             status_code=403,
         )
 
@@ -225,7 +224,7 @@ def notify_inbound_opportunity(subscriber: dict, item: dict) -> bool:
         return False
     if not meets_discount_threshold(item.get("discount_pct"), threshold):
         return False
-    if not plan_status(subscriber).get("active"):
+    if not entitlements(subscriber).get("inbound_email"):
         return False
     claim_id = claim_inbound_alert(int(subscriber["id"]), int(item["id"]))
     if claim_id is None:

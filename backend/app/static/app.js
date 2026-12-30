@@ -115,6 +115,9 @@ loadMarketWatch();
 bindPlanChangesPanel();
 loadPlansCatalog();
 loadBillingConfig();
+if (new URLSearchParams(window.location.search).get("cennik") === "1") {
+  openPlansModal();
+}
 
 function parcelQueryUrl(path, teryt) {
   return path + "?teryt=" + encodeURIComponent(teryt);
@@ -255,7 +258,8 @@ async function runAnalyze(body) {
   try {
     const response = await fetch("/api/analyze", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      credentials: "same-origin",
       body: JSON.stringify(body),
       signal: controller.signal,
     });
@@ -308,6 +312,7 @@ function showReport(report) {
   cardEl.innerHTML = renderCard(report);
   bindOffer(report);
   bindPlanWatch(report);
+  bindParcelPdf(report);
   loadParcelPlanContext(report);
   if (report.geojson && map.getSource("parcel")) {
     map.getSource("parcel").setData(report.geojson);
@@ -375,7 +380,17 @@ function renderCard(report) {
     ${section("Powódź i przyroda", `<p>${escapeHtml((report.flood && report.flood.note) || "brak danych")}</p><p>${escapeHtml((report.natura && report.natura.note) || "brak danych")}</p><p>${escapeHtml((report.kowr && report.kowr.note) || "")}</p>`)}
     ${valuationDetails(valuation)}
     ${section("Skąd są te dane", sourcesBlock(report.sources || []))}
+    ${reportPdfBlock(report)}
   `;
+}
+
+function reportPdfBlock(report) {
+  if (!report || !report.teryt) return "";
+  return `<div class="plan-actions">
+    <button type="button" class="filterbtn" id="parcel-pdf-btn">Pobierz raport PDF — 39 zł</button>
+    <p class="note">Plan Pro zawiera raporty PDF bez dodatkowej opłaty. Po płatności raport zostaje na koncie.</p>
+    <p id="parcel-pdf-status" class="note" hidden></p>
+  </div>`;
 }
 
 function soilBlock(soil, area) {
@@ -1177,20 +1192,21 @@ function renderPlan(plan) {
   }
   panel.hidden = false;
   trialPanel.hidden = true;
-  const kind = plan.active ? "yes" : "no";
+  const kind = plan.plan_code === "free" ? "wait" : plan.active ? "yes" : "no";
   const promo = plan.promo_available
-    ? "Rabat 100 zł na pierwszy miesiąc jeszcze przysługuje."
-    : "Rabat 100 zł na pierwszy miesiąc został już wykorzystany.";
+    ? "Promocja Inwestor: pierwsze 30 dni za 49 zł jeszcze przysługuje."
+    : "Promocja Inwestor za 49 zł została już wykorzystana.";
   const nextAmount = plan.next_charge_pln == null ? "—" : `${plan.next_charge_pln} zł`;
-  const nextWhen = plan.next_charge_at ? formatPlanDate(plan.next_charge_at) : "po zakończeniu bieżącego etapu";
+  const nextWhen = plan.next_charge_at ? formatPlanDate(plan.next_charge_at) : "po wyborze planu w cenniku";
   const billing = billingConfig || {};
-  const promoEligible = billing.eligible_for_first_month_promo;
-  const payLabel = promoEligible === false
-    ? "Przedłuż o 30 dni — 299 zł (BLIK / przelew / karta)"
-    : "Opłać 30 dni — 199 zł (BLIK / przelew / karta)";
   const payDisabled = billing.paynow_enabled === false;
   const statusLabel = billingStatusLabel(billing, plan);
   const history = renderPaymentHistory(billing.payments || []);
+  const reports = renderReports(billing.reports || []);
+  const ents = plan.entitlements || {};
+  const limitNote = ents.parcel_analyses_monthly_limit
+    ? `Wykorzystane analizy w tym miesiącu: limit ${ents.parcel_analyses_monthly_limit}.`
+    : "Analizy działek bez limitu miesięcznego.";
   panel.innerHTML = `
     <h3>Aktualny abonament</h3>
     <p class="trial-flag ${kind}">${escapeHtml(statusLabel)}</p>
@@ -1199,19 +1215,22 @@ function renderPlan(plan) {
       <div><span>Plan</span><b>${escapeHtml(plan.plan_name || "")}</b></div>
       <div><span>Status</span><b>${escapeHtml(statusLabel)}</b></div>
       <div><span>Pozostało</span><b>${escapeHtml(String(plan.days_remaining ?? 0))} dni</b></div>
-      <div><span>Kolejne odnowienie</span><b>${escapeHtml(nextAmount)} · ${escapeHtml(nextWhen)}</b></div>
-      <div><span>Rabat na 1. miesiąc</span><b>${plan.promo_available ? "przysługuje" : "wykorzystany"}</b></div>
+      <div><span>Kolejna płatność</span><b>${escapeHtml(nextAmount)} · ${escapeHtml(nextWhen)}</b></div>
+      <div><span>Promocja Inwestor</span><b>${plan.promo_available ? "przysługuje" : "wykorzystana"}</b></div>
     </div>
     <p class="note">${escapeHtml(promo)}</p>
+    <p class="note">${escapeHtml(limitNote)} Płatność nie odnawia się automatycznie.</p>
     <div class="plan-actions">
-      <button type="button" class="filterbtn accent" id="plan-pay-btn"${payDisabled ? " disabled" : ""}>${escapeHtml(payLabel)}</button>
+      <button type="button" class="filterbtn accent" id="plan-pay-btn"${payDisabled ? " disabled" : ""}>Wybierz plan w cenniku</button>
       <p class="note pay-subtitle">${payDisabled
         ? "Płatności online Paynow są w trakcie aktywacji."
         : "Paynow (mBank): BLIK, szybki przelew, karta, Apple Pay, Google Pay."}</p>
     </div>
-    ${history}`;
+    ${ents.team ? `<p class="note lock-cta">Zespół do 3 użytkowników: zaproszenia wkrótce.</p>` : ""}
+    ${history}
+    ${reports}`;
   const payBtn = document.getElementById("plan-pay-btn");
-  if (payBtn) payBtn.addEventListener("click", () => startCheckout(payBtn));
+  if (payBtn) payBtn.addEventListener("click", () => openPlansModal());
 }
 
 function billingStatusLabel(billing, plan) {
@@ -1219,12 +1238,23 @@ function billingStatusLabel(billing, plan) {
   if (status === "active" && billing.paid_until) {
     return `aktywny dostęp do ${formatPlanDate(billing.paid_until)}`;
   }
-  if (status === "expired") return "wygasły dostęp";
+  if (plan && plan.plan_code === "free") return "plan Darmowy";
+  if (status === "expired" && plan && plan.plan_code === "free") return "plan Darmowy";
   if (status === "trial" || (plan && plan.plan_code === "trial" && plan.active)) {
     return "7-dniowy okres próbny";
   }
-  if (plan && plan.active) return "aktywny dostęp";
-  return "wygasły dostęp";
+  if (plan && (plan.paid_active || plan.trial_active)) return "aktywny dostęp";
+  if (plan && plan.plan_code === "comp") return "dostęp przyznany";
+  return "plan Darmowy";
+}
+
+function renderReports(reports) {
+  if (!reports || !reports.length) return "";
+  const rows = reports.map((item) => {
+    const when = item.created_at ? formatPlanDate(item.created_at) : "";
+    return `<li>${escapeHtml(when)} · ${escapeHtml(item.teryt || "")} · <a class="link" href="/api/reports/${encodeURIComponent(item.id)}">pobierz PDF</a></li>`;
+  }).join("");
+  return `<div class="payment-history"><h3>Raporty PDF</h3><ul>${rows}</ul></div>`;
 }
 
 function renderPaymentHistory(payments) {
@@ -1267,23 +1297,27 @@ async function loadBillingConfig() {
 }
 
 function updatePlansPayButton() {
-  const button = document.getElementById("plans-pay-btn");
   const note = document.getElementById("plans-pay-note");
-  if (!button) return;
-  const promoEligible = !billingConfig || billingConfig.eligible_for_first_month_promo !== false;
-  button.textContent = promoEligible
-    ? "Opłać 30 dni — 199 zł (BLIK / przelew / karta)"
-    : "Przedłuż o 30 dni — 299 zł (BLIK / przelew / karta)";
   const enabled = Boolean(billingConfig && billingConfig.paynow_enabled);
-  button.disabled = Boolean(currentAccount) && !enabled;
   if (note) {
     note.textContent = enabled
-      ? "Paynow (mBank): BLIK, szybki przelew, karta, Apple Pay, Google Pay."
+      ? "Paynow (mBank): BLIK, szybki przelew, karta, Apple Pay, Google Pay. Każdy okres jest opłacany osobno."
       : "Płatności online Paynow są w trakcie aktywacji.";
   }
 }
 
-async function startCheckout(button) {
+function invoicePayload() {
+  const company = Boolean(document.getElementById("invoice-company") && document.getElementById("invoice-company").checked);
+  return {
+    company,
+    name: (document.getElementById("invoice-name") || {}).value || "",
+    company_name: (document.getElementById("invoice-company-name") || {}).value || "",
+    nip: (document.getElementById("invoice-nip") || {}).value || "",
+    address: (document.getElementById("invoice-address") || {}).value || "",
+  };
+}
+
+async function startCheckout(button, productCode, teryt) {
   if (!currentAccount) {
     closePlansModal();
     openAuthModal("login", "Aby opłacić dostęp, należy się zalogować lub założyć konto.");
@@ -1298,6 +1332,12 @@ async function startCheckout(button) {
     const response = await fetch("/api/billing/checkout", {
       method: "POST",
       credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        product_code: productCode || undefined,
+        teryt: teryt || undefined,
+        invoice: invoicePayload(),
+      }),
     });
     const payload = await response.json().catch(() => ({}));
     if (response.status === 401) {
@@ -1311,6 +1351,48 @@ async function startCheckout(button) {
     showSubscribe(error.message || "Nie udało się uruchomić płatności.", true);
     if (button) button.disabled = false;
   }
+}
+
+async function bindParcelPdf(report) {
+  const button = document.getElementById("parcel-pdf-btn");
+  const status = document.getElementById("parcel-pdf-status");
+  if (!button || !report || !report.teryt) return;
+  const ents = (billingConfig && billingConfig.entitlements) || {};
+  if (ents.pdf_reports_unlimited) {
+    button.textContent = "Pobierz raport PDF";
+  }
+  button.addEventListener("click", async () => {
+    if (!currentAccount) {
+      openAuthModal("login", "Aby pobrać raport PDF, należy się zalogować.");
+      return;
+    }
+    button.disabled = true;
+    try {
+      if (ents.pdf_reports_unlimited) {
+        const response = await fetch("/api/reports/pdf", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ teryt: report.teryt }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(errorDetail(payload) || "Nie udało się przygotować raportu PDF.");
+        if (payload.report && payload.report.id) {
+          window.location.href = `/api/reports/${payload.report.id}`;
+        }
+        return;
+      }
+      openPlansModal();
+      await startCheckout(button, "report_pdf", report.teryt);
+    } catch (error) {
+      if (status) {
+        status.hidden = false;
+        status.textContent = error.message || "Nie udało się przygotować raportu PDF.";
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
 }
 
 function showPaymentBanner(message, kind) {
@@ -1356,7 +1438,12 @@ async function handlePaymentReturn() {
       if (response.ok) {
         lastStatus = payload.status || "";
         if (lastStatus === "CONFIRMED") {
-          showPaymentBanner("Płatność została potwierdzona. Dostęp został przedłużony o 30 dni.", "yes");
+          showPaymentBanner(
+            payload.product_code === "report_pdf"
+              ? "Płatność została potwierdzona. Raport PDF jest dostępny na koncie."
+              : "Płatność została potwierdzona. Dostęp został przedłużony.",
+            "yes",
+          );
           await loadBillingConfig();
           await refreshSubscription();
           clean();
@@ -1384,6 +1471,7 @@ async function handlePaymentReturn() {
 
 let plansCatalog = null;
 let billingConfig = null;
+let plansPeriod = "month";
 
 function bindPlansPanel() {
   const modal = document.getElementById("plans-modal");
@@ -1397,8 +1485,27 @@ function bindPlansPanel() {
   modal.addEventListener("click", (event) => {
     if (event.target === modal) closePlansModal();
   });
-  const payBtn = document.getElementById("plans-pay-btn");
-  if (payBtn) payBtn.addEventListener("click", () => startCheckout(payBtn));
+  const company = document.getElementById("invoice-company");
+  if (company) {
+    company.addEventListener("change", () => {
+      const on = company.checked;
+      const nameWrap = document.getElementById("invoice-name-wrap");
+      const companyWrap = document.getElementById("invoice-company-wrap");
+      const nipWrap = document.getElementById("invoice-nip-wrap");
+      if (nameWrap) nameWrap.hidden = on;
+      if (companyWrap) companyWrap.hidden = !on;
+      if (nipWrap) nipWrap.hidden = !on;
+    });
+  }
+  document.querySelectorAll("#plan-period-toggle [data-period]").forEach((button) => {
+    button.addEventListener("click", () => {
+      plansPeriod = button.getAttribute("data-period") || "month";
+      document.querySelectorAll("#plan-period-toggle [data-period]").forEach((item) => {
+        item.classList.toggle("active", item === button);
+      });
+      if (plansCatalog) renderPlansCatalog(plansCatalog);
+    });
+  });
 }
 
 async function loadPlansCatalog() {
@@ -1417,26 +1524,51 @@ function renderPlansCatalog(catalog) {
   const note = document.getElementById("plans-test-note");
   if (!cards || !catalog) return;
   if (note && catalog.payments_note) note.textContent = catalog.payments_note;
+  const promoEligible = !billingConfig || billingConfig.eligible_for_inwestor_promo !== false;
   cards.innerHTML = (catalog.items || []).map((item) => {
-    const featured = item.code === "promo" ? " featured" : "";
-    const was = item.compare_at_pln
-      ? `<span class="was">${escapeHtml(String(item.compare_at_pln))} zł</span>`
+    const featured = item.highlight ? " featured" : "";
+    const year = plansPeriod === "year" && item.price_year_pln;
+    const promoMonth = item.code === "inwestor" && promoEligible && plansPeriod === "month";
+    const priceValue = year ? item.price_year_pln : (promoMonth ? 49 : item.price_pln);
+    const price = priceValue === 0 ? "0 zł" : `${priceValue} zł`;
+    const period = item.code === "free" ? "" : year ? "/ rok" : "/ 30 dni";
+    const was = promoMonth ? `<span class="was">99 zł</span>` : "";
+    const badge = item.highlight_label
+      ? `<span class="plan-badge">${escapeHtml(item.highlight_label)}</span>`
       : "";
-    const badge = item.discount_pln
-      ? `<span class="plan-badge">-${escapeHtml(String(item.discount_pln))} zł na pierwszy miesiąc</span>`
+    const promo = promoMonth
+      ? `<span class="plan-badge">pierwsze 30 dni, potem 99 zł</span>`
       : "";
-    const price = item.price_pln === 0 ? "0 zł" : `${item.price_pln} zł`;
-    const period = item.code === "regular" ? "/ mies." : item.code === "trial" ? "/ 7 dni" : "/ 30 dni";
     const features = (item.features || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+    let buy = "";
+    if (item.code === "start") {
+      buy = `<button type="button" class="filterbtn accent plan-buy" data-product="${year ? "start_year" : "start_month"}">Opłać Start — ${priceValue} zł</button>`;
+    } else if (item.code === "inwestor") {
+      const code = year ? "inwestor_year" : (promoEligible ? "inwestor_promo" : "inwestor_month");
+      const amount = year ? item.price_year_pln : (promoEligible ? 49 : item.price_pln);
+      buy = `<button type="button" class="filterbtn accent plan-buy" data-product="${code}">Opłać Inwestor — ${amount} zł</button>`;
+    } else if (item.code === "pro") {
+      buy = `<button type="button" class="filterbtn accent plan-buy" data-product="${year ? "pro_year" : "pro_month"}">Opłać Pro — ${priceValue} zł</button>`;
+    }
     return `
       <article class="plan-card${featured}">
-        <span class="step">Etap ${escapeHtml(String(item.step))}</span>
+        <span class="step">${escapeHtml(item.name)}</span>
         <h3>${escapeHtml(item.short_name || item.name)}</h3>
-        <div class="plan-price">${was}<span class="now">${escapeHtml(price)} ${escapeHtml(period)}</span>${badge}</div>
+        <div class="plan-price">${was}<span class="now">${escapeHtml(price)} ${escapeHtml(period)}</span>${badge}${badge && promo ? " " : ""}${promo}</div>
         <p class="note">${escapeHtml(item.summary || "")}</p>
         <ul>${features}</ul>
+        ${buy}
       </article>`;
-  }).join("");
+  }).join("") + `
+      <article class="plan-card">
+        <span class="step">Jednorazowo</span>
+        <h3>Raport PDF działki</h3>
+        <div class="plan-price"><span class="now">39 zł</span></div>
+        <p class="note">Raport z karty działki dla dowolnego planu, także Darmowy i Start. Plan Pro zawiera raporty bez dodatkowej opłaty.</p>
+      </article>`;
+  cards.querySelectorAll("[data-product]").forEach((button) => {
+    button.addEventListener("click", () => startCheckout(button, button.getAttribute("data-product")));
+  });
 }
 
 function openPlansModal() {
@@ -1459,7 +1591,7 @@ function renderTelegram(telegram) {
     return;
   }
   if (telegram.linked) {
-    panel.innerHTML = `<p class="trial-flag yes">${escapeHtml(telegram.message || "Telegram jest powiązany z tym zapisem.")} Wiadomość o okazji pójdzie tylko przy aktywnym abonamencie (trial, pierwszy miesiąc 199 zł albo plan 299 zł/mies.) i tylko raz dla tej samej ceny.</p>`;
+    panel.innerHTML = `<p class="trial-flag yes">${escapeHtml(telegram.message || "Telegram jest powiązany z tym zapisem.")} Wiadomość o okazji pójdzie tylko przy planie z alertami (trial, Start, Inwestor albo Pro) i tylko raz dla tej samej ceny.</p>`;
     return;
   }
   panel.innerHTML = `
@@ -1718,7 +1850,7 @@ async function loadTenders() {
   params.set("min_discount", String(opportunityThreshold));
   const query = params.toString() ? `?${params}` : "";
   try {
-    const response = await fetch(`/api/tenders${query}`);
+    const response = await fetch(`/api/tenders${query}`, { headers: authHeaders(), credentials: "same-origin" });
     tenderPayload = await readApiJson(response, "Nie udało się odczytać listy przetargów.");
   } catch {
     box.innerHTML = `<h2>Przetargi</h2><p class="note">Nie udało się odczytać listy przetargów.</p>`;
@@ -1780,7 +1912,11 @@ function renderTenders() {
   }).join("");
   const links = (payload.links || []).map((link) => `<a href="${escapeAttr(link.url)}" target="_blank" rel="noreferrer">${escapeHtml(link.title)}</a><span class="note">${escapeHtml(link.note || "")}</span>`).join("");
   const empty = cards ? "" : `<p class="note">Brak wczytanych pozycji dla tego filtra. To puste miejsce, nie lista przykładowa.</p>`;
+  const okazjeLock = payload.okazje_locked
+    ? `<p class="note lock-cta">${escapeHtml(payload.okazje_lock_message || "Oznaczenia okazji RCN są dostępne od planu Start.")} <button type="button" class="filterbtn" id="tender-upgrade">Zobacz cennik</button></p>`
+    : "";
   box.innerHTML = `<h2>Przetargi</h2>
+    ${okazjeLock}
     <p class="note">${escapeHtml(payload.message || "")}</p>
     <p class="note">${escapeHtml(sourceLine)}</p>
     <p class="note">W przetargu i licytacji cena wywoławcza może wzrosnąć w toku licytacji. Porównanie z RCN jest orientacją, nie operatem szacunkowym.</p>
@@ -1809,7 +1945,7 @@ function renderTenders() {
         <input type="checkbox" id="tender-scope-all"${tenderShowOutside ? " checked" : ""}>
         Pokaż także poza obszarem
       </label>
-      <label class="field tender-scope">
+      <label class="field tender-scope"${payload.okazje_locked ? " hidden" : ""}>
         <input type="checkbox" id="tender-opportunities"${tenderOnlyOpportunities ? " checked" : ""}>
         Tylko okazje: cena co najmniej
         <input id="tender-min-discount" type="number" min="0" max="100" step="1" value="${escapeAttr(String(opportunityThreshold))}">
@@ -1818,6 +1954,8 @@ function renderTenders() {
     </form>
     ${cards || empty}
     <details class="tender-links"><summary>Publiczne źródła i linki</summary>${links}</details>`;
+  const upgrade = document.getElementById("tender-upgrade");
+  if (upgrade) upgrade.addEventListener("click", () => openPlansModal());
   const form = document.getElementById("tender-filters");
   if (form) {
     form.addEventListener("change", (event) => {
@@ -2601,7 +2739,7 @@ async function loadMarketListings() {
     if (response.status === 401 || response.status === 403) {
       if (gate) {
         gate.hidden = false;
-        gate.textContent = "Ogłoszenia z rynku są dostępne po zalogowaniu, przy aktywnym okresie próbnym albo abonamencie.";
+        gate.textContent = "Ogłoszenia z rynku są dostępne od planu Start albo w trakcie trialu.";
       }
       const filters = document.getElementById("market-filters");
       if (filters) filters.hidden = true;

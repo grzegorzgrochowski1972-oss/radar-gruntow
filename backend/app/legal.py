@@ -118,14 +118,15 @@ def _regulamin_body(legal: dict[str, str]) -> str:
         <li><strong>Usługodawca</strong> — podmiot wskazany powyżej, świadczący usługi drogą elektroniczną.</li>
         <li><strong>Usługobiorca</strong> — osoba korzystająca z Serwisu, w tym posiadacz Konta.</li>
         <li><strong>Konto</strong> — indywidualny dostęp do funkcji Serwisu po rejestracji adresu e-mail i hasła.</li>
-        <li><strong>Okres próbny</strong> — 7-dniowy bezpłatny dostęp do pełnych funkcji abonamentu, bez opłaty i bez podawania karty.</li>
+        <li><strong>Okres próbny</strong> — 7-dniowy bezpłatny dostęp do funkcji planu Inwestor, bez opłaty i bez podawania karty.</li>
+        <li><strong>Plan</strong> — Darmowy, Start, Inwestor albo Pro, zgodnie z cennikiem.</li>
       </ul>
 
       <h2>2. Zakres usług świadczonych drogą elektroniczną</h2>
       <p>W Serwisie udostępniana jest analiza działek na podstawie publicznych rejestrów i usług, w szczególności Geoportalu, EGiB, RCN, MPZP oraz Planu Ogólnego. Dostępne są także: orientacyjny symulator podziału działki, alerty cenowe, powiadomienia Telegram po powiązaniu czatu oraz alerty o zmianach planów miejscowych i planów ogólnych.</p>
-      <p>Publiczne wyszukiwanie działek i podgląd mapy pozostają dostępne bez logowania. Część funkcji abonamentu, w tym alerty, powiązanie Telegrama i lista ogłoszeń z rynku, wymaga zapisu albo Konta z aktywnym planem.</p>
+      <p>Publiczne wyszukiwanie działek i podgląd mapy pozostają dostępne bez logowania. Plan Darmowy na Koncie obejmuje do 5 analiz działek w miesiącu kalendarzowym. Alerty, porównanie okazji w przetargach, ocena ogłoszeń prywatnych i lista ogłoszeń z rynku wymagają planu Start albo wyższego albo aktywnego trialu. Adres do przekazywania alertów z portali jest w planie Inwestor, Pro albo w trialu.</p>
       <p>Automatyczny skan ogłoszeń działek korzysta wyłącznie ze źródeł, które pozwalają na taki odczyt, w szczególności z otwartych danych i kanałów RSS. Z ogłoszenia zapisywane są link oraz pola kluczowe: tytuł, cena, powierzchnia, lokalizacja, data i źródło. Zdjęcia i pełne opisy nie są kopiowane. Portale, których regulamin zabrania automatycznego pobierania, nie są skanowane; ofertę z takiego portalu można ocenić po wklejeniu linku albo treści.</p>
-      <p>Przy aktywnym trialu albo abonamencie można przekazywać własne alerty e-mail z portali na osobny adres odbiorczy w Serwisie. Z wiadomości wyodrębniane są linki i pola ogłoszenia. Pełna treść wiadomości nie jest przechowywana. Alert wychodzi tylko wtedy, gdy ocena spełnia zapisany próg rabatu.</p>
+      <p>Przy planie Inwestor, Pro albo aktywnym trialu można przekazywać własne alerty e-mail z portali na osobny adres odbiorczy w Serwisie. Z wiadomości wyodrębniane są linki i pola ogłoszenia. Pełna treść wiadomości nie jest przechowywana. Alert wychodzi tylko wtedy, gdy ocena spełnia zapisany próg rabatu.</p>
 
       <h2>3. Wymagania techniczne, rejestracja konta i zasady korzystania</h2>
       <p>Do korzystania z Serwisu potrzebne są: urządzenie z dostępem do Internetu, aktualna przeglądarka z włączoną obsługą JavaScript oraz cookies niezbędnych do sesji po zalogowaniu.</p>
@@ -133,15 +134,19 @@ def _regulamin_body(legal: dict[str, str]) -> str:
       <p>Hasło jest przechowywane wyłącznie w postaci skrótu. Link do zmiany hasła jest ważny przez 60 minut.</p>
 
       <h2>4. Plany, ceny i płatności</h2>
-      <p>Abonament obejmuje trzy etapy. Ceny są podane w złotych polskich (PLN):</p>
+      <p>Ceny są podane jako kwoty brutto w złotych polskich (PLN):</p>
       <ul>
-        <li>7-dniowy bezpłatny okres próbny — 0 zł, bez podawania karty;</li>
-        <li>pierwszy płatny okres 30 dni — 199 zł (jednorazowa promocja);</li>
-        <li>kolejne okresy 30 dni — 299 zł.</li>
+        <li>7-dniowy bezpłatny okres próbny z funkcjami planu Inwestor — 0 zł, bez podawania karty;</li>
+        <li>plan Darmowy — 0 zł: do 5 analiz działek w miesiącu kalendarzowym, lista przetargów bez oznaczeń okazji, bez alertów;</li>
+        <li>plan Start — 49 zł za 30 dni albo 490 zł za rok;</li>
+        <li>plan Inwestor — 99 zł za 30 dni albo 990 zł za rok; pierwsze 30 dni może kosztować 49 zł raz na Konto;</li>
+        <li>plan Pro — 199 zł za 30 dni albo 1990 zł za rok, w tym nielimitowane raporty PDF działek;</li>
+        <li>raport PDF działki — 39 zł jednorazowo, także na planie Darmowy i Start.</li>
       </ul>
-      <p>Płatności online (BLIK, szybkie przelewy, karty Visa i Mastercard, Apple Pay, Google Pay) są przetwarzane przez Paynow (mElements S.A., Grupa mBank). Po wyborze płatności następuje przekierowanie do operatora. Dane karty nie są przechowywane w Serwisie.</p>
-      <p>Dostęp do usługi cyfrowej jest aktywowany automatycznie i niezwłocznie po potwierdzeniu płatności przez operatora. Okres dostępu trwa 30 dni od przedłużenia, z uwzględnieniem niewykorzystanego, już opłaconego czasu.</p>
-      <p>Z płatnego planu można zrezygnować w dowolnym momencie przed rozpoczęciem kolejnego okresu rozliczeniowego. Rezygnacja zachowuje dostęp do końca już opłaconego okresu.</p>
+      <p>Płatności online (BLIK, szybkie przelewy, karty Visa i Mastercard, Apple Pay, Google Pay) są przetwarzane przez Paynow (mElements S.A., Grupa mBank). Po wyborze płatności następuje przekierowanie do operatora. Dane karty nie są przechowywane w Serwisie. Każdy okres jest opłacany osobno i nie odnawia się automatycznie. Przed końcem okresu wysyłane jest przypomnienie z linkiem do płatności.</p>
+      <p>Przy płatności można podać dane do faktury: dla osoby prywatnej imię i nazwisko, adres oraz e-mail, a po zaznaczeniu faktury na firmę — NIP, nazwę firmy i adres.</p>
+      <p>Dostęp do usługi cyfrowej jest aktywowany automatycznie i niezwłocznie po potwierdzeniu płatności przez operatora. Okres dostępu trwa 30 dni albo rok od przedłużenia, z uwzględnieniem niewykorzystanego, już opłaconego czasu.</p>
+      <p>Z płatnego planu można zrezygnować w dowolnym momencie przed rozpoczęciem kolejnego okresu rozliczeniowego. Rezygnacja zachowuje dostęp do końca już opłaconego okresu. Po zakończeniu trialu albo płatnego okresu Konto przechodzi na plan Darmowy.</p>
 
       <h2>5. Charakter informacyjny danych</h2>
       <p>Dane pochodzące z rejestrów publicznych (EGiB, RCN, MPZP, Plan Ogólny, GUGiK) oraz szacunki marży mają wyłącznie charakter poglądowy i informacyjny. Nie stanowią operatu szacunkowego, wyceny rzeczoznawcy majątkowego ani porady prawnej lub inwestycyjnej. Przed decyzją inwestycyjną dokumenty źródłowe i stan prawny działki wymagają samodzielnej weryfikacji.</p>
@@ -170,6 +175,8 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>hasło przechowywane wyłącznie w postaci skrótu (zaszyfrowane / zahaszowane);</li>
         <li>status subskrypcji, etap planu i daty okresu próbnego albo płatnego;</li>
         <li>identyfikatory płatności, kwota, waluta i status transakcji Paynow;</li>
+        <li>dane do faktury podane przy płatności: imię i nazwisko albo nazwa firmy, NIP, adres i e-mail;</li>
+        <li>licznik analiz działek w miesiącu kalendarzowym oraz zakupione raporty PDF;</li>
         <li>powiązany identyfikator czatu Telegram, jeśli powiadomienia zostaną włączone;</li>
         <li>zapisane filtry, alerty, obserwowane gminy i działki oraz ogłoszenia prywatne przekazane przez Usługobiorcę;</li>
         <li>ustawienia obserwacji ogłoszeń z rynku: obszar, widełki ceny i powierzchni oraz to, czy alerty automatyczne są włączone;</li>

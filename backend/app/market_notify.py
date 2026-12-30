@@ -14,7 +14,7 @@ from app.db import (
 from app.email_service import send_market_listing_email
 from app.market import apply_user_threshold, listing_matches_watch
 from app.notify import deliver
-from app.plans import plan_status
+from app.plans import entitlements, plan_status
 from app.telegram import telegram_configured
 from app.valuation import meets_discount_threshold
 
@@ -36,7 +36,7 @@ def notify_new_market_listings(listings: list[dict]) -> int:
         for subscriber in candidates:
             if not subscriber.get("auto_alerts", True):
                 continue
-            if not plan_status(subscriber).get("active"):
+            if not entitlements(subscriber).get("alerts_market"):
                 continue
             threshold = subscriber.get("discount_threshold_pct")
             if threshold is None or not meets_discount_threshold(listing.get("discount_pct"), threshold):

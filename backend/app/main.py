@@ -35,6 +35,7 @@ from app.auth import (
 from app.billing import (
     BillingError,
     billing_config_for_user,
+    fulfill_included_report,
     handle_paynow_notification,
     order_status_for_user,
     start_checkout,
@@ -75,7 +76,9 @@ from app.db import (
     delete_private_listing,
     delete_session,
     delete_user_sessions,
+    count_parcel_analyses,
     get_parcel,
+    get_parcel_report,
     get_password_reset_token,
     get_market_listing,
     get_market_watch,
@@ -90,7 +93,11 @@ from app.db import (
     link_subscriber_user,
     list_parcels,
     list_market_listings,
+    list_parcel_reports,
     list_private_listings,
+    list_watched_gminy,
+    parcel_analysis_already_counted,
+    record_parcel_analysis,
     mark_password_reset_used,
     parcels_with_rcn_for_location,
     save_asking_price,
@@ -129,9 +136,12 @@ from app.plans import (
     PlanError,
     assert_can_activate,
     catalog_payload,
+    entitlements,
     paid_window,
     plan_status,
+    product_by_code,
 )
+from app.renewals import start_renewal_reminders
 from app.market import (
     apply_user_threshold,
     default_watch,
@@ -209,6 +219,25 @@ class SubscriberIn(BaseModel):
 
 class TestPlanIn(BaseModel):
     plan: str = Field(min_length=3, max_length=40)
+
+
+class InvoiceIn(BaseModel):
+    company: bool = False
+    nip: str | None = Field(default=None, max_length=20)
+    company_name: str | None = Field(default=None, max_length=200)
+    name: str | None = Field(default=None, max_length=200)
+    address: str | None = Field(default=None, max_length=300)
+    email: str | None = Field(default=None, max_length=254)
+
+
+class CheckoutIn(BaseModel):
+    product_code: str | None = Field(default=None, max_length=40)
+    teryt: str | None = Field(default=None, max_length=80)
+    invoice: InvoiceIn | None = None
+
+
+class ReportPdfIn(BaseModel):
+    teryt: str = Field(min_length=3, max_length=80)
 
 
 class InboundEmailIn(BaseModel):
@@ -316,6 +345,10 @@ def startup() -> None:
         start_plan_monitor()
     except Exception as exc:
         log.warning("Skan zmian planów nie wystartował: %s", exc)
+    try:
+        start_renewal_reminders()
+    except Exception as exc:
+        log.warning("Przypomnienia o końcu okresu nie wystartowały: %s", exc)
 
 
 @app.post("/api/auth/register")
@@ -499,24 +532,38 @@ def health():
 
 
 @app.post("/api/analyze")
-def analyze(body: AnalyzeIn):
+def analyze(
+    body: AnalyzeIn,
+    request: Request,
+    authorization: str | None = Header(default=None),
+):
     if not body.query and body.lon is None:
         raise HTTPException(status_code=400, detail="Podaj TERYT, obręb i numer albo współrzędne.")
     query = _normalize_parcel_id(body.query) if body.query else None
+    saved = _optional_subscriber(request, authorization)
     try:
         result = lookup(query=query, lon=body.lon, lat=body.lat)
     except AnalysisError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     if "candidates" in result:
         return result
+    _enforce_analysis_limit(saved, result.get("teryt"))
     wkt = result.pop("wkt")
     summary = summary_from_report(result)
     try:
         upsert_parcel(summary, result, wkt)
+        if saved and result.get("teryt"):
+            record_parcel_analysis(saved["id"], result["teryt"])
+    except HTTPException:
+        raise
     except Exception as exc:
         log.exception("Zapis działki nie powiódł się")
         raise HTTPException(status_code=503, detail=f"Analiza się udała, ale zapis do bazy nie: {exc}") from exc
-    return result
+    payload = dict(result)
+    if saved:
+        payload["entitlements"] = entitlements(saved)
+        payload["analyses_used"] = count_parcel_analyses(saved["id"])
+    return payload
 
 
 @app.get("/api/parcels")
@@ -641,7 +688,7 @@ def post_subscriber(body: SubscriberIn):
     if saved["inserted"]:
         message = (
             f"Adres został zapisany. Uruchomiono 7-dniowy okres próbny. {trial['message']} "
-            f"Próg rabatu to {threshold}%. Po trialu pierwszy miesiąc kosztuje 199 zł, potem 299 zł/mies."
+            f"Próg rabatu to {threshold}%. Po trialu konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start, Inwestor albo Pro."
         )
     else:
         message = (
@@ -681,12 +728,17 @@ def billing_config(request: Request):
 
 
 @app.post("/api/billing/checkout")
-def billing_checkout(request: Request):
+def billing_checkout(request: Request, body: CheckoutIn | None = None):
     user = current_user(request)
     if user is None:
         raise HTTPException(status_code=401, detail="Aby opłacić dostęp, należy się zalogować lub założyć konto.")
+    payload = body.model_dump() if body is not None else {}
+    if payload.get("invoice") is None:
+        payload.pop("invoice", None)
+    elif hasattr(body.invoice, "model_dump"):
+        payload["invoice"] = body.invoice.model_dump()
     try:
-        return start_checkout(user)
+        return start_checkout(user, payload)
     except BillingError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except HTTPException:
@@ -744,15 +796,20 @@ def subscription_test_plan(
         target = assert_can_activate(saved, body.plan)
     except PlanError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    started_at, ends_at = paid_window()
-    promo_used = True
+    product = product_by_code(target) or {}
+    days = int(product.get("period_days") or 30)
+    started_at, ends_at = paid_window(days=days)
+    promo_used = bool(product.get("promo"))
+    plan_code = product.get("plan_code") or target
+    billing_period = "year" if days >= 360 else "month"
     try:
         updated = activate_subscriber_plan(
             saved["id"],
-            target,
+            plan_code,
             started_at,
             ends_at,
-            promo_used=promo_used,
+            promo_used=promo_used or bool(saved.get("promo_used")),
+            billing_period=billing_period,
         )
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
@@ -812,10 +869,10 @@ def _discount_threshold(request: Request, authorization: str | None, min_discoun
 
 def _require_plan_alerts(saved: dict) -> dict:
     status = plan_status(saved)
-    if not status.get("alerts_enabled"):
+    if not entitlements(saved).get("alerts_plans"):
         raise HTTPException(
             status_code=403,
-            detail="Obserwowanie zmian planów wymaga aktywnego trialu albo abonamentu.",
+            detail="Obserwowanie zmian planów wymaga planu Start, Inwestor, Pro albo aktywnego trialu.",
         )
     return status
 
@@ -883,7 +940,13 @@ def plan_watches(request: Request, authorization: str | None = Header(default=No
         items = list_watches(saved["id"])
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
-    return {"items": items, "premium": bool(plan_status(saved).get("alerts_enabled"))}
+    ents = entitlements(saved)
+    return {
+        "items": items,
+        "premium": bool(ents.get("alerts_plans")),
+        "max_gminy": ents.get("max_gminy"),
+        "entitlements": ents,
+    }
 
 
 @app.post("/api/plan-watches")
@@ -921,6 +984,7 @@ def plan_watch_add(
             county = county or found["county"]
     if len(gmina) != 6:
         raise HTTPException(status_code=400, detail="Podaj gminę albo działkę z kodem TERYT.")
+    _enforce_gmina_limit(saved, gmina)
     known = gmina_by_teryt(gmina) or extra_gmina_stub(gmina, name=commune, county=county)
     try:
         watch = upsert_watch(
@@ -978,18 +1042,29 @@ def tenders(
     min_discount: float | None = Query(default=None, ge=0, le=100),
     authorization: str | None = Header(default=None),
 ):
+    saved = _optional_subscriber(request, authorization)
+    ents = entitlements(saved)
+    show_okazje = saved is None or bool(ents.get("tender_okazje"))
     wanted = (only_opportunities or "").strip().lower() in {"1", "true", "yes"}
+    if wanted and not show_okazje:
+        raise HTTPException(
+            status_code=403,
+            detail="Filtr okazji w przetargach jest dostępny od planu Start. Lista przetargów zostaje widoczna.",
+        )
     threshold = _discount_threshold(request, authorization, min_discount)
-    return tender_status(scope=scope, only_opportunities=wanted, min_discount=threshold)
+    payload = tender_status(scope=scope, only_opportunities=wanted, min_discount=threshold)
+    if not show_okazje:
+        payload = _hide_tender_okazje(payload)
+    payload["entitlements"] = {"tender_okazje": bool(show_okazje)}
+    return payload
 
 
 def _premium_subscriber(request: Request, authorization: str | None) -> dict:
     saved = _subscriber_from_request(request, authorization)
-    plan = plan_status(saved)
-    if not plan.get("active"):
+    if not entitlements(saved).get("market_listings"):
         raise HTTPException(
             status_code=403,
-            detail="Ogłoszenia z rynku są dostępne przy aktywnym okresie próbnym albo abonamencie.",
+            detail="Ogłoszenia z rynku są dostępne od planu Start albo w trakcie trialu.",
         )
     return saved
 
@@ -1096,6 +1171,7 @@ def market_watch_put(
             areas.append(text[:120])
     if not areas and saved.get("area"):
         areas = [saved["area"]]
+    _enforce_gmina_limit(saved, extra_areas=areas)
     watch = {
         "auto_alerts": bool(body.auto_alerts),
         "areas": areas,
@@ -1116,7 +1192,17 @@ def market_watch_put(
 
 
 @app.post("/api/listings/evaluate")
-def evaluate_listing(body: ListingEvaluateIn):
+def evaluate_listing(
+    body: ListingEvaluateIn,
+    request: Request,
+    authorization: str | None = Header(default=None),
+):
+    saved = _optional_subscriber(request, authorization)
+    if saved is not None and not entitlements(saved).get("listing_evaluation"):
+        raise HTTPException(
+            status_code=403,
+            detail="Ocena ogłoszenia prywatnego jest dostępna od planu Start albo w trakcie trialu.",
+        )
     items, fetch_note = _listings_from_input(body.url, body.text, body.title)
     if not items:
         raise HTTPException(
@@ -1261,11 +1347,10 @@ def inbound_listing(
 
 def _premium_inbound_subscriber(request: Request, authorization: str | None) -> dict:
     saved = _subscriber_from_request(request, authorization)
-    plan = plan_status(saved)
-    if not plan.get("active"):
+    if not entitlements(saved).get("inbound_email"):
         raise HTTPException(
             status_code=403,
-            detail="Adres do przekazywania alertów jest dostępny przy aktywnym okresie próbnym albo abonamencie.",
+            detail="Adres do przekazywania alertów jest dostępny w planie Inwestor, Pro albo w trakcie trialu.",
         )
     return saved
 
@@ -1777,17 +1862,96 @@ def _bearer(authorization: str | None) -> str:
 
 def _subscription_payload(saved: dict) -> dict:
     plan = plan_status(saved)
+    ents = entitlements(saved)
+    used = 0
+    try:
+        used = count_parcel_analyses(saved["id"])
+    except Exception:
+        used = 0
     return {
         "discount_threshold_pct": saved["discount_threshold_pct"],
         "area": saved["area"],
         "trial": trial_status(saved["trial_started_at"], saved["trial_ends_at"]),
         "plan": plan,
+        "entitlements": ents,
+        "analyses_used": used,
+        "analyses_limit": ents.get("parcel_analyses_monthly_limit"),
         "payments": {
             "mode": "paynow" if paynow_enabled() else "pending",
             "note": PAYMENTS_NOTE if paynow_enabled() else PAYMENTS_PENDING_NOTE,
         },
         "telegram": _telegram_view(saved),
+        "team": {
+            "available": bool(ents.get("team")),
+            "invites_ready": False,
+            "max_users": ents.get("team_max_users") or 1,
+            "message": "Zaproszenia do zespołu pojawią się wkrótce." if ents.get("team") else None,
+        },
     }
+
+
+def _enforce_analysis_limit(saved: dict | None, teryt: str | None) -> None:
+    if not saved or not teryt:
+        return
+    ents = entitlements(saved)
+    if ents.get("parcel_analyses_unlimited"):
+        return
+    if parcel_analysis_already_counted(saved["id"], teryt):
+        return
+    limit = int(ents.get("parcel_analyses_monthly_limit") or 0)
+    used = count_parcel_analyses(saved["id"])
+    if used >= limit:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"Plan Darmowy obejmuje {limit} analiz działek w miesiącu kalendarzowym. "
+                "Kolejną analizę odblokowuje plan Start albo wyższy."
+            ),
+        )
+
+
+def _enforce_gmina_limit(saved: dict, gmina: str | None = None, extra_areas: list[str] | None = None) -> None:
+    ents = entitlements(saved)
+    limit = ents.get("max_gminy")
+    if limit is None:
+        return
+    if not ents.get("alerts"):
+        raise HTTPException(
+            status_code=403,
+            detail="Alerty i obserwowane gminy są dostępne od planu Start albo w trakcie trialu.",
+        )
+    watched = list_watched_gminy(saved["id"])
+    keys = {item.strip().lower() for item in watched}
+    if gmina:
+        keys.add(gmina.strip().lower())
+    for area in extra_areas or []:
+        text = (area or "").strip().lower()
+        if text:
+            keys.add(text)
+    if len(keys) > int(limit):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Plan Start pozwala obserwować maksymalnie {limit} gminy. Więcej gmin jest w planie Inwestor.",
+        )
+
+
+def _hide_tender_okazje(payload: dict) -> dict:
+    hidden = dict(payload)
+    items = []
+    for item in payload.get("items") or []:
+        row = dict(item)
+        row["is_opportunity"] = None
+        row["discount_pct"] = None
+        row["rcn_median_per_m2"] = None
+        row["opportunity_threshold_pct"] = None
+        items.append(row)
+    hidden["items"] = items
+    stats = dict(payload.get("stats") or {})
+    stats["opportunities"] = 0
+    hidden["stats"] = stats
+    hidden["okazje_locked"] = True
+    hidden["okazje_lock_message"] = "Oznaczenia okazji RCN są dostępne od planu Start."
+    return hidden
 
 
 def _telegram_view(saved: dict) -> dict:
@@ -1818,6 +1982,56 @@ def index():
     html = html.replace("{{LEGAL_EMAIL}}", legal["email"])
     html = html.replace("{{LEGAL_IDENTITY}}", provider_identity_html(legal))
     return HTMLResponse(html)
+
+
+@app.get("/api/reports")
+def reports_list(request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Aby zobaczyć raporty PDF, należy się zalogować.")
+    try:
+        return {"items": list_parcel_reports(user["id"])}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+
+
+@app.post("/api/reports/pdf")
+def reports_pdf(body: ReportPdfIn, request: Request, authorization: str | None = Header(default=None)):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Aby pobrać raport PDF, należy się zalogować.")
+    saved = _optional_subscriber(request, authorization) or get_subscriber_for_user(user)
+    teryt = _normalize_parcel_id(body.teryt)
+    ents = entitlements(saved)
+    if ents.get("pdf_reports_unlimited"):
+        try:
+            item = fulfill_included_report(user, saved, teryt)
+        except BillingError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        return {"ok": True, "included": True, "report": item}
+    raise HTTPException(
+        status_code=402,
+        detail="Raport PDF działki kosztuje 39 zł brutto. Plan Pro zawiera raporty bez dodatkowej opłaty.",
+    )
+
+
+@app.get("/api/reports/{report_id}")
+def reports_download(report_id: int, request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Aby pobrać raport PDF, należy się zalogować.")
+    try:
+        item = get_parcel_report(report_id, user["id"])
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if item is None:
+        raise HTTPException(status_code=404, detail="Tego raportu nie ma na koncie.")
+    filename = f"raport-{item['teryt']}.pdf".replace("/", "-")
+    return Response(
+        content=item["pdf"],
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.get("/regulamin")
