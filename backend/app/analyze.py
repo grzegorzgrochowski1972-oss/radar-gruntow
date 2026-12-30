@@ -33,7 +33,7 @@ from app.services import (
 )
 from app.eziudp import discover_gmina_services, gmina_teryt_from_parcel
 from app.flip import estimate_subdivision_for_zoning, flip_account, parcel_verdict
-from app.valuation import build_valuation, group_transactions, zone_valuation, zone_weighted_estimate
+from app.valuation import build_valuation, customer_headline, group_transactions, zone_valuation, zone_weighted_estimate
 from app.zoning import (
     analyze_zoning,
     classify_point_against_zoning,
@@ -146,6 +146,8 @@ def _build(http, raw: dict) -> dict:
     zoning, zoning_source = _zoning(results["zoning"])
     sources.append(zoning_source)
     zone_rcn = _zone_rcn(http, geom, results["rcn"], zoning, raw.get("teryt") or "")
+    _attach_zone_class(valuation, zone_rcn)
+    headline = customer_headline(valuation, zone_rcn.get("estimate"))
     if zoning.get("available"):
         mpzp = _mpzp_from_zoning(mpzp, zoning)
         plan = _plan_from_zoning(plan, zoning)
@@ -188,6 +190,7 @@ def _build(http, raw: dict) -> dict:
         "zone_geojson": zoning_public.get("zone_geojson")
         or {"type": "FeatureCollection", "features": []},
         "zone_rcn": zone_rcn,
+        "headline": headline,
         "road": road,
         "neighbors": neighbors,
         "utilities": utilities,
@@ -408,6 +411,11 @@ def _zone_rcn(http, geom, rcn_result: dict, zoning: dict, teryt: str) -> dict:
         "building": _zone_public(building_val),
         "agricultural": _zone_public(farm_val),
         "classified": classified,
+        "zone_by_transaction": {
+            deal["transaction_id"]: deal.get("zone_class")
+            for deal in deals
+            if deal.get("transaction_id") and deal.get("zone_class")
+        },
         "note": (
             f"Sklasyfikowano {classified} transakcji RCN względem stref POG/MPZP. "
             "Mediana strefy jest gotowa dopiero przy co najmniej 5 porównywalnych sprzedażach "
@@ -420,6 +428,23 @@ def _zone_rcn(http, geom, rcn_result: dict, zoning: dict, teryt: str) -> dict:
     return payload
 
 
+def _spaced_int(value) -> str:
+    digits = str(int(value))
+    groups = []
+    while digits:
+        groups.append(digits[-3:])
+        digits = digits[:-3]
+    return " ".join(reversed(groups))
+
+
+def _attach_zone_class(valuation: dict, zone_rcn: dict) -> None:
+    mapping = zone_rcn.get("zone_by_transaction") or {}
+    for deal in valuation.get("deals") or []:
+        kind = mapping.get(deal.get("transaction_id"))
+        if kind:
+            deal["zone_class"] = kind
+
+
 def _zone_public(summary: dict) -> dict:
     ready = bool(summary.get("ready"))
     return {
@@ -428,6 +453,10 @@ def _zone_public(summary: dict) -> dict:
         "median_per_m2": summary.get("median_per_m2") if ready else None,
         "p25_per_m2": summary.get("p25_per_m2") if ready else None,
         "p75_per_m2": summary.get("p75_per_m2") if ready else None,
+        "p40_per_m2": summary.get("p40_per_m2") if ready else None,
+        "p60_per_m2": summary.get("p60_per_m2") if ready else None,
+        "value_p40": summary.get("value_p40") if ready else None,
+        "value_p60": summary.get("value_p60") if ready else None,
         "fallback": summary.get("fallback"),
         "empty_note": summary.get("empty_note"),
         "comps": summary.get("comps") or [],
@@ -597,7 +626,7 @@ def _osm(result: dict, geom) -> tuple[dict, dict, dict, dict]:
     }
     if access["dist_to_power_m"] is None:
         power_note = (
-            f"W pobliżu, w oknie około {radius_m} m od środka, nie przebiegają linie wysokiego, średniego ani niskiego napięcia ani kable energetyczne. "
+            f"W pobliżu, w oknie około {_spaced_int(radius_m)} m od środka, nie przebiegają linie wysokiego, średniego ani niskiego napięcia ani kable energetyczne. "
             "To nie jest pomiar do sieci GESUT — przyłącze niskiego napięcia często nie jest w OSM."
         )
     else:

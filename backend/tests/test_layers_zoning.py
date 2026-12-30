@@ -7,7 +7,7 @@ from shapely.geometry import box
 
 from app.eziudp import parse_eziudp_html, parse_eziudp_json
 from app.flip import estimate_subdivision_for_zoning, flip_account
-from app.valuation import built_up_or_urban, zone_valuation, zone_weighted_estimate
+from app.valuation import built_up_or_urban, customer_headline, zone_valuation, zone_weighted_estimate
 from app.wms_proxy import (
     make_white_transparent,
     reproject_bbox,
@@ -329,6 +329,27 @@ def test_zone_valuation_skips_built_up_and_falls_back_when_area_is_thin():
         },
     )
     assert estimate["value_low"] <= estimate["value_median"] <= estimate["value_high"]
+    headline = customer_headline(
+        {"ready": True, "value_median": 268140, "value_low": 70971, "value_high": 432960},
+        {"value_median": 482979, "value_low": 190266, "value_high": 870401, "value_p40": 300000, "value_p60": 400000},
+    )
+    assert headline["mode"] == "two_methods"
+    assert headline["low_tys"] == 268
+    assert headline["high_tys"] == 483
+    sparse = customer_headline(
+        {
+            "ready": True,
+            "value_median": 268140,
+            "value_low": 70971,
+            "value_high": 432960,
+            "value_p40": 180000,
+            "value_p60": 310000,
+        },
+        None,
+    )
+    assert sparse["sparse"] is True
+    assert sparse["value_low"] == 180000
+    assert sparse["value_high"] == 310000
 
 
 def test_single_zone_flip_behavior_stays_when_no_split():

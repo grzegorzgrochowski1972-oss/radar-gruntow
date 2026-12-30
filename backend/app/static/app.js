@@ -459,7 +459,7 @@ function soilBlock(soil, area) {
   const protectedText = soil.has_protected_soil_1_3 == null
     ? "brak danych"
     : soil.has_protected_soil_1_3 ? "tak — jest klasa I, II albo III" : "nie widać klas I–III w oznaczeniu konturu";
-  return `<p>Kontur: <strong>${escapeHtml(soil.raw || "brak danych")}</strong></p>
+  return `<p>Kontur: <strong>${escapeHtml(String(soil.raw || "brak danych").replace(/,\s*/g, ", "))}</strong></p>
     <p>Klasy: ${escapeHtml((soil.classes || []).join(", ") || "brak danych")}</p>
     <p>Grunty chronione I–III: <strong>${protectedText}</strong></p>
     <p class="note">Grupa rejestrowa: ${escapeHtml(area.registry_group || "brak danych")}. Powierzchnia ewidencyjna bywa zaokrąglona do ara i może różnić się od geometrii.</p>`;
@@ -1845,6 +1845,21 @@ function currentListFilters() {
 }
 
 function valuationHero(valuation, report) {
+  const headline = report && report.headline;
+  if (headline && headline.mode === "two_methods") {
+    return `<div class="estimate">
+      <small>Szacowana wartość</small>
+      <strong>ok. ${headline.low_tys}–${headline.high_tys} tys. zł</strong>
+      <div class="range">ostrożnie ${money.format(headline.conservative)} zł · z planem ${money.format(headline.optimistic)} zł</div>
+    </div>`;
+  }
+  if (headline && headline.mode === "single") {
+    return `<div class="estimate">
+      <small>Szacowana wartość</small>
+      <strong>${money.format(headline.value_median)} zł</strong>
+      <div class="range">widełki ${money.format(headline.value_low)}–${money.format(headline.value_high)} zł${headline.sparse ? " · dane rzadkie" : ""}</div>
+    </div>`;
+  }
   const zone = report && report.zone_rcn && report.zone_rcn.estimate;
   if (zone && zone.value_median != null) {
     return `<div class="estimate">
@@ -1873,8 +1888,11 @@ function valuationDetails(valuation, report) {
   const zoneGap = zone && valuation && valuation.value_median
     ? Math.abs(zone.value_median - valuation.value_median) / valuation.value_median
     : 0;
-  const zoneBand = zone
-    ? `<p>Szacowana wartość (wg przeznaczenia terenu): ${money.format(zone.value_median)} zł. Widełki tej wyceny: ${money.format(zone.value_low)}–${money.format(zone.value_high)} zł. Kontrola całej działki: ${valuation && valuation.value_median != null ? money.format(valuation.value_median) + " zł" : "brak danych"}.</p>${zoneGap > 0.4 ? "<p>Wycena według przeznaczenia terenu różni się od wyceny całej działki o ponad 40%. Działka łączy grunt budowlany i rolny, a te grunty sprzedają się po innych stawkach.</p>" : ""}`
+  const headline = report && report.headline;
+  const zoneBand = headline && headline.mode === "two_methods"
+    ? `<p>Szacowana wartość: ok. ${headline.low_tys}–${headline.high_tys} tys. zł. ${escapeHtml(headline.note || "")}</p><p>Szczegóły rozrzutu: wycena według przeznaczenia ${money.format(zone.value_low)}–${money.format(zone.value_high)} zł.</p>`
+    : zone
+    ? `<p>Szacowana wartość (wg przeznaczenia terenu): ${money.format(zone.value_median)} zł. Widełki tej wyceny: ${money.format(zone.value_low)}–${money.format(zone.value_high)} zł.</p>`
     : "";
   const rows = deals.slice(0, 12).map((deal) => `<tr>
       <td>${escapeHtml(deal.date || "")}</td>
