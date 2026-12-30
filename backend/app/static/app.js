@@ -50,6 +50,7 @@ let parcelZoneCount = 0;
 let parcelFetchController = null;
 let parcelFetchSeq = 0;
 let parcelSearchBusy = false;
+let regionsPayload = null;
 let progressTimer = 0;
 let progressHideTimer = 0;
 let progressValue = 0;
@@ -150,6 +151,7 @@ bindMarketPanel();
 bindPlansPanel();
 loadMarketWatch();
 bindPlanChangesPanel();
+loadRegions();
 loadPlansCatalog();
 loadBillingConfig();
 if (new URLSearchParams(window.location.search).get("cennik") === "1") {
@@ -3071,6 +3073,7 @@ async function loadPlanGminy() {
     const response = await fetch("/api/plan-gminy");
     const payload = await readApiJson(response, "Nie udało się odczytać listy gmin.");
     planGminy = payload.items || [];
+    if (payload.regions) regionsPayload = payload.regions;
   } catch {
     planGminy = [];
   }
@@ -3078,17 +3081,34 @@ async function loadPlanGminy() {
   return planGminy;
 }
 
+function planGminaOptionLabel(item) {
+  const label = item.label || item.name;
+  if (item.county && !String(label).includes(item.county)) return `${label} · ${item.county}`;
+  return label;
+}
+
 function fillGminaSelects() {
+  fillRegionPickers();
   const county = (document.getElementById("plan-filter-county") || {}).value || "";
+  const watchPowiat = (document.getElementById("plan-watch-powiat") || {}).value || "";
+  const watchSearch = ((document.getElementById("plan-watch-gmina-search") || {}).value || "").trim().toLowerCase();
+  const filterSearch = ((document.getElementById("plan-filter-gmina-search") || {}).value || "").trim().toLowerCase();
   const watchOptions = planGminy
-    .map((item) => `<option value="${escapeAttr(item.teryt)}">${escapeHtml(item.name)} · ${escapeHtml(item.county || "")}</option>`)
+    .filter((item) => !watchPowiat || item.county === watchPowiat)
+    .filter((item) => !watchSearch || `${item.name} ${item.label || ""}`.toLowerCase().includes(watchSearch))
+    .map((item) => `<option value="${escapeAttr(item.teryt)}">${escapeHtml(planGminaOptionLabel(item))}</option>`)
     .join("");
   const filterOptions = planGminy
     .filter((item) => !county || item.county === county)
-    .map((item) => `<option value="${escapeAttr(item.teryt)}">${escapeHtml(item.name)} · ${escapeHtml(item.county || "")}</option>`)
+    .filter((item) => !filterSearch || `${item.name} ${item.label || ""}`.toLowerCase().includes(filterSearch))
+    .map((item) => `<option value="${escapeAttr(item.teryt)}">${escapeHtml(planGminaOptionLabel(item))}</option>`)
     .join("");
   const watch = document.getElementById("plan-watch-gmina");
-  if (watch) watch.innerHTML = `<option value="">wybierz gminę</option>${watchOptions}`;
+  if (watch) {
+    const previous = watch.value;
+    watch.innerHTML = `<option value="">wybierz gminę</option>${watchOptions}`;
+    if ([...watch.options].some((option) => option.value === previous)) watch.value = previous;
+  }
   const filter = document.getElementById("plan-filter-gmina");
   if (filter) {
     const previous = filter.value;
@@ -3729,6 +3749,107 @@ function optionalNumber(value) {
   const number = Number(text);
   return Number.isFinite(number) ? number : null;
 }
+
+async function loadRegions() {
+  if (regionsPayload) {
+    fillRegionPickers();
+    return regionsPayload;
+  }
+  try {
+    const response = await fetch("/api/regions");
+    regionsPayload = await readApiJson(response, "Nie udało się odczytać listy powiatów i gmin.");
+  } catch {
+    regionsPayload = { powiaty: [] };
+  }
+  fillRegionPickers();
+  return regionsPayload;
+}
+
+function fillRegionPickers() {
+  const powiaty = (regionsPayload && regionsPayload.powiaty) || [];
+  fillPowiatSelect(document.getElementById("subscribe-powiat"), "całe województwo mazowieckie", powiaty);
+  fillPowiatSelect(document.getElementById("market-powiat"), "wybierz powiat", powiaty);
+  fillPowiatSelect(document.getElementById("market-filter-powiat"), "wszystkie", powiaty);
+  fillPowiatSelect(document.getElementById("plan-watch-powiat"), "wybierz powiat", powiaty);
+  fillPowiatSelect(document.getElementById("plan-filter-county"), "wszystkie", powiaty);
+  fillNamedGminaSelect("subscribe-gmina", "subscribe-powiat", "subscribe-gmina-search", "wszystkie gminy powiatu");
+  fillNamedGminaSelect("market-gmina", "market-powiat", "market-gmina-search", "cały powiat");
+  fillNamedGminaSelect("market-filter-gmina", "market-filter-powiat", "market-filter-gmina-search", "wszystkie");
+  syncSubscribeArea();
+}
+
+function fillPowiatSelect(select, emptyLabel, powiaty) {
+  if (!select) return;
+  const previous = select.value;
+  const options = powiaty
+    .map((item) => `<option value="${escapeAttr(item.name)}">${escapeHtml(item.label || item.name)}</option>`)
+    .join("");
+  select.innerHTML = `<option value="">${escapeHtml(emptyLabel)}</option>${options}`;
+  if ([...select.options].some((option) => option.value === previous)) select.value = previous;
+}
+
+function fillNamedGminaSelect(selectId, powiatId, searchId, emptyLabel) {
+  const select = document.getElementById(selectId);
+  if (!select) return;
+  const powiat = (document.getElementById(powiatId) || {}).value || "";
+  const search = ((document.getElementById(searchId) || {}).value || "").trim().toLowerCase();
+  const previous = select.value;
+  const gminy = [];
+  for (const item of (regionsPayload && regionsPayload.powiaty) || []) {
+    if (powiat && item.name !== powiat) continue;
+    for (const gmina of item.gminy || []) gminy.push(gmina);
+  }
+  const options = gminy
+    .filter((item) => !search || `${item.name} ${item.label || ""}`.toLowerCase().includes(search))
+    .map((item) => `<option value="${escapeAttr(item.name)}">${escapeHtml(item.label || item.name)}</option>`)
+    .join("");
+  select.innerHTML = `<option value="">${escapeHtml(emptyLabel)}</option>${options}`;
+  if ([...select.options].some((option) => option.value === previous)) select.value = previous;
+}
+
+function syncSubscribeArea() {
+  const hidden = document.getElementById("subscribe-area");
+  if (!hidden) return;
+  const gmina = (document.getElementById("subscribe-gmina") || {}).value || "";
+  const powiat = (document.getElementById("subscribe-powiat") || {}).value || "";
+  hidden.value = gmina || (powiat ? `powiat ${powiat}` : "");
+}
+
+function bindRegionPickers() {
+  const pairs = [
+    ["subscribe-powiat", "subscribe-gmina-search", fillRegionPickers],
+    ["subscribe-gmina", null, syncSubscribeArea],
+    ["market-powiat", "market-gmina-search", fillRegionPickers],
+    ["market-filter-powiat", "market-filter-gmina-search", fillRegionPickers],
+    ["plan-watch-powiat", "plan-watch-gmina-search", fillGminaSelects],
+    ["plan-filter-county", "plan-filter-gmina-search", fillGminaSelects],
+  ];
+  pairs.forEach(([selectId, searchId, handler]) => {
+    const select = document.getElementById(selectId);
+    if (select) select.addEventListener("change", handler);
+    const search = searchId ? document.getElementById(searchId) : null;
+    if (search) search.addEventListener("input", handler);
+  });
+  const addBtn = document.getElementById("market-area-add");
+  if (addBtn) {
+    addBtn.addEventListener("click", () => {
+      const field = document.getElementById("market-areas");
+      if (!field) return;
+      const gmina = (document.getElementById("market-gmina") || {}).value || "";
+      const powiat = (document.getElementById("market-powiat") || {}).value || "";
+      const label = gmina || (powiat ? `powiat ${powiat}` : "");
+      if (!label) return;
+      const current = String(field.value || "")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+      if (!current.some((item) => item.toLowerCase() === label.toLowerCase())) current.push(label);
+      field.value = current.join(", ");
+    });
+  }
+}
+
+bindRegionPickers();
 
 function detailText(detail) {
   if (!detail) return "";

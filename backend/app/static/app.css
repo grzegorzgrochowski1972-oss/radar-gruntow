@@ -28,7 +28,9 @@ body {
   font-family: var(--sans);
   font-size: 14px;
 }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
+.region-picker { display: grid; gap: 8px; margin: 0 0 8px; }
+.region-picker input, .region-picker select, #plan-filter-gmina-search, #market-filter-gmina-search { width: 100%; }
 button { cursor: pointer; }
 button:disabled { opacity: 0.6; cursor: progress; }
 a { color: var(--accent-2); text-decoration: none; }

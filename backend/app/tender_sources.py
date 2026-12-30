@@ -7,6 +7,8 @@ a nie konkretną działkę, chyba że ogłoszenie samo ich nie podaje.
 
 from __future__ import annotations
 
+from app.bip_registry import generated_tender_sources
+
 # platform:
 #   html      — lista odnośników albo kart HTML
 #   rss       — kanał RSS/Atom
@@ -19,7 +21,7 @@ from __future__ import annotations
 #   kowr      — harmonogram PDF OT Warszawa
 #   gov_list  — lista ogłoszeń na gov.pl / samorzad.gov.pl
 
-SOURCES: list[dict] = [
+CORE_SOURCES: list[dict] = [
     # --- KOWR i sprzedawcy krajowi ---
     {
         "id": "kowr-ot-warszawa",
@@ -330,7 +332,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "grójecki",
         "gmina": "Warka",
-        "teryt_gmina": "1406103",
+        "teryt_gmina": "1406113",
         "note": "bip.warka.pl przekierowuje na portal miasta.",
     },
     {
@@ -340,7 +342,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "grójecki",
         "gmina": "Warka",
-        "teryt_gmina": "1406103",
+        "teryt_gmina": "1406113",
         "note": "Archiwalna lista sprzedaży nieruchomości gminy Warka.",
     },
     {
@@ -370,7 +372,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "pruszkowski",
         "gmina": "Piastów",
-        "teryt_gmina": "1421031",
+        "teryt_gmina": "1421011",
         "note": "Ogłoszenia miasta Piastowa.",
     },
     {
@@ -381,7 +383,7 @@ SOURCES: list[dict] = [
         "menu_id": None,
         "powiat": "pruszkowski",
         "gmina": "Brwinów",
-        "teryt_gmina": "1421013",
+        "teryt_gmina": "1421033",
         "note": "BIP Brwinowa jest aplikacją JS. Bez znanego identyfikatora menu zostaje odczyt HTML i odnośnik.",
     },
     {
@@ -463,7 +465,7 @@ SOURCES: list[dict] = [
         "menu_id": 5444,
         "powiat": "warszawski zachodni",
         "gmina": "Izabelin",
-        "teryt_gmina": "1432012",
+        "teryt_gmina": "1432022",
         "note": "API BIP działu nieruchomości.",
     },
     {
@@ -473,7 +475,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "warszawski zachodni",
         "gmina": "Leszno",
-        "teryt_gmina": "1432022",
+        "teryt_gmina": "1432042",
         "note": "BIP gminy Leszno koło Kampinosu, nie miasta Leszna.",
     },
     {
@@ -483,7 +485,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "warszawski zachodni",
         "gmina": "Błonie",
-        "teryt_gmina": "1432033",
+        "teryt_gmina": "1432013",
         "note": "Ogłoszenia przetargów gminy Błonie.",
     },
     {
@@ -493,7 +495,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "warszawski zachodni",
         "gmina": "Kampinos",
-        "teryt_gmina": "1432042",
+        "teryt_gmina": "1432032",
         "note": "BIP gminy Kampinos.",
     },
     {
@@ -544,7 +546,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "grodziski",
         "gmina": "Jaktorów",
-        "teryt_gmina": "1405032",
+        "teryt_gmina": "1405052",
         "note": "Przetargi na sprzedaż nieruchomości gminnych.",
     },
     {
@@ -554,7 +556,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "grodziski",
         "gmina": "Żabia Wola",
-        "teryt_gmina": "1405052",
+        "teryt_gmina": "1405062",
         "note": "BIP gminy Żabia Wola. bip.zabiawola.pl nie zestawił połączenia TLS.",
     },
     {
@@ -564,7 +566,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "grodziski",
         "gmina": "Baranów",
-        "teryt_gmina": "1405062",
+        "teryt_gmina": "1405032",
         "note": "BIP gminy Baranów.",
     },
     {
@@ -584,7 +586,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "otwocki",
         "gmina": "Otwock",
-        "teryt_gmina": "1417011",
+        "teryt_gmina": "1417021",
         "note": "BIP miasta Otwocka.",
     },
     {
@@ -594,7 +596,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "otwocki",
         "gmina": "Józefów",
-        "teryt_gmina": "1417021",
+        "teryt_gmina": "1417011",
         "note": "Lista przetargów na działki miasta Józefowa. bip.jozefow.pl nie zestawił TLS.",
     },
     {
@@ -604,7 +606,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "otwocki",
         "gmina": "Karczew",
-        "teryt_gmina": "1417033",
+        "teryt_gmina": "1417043",
         "note": "BIP miasta Karczew.",
     },
     {
@@ -614,7 +616,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "otwocki",
         "gmina": "Celestynów",
-        "teryt_gmina": "1417042",
+        "teryt_gmina": "1417032",
         "note": "BIP bip.celestynow.pl ma niepełny łańcuch certyfikatu.",
     },
     {
@@ -625,7 +627,7 @@ SOURCES: list[dict] = [
         "menu_id": 7046,
         "powiat": "otwocki",
         "gmina": "Wiązowna",
-        "teryt_gmina": "1417052",
+        "teryt_gmina": "1417082",
         "note": "API BIP listy nieruchomości. Dzierżawa jest pomijana.",
     },
     {
@@ -635,7 +637,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "otwocki",
         "gmina": "Kołbiel",
-        "teryt_gmina": "1417062",
+        "teryt_gmina": "1417052",
         "note": "BIP Kołbieli. bip.kolbiel.pl zwrócił HTTP 403.",
     },
     {
@@ -645,7 +647,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "otwocki",
         "gmina": "Osieck",
-        "teryt_gmina": "1417072",
+        "teryt_gmina": "1417063",
         "note": "BIP gminy Osieck na bip.gov.pl.",
     },
     {
@@ -655,7 +657,7 @@ SOURCES: list[dict] = [
         "platform": "html",
         "powiat": "otwocki",
         "gmina": "Sobienie-Jeziory",
-        "teryt_gmina": "1417082",
+        "teryt_gmina": "1417072",
         "note": "BIP gminy Sobienie-Jeziory.",
     },
     {
@@ -739,6 +741,52 @@ SOURCES: list[dict] = [
 ]
 
 
+def _merge_sources() -> list[dict]:
+    merged = []
+    seen_ids = set()
+    seen_urls = set()
+    covered_gminy = set()
+    covered_starostwa = set()
+    for source in CORE_SOURCES:
+        item = dict(source)
+        item.setdefault("enabled", True)
+        merged.append(item)
+        seen_ids.add(item["id"])
+        seen_urls.add((item.get("url") or "").rstrip("/").lower())
+        teryt = "".join(ch for ch in str(item.get("teryt_gmina") or "") if ch.isdigit())[:6]
+        if teryt:
+            covered_gminy.add(teryt)
+        elif item.get("powiat") and not item.get("gmina"):
+            covered_starostwa.add(str(item.get("powiat") or "").lower())
+    for source in generated_tender_sources():
+        url_key = (source.get("url") or "").rstrip("/").lower()
+        teryt = "".join(ch for ch in str(source.get("teryt_gmina") or "") if ch.isdigit())[:6]
+        if source["id"] in seen_ids:
+            continue
+        if url_key and url_key in seen_urls and not source.get("generated"):
+            continue
+        if source.get("gmina") and teryt in covered_gminy:
+            continue
+        if not source.get("gmina") and str(source.get("powiat") or "").lower() in covered_starostwa:
+            continue
+        merged.append(source)
+        seen_ids.add(source["id"])
+        if url_key:
+            seen_urls.add(url_key)
+        if teryt:
+            covered_gminy.add(teryt)
+        elif source.get("powiat"):
+            covered_starostwa.add(str(source.get("powiat") or "").lower())
+    return merged
+
+
+SOURCES: list[dict] = _merge_sources()
+
+
+def enabled_sources() -> list[dict]:
+    return [item for item in SOURCES if item.get("enabled", True) and str(item.get("url") or "").startswith("http")]
+
+
 def public_links() -> list[dict]:
     links = [
         {
@@ -769,14 +817,18 @@ def public_links() -> list[dict]:
     ]
     seen = {item["url"] for item in links}
     for source in SOURCES:
-        if source["url"] in seen:
+        url = source.get("url") or ""
+        if not url.startswith("http") or url in seen:
             continue
         seen.add(source["url"])
+        note = source.get("note") or "Źródło publiczne. Pozycja trafia na listę tylko po odczycie ogłoszenia."
+        if not source.get("enabled", True):
+            note = source.get("disabled_reason") or note
         links.append(
             {
                 "title": source["name"],
                 "url": source["url"],
-                "note": source.get("note") or "Źródło publiczne. Pozycja trafia na listę tylko po odczycie ogłoszenia.",
+                "note": note,
             }
         )
     return links
