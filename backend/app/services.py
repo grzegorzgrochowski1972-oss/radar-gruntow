@@ -588,7 +588,17 @@ def osm_to_metric(payload: dict) -> dict:
     return {"roads": roads, "buildings": buildings, "power": power}
 
 
+RCN_PAGE_SIZE = 100
+RCN_MAX_PAGES = 20
+RCN_FETCH_BUDGET_S = 90.0
+
+
 def fetch_rcn(http: httpx.Client, parcel_geom) -> tuple[list[dict], str | None]:
+    features, error, _meta = fetch_rcn_with_meta(http, parcel_geom)
+    return features, error
+
+
+def fetch_rcn_with_meta(http: httpx.Client, parcel_geom) -> tuple[list[dict], str | None, dict]:
     minx, miny, maxx, maxy = parcel_geom.bounds
     radius = RCN_RADIUS_M
     # Usługa podaje współrzędne jako (północ, wschód), nie (wschód, północ).
@@ -598,26 +608,60 @@ def fetch_rcn(http: httpx.Client, parcel_geom) -> tuple[list[dict], str | None]:
     )
     url = (
         f"{RCN_WFS}?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature"
-        f"&TYPENAMES=ms:dzialki&COUNT=100&SRSNAME=urn:ogc:def:crs:EPSG::2180"
+        f"&TYPENAMES=ms:dzialki&COUNT={RCN_PAGE_SIZE}&SRSNAME=urn:ogc:def:crs:EPSG::2180"
         f"&BBOX={quote(bbox, safe=',:')}"
     )
     features: list[dict] = []
     error = None
-    for _ in range(5):
+    pages = 0
+    matched = None
+    capped = False
+    started = time.monotonic()
+    for _ in range(RCN_MAX_PAGES):
+        if time.monotonic() - started > RCN_FETCH_BUDGET_S:
+            capped = True
+            error = error or "Przekroczono czas pobierania RCN."
+            break
         try:
             response = http.get(url, timeout=45)
             response.raise_for_status()
         except Exception as exc:
             error = str(exc)
+            capped = bool(features)
             break
+        pages += 1
+        if matched is None:
+            matched = _rcn_number_matched(response.text)
         batch, nxt = parse_rcn_feature_collection(response.text)
         features.extend(batch)
-        if not nxt or len(batch) < 100:
+        if not nxt or not batch:
             break
         url = nxt
+    else:
+        capped = True
+    if matched is not None and len(features) < matched:
+        capped = True
+    meta = {
+        "records": len(features),
+        "pages": pages,
+        "matched": matched,
+        "capped": capped,
+        "page_size": RCN_PAGE_SIZE,
+        "max_pages": RCN_MAX_PAGES,
+    }
     if not features and error:
-        return [], error
-    return features, error
+        return [], error, meta
+    return features, error, meta
+
+
+def _rcn_number_matched(xml: str) -> int | None:
+    match = re.search(r'numberMatched="(\d+)"', xml or "")
+    if not match:
+        return None
+    try:
+        return int(match.group(1))
+    except ValueError:
+        return None
 
 
 def to_geojson(geom_2180, properties: dict) -> dict:

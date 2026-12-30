@@ -195,7 +195,7 @@ def build_valuation(
         if summary["p75_per_m2"] / summary["p25_per_m2"] >= 4:
             summary["spread_note"] = (
                 "Rozrzut stawek jest bardzo duży. Mediana jest wrażliwa na pojedyncze transakcje — "
-                "patrz na tabelę, nie tylko na jedną liczbę."
+                "warto zestawić ją z najbliższymi sprzedażami, nie tylko z jedną liczbą."
             )
     return summary
 

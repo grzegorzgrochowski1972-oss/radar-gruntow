@@ -25,7 +25,7 @@ from app.services import (
     fetch_osm,
     fetch_parcel,
     fetch_plan_ogolny,
-    fetch_rcn,
+    fetch_rcn_with_meta,
     kiut_note,
     osm_to_metric,
     sample_lonlat,
@@ -105,7 +105,7 @@ def _build(http, raw: dict) -> dict:
         "flood": lambda: fetch_flood_points(http, sample_lonlat(geom_4326)),
         "natura": lambda: fetch_natura(http, geom_4326),
         "osm": lambda: fetch_osm(http, lat, lon),
-        "rcn": lambda: fetch_rcn(http, geom),
+        "rcn": lambda: fetch_rcn_with_meta(http, geom),
         "zoning": lambda: analyze_zoning(geom, parcel_teryt=raw.get("teryt") or "", http=http),
     }
     results = {}
@@ -357,7 +357,7 @@ def _zone_rcn(http, geom, rcn_result: dict, zoning: dict, teryt: str) -> dict:
     }
     if not zoning.get("available") or not rcn_result.get("ok"):
         return empty
-    features, error = rcn_result["value"]
+    features, error, _meta = _rcn_parts(rcn_result["value"])
     if error and not features:
         empty["note"] = f"Nie sklasyfikowano RCN: {error}"
         return empty
@@ -611,7 +611,7 @@ def _valuation(result: dict, geom, soil: dict) -> tuple[dict, dict]:
         valuation["ready"] = False
         valuation["empty_note"] = f"Nie pobrano RCN: {result['error']}"
         return valuation, {"id": "rcn", "name": "RCN — ceny transakcyjne", "status": "error", "detail": result["error"]}
-    features, error = result["value"]
+    features, error, meta = _rcn_parts(result["value"])
     if not features and error:
         valuation = build_valuation([], area_m2=area, area_source=area_source, today=date.today(), months=RCN_MONTHS, radius_m=RCN_RADIUS_M)
         valuation["ready"] = False
@@ -626,9 +626,30 @@ def _valuation(result: dict, geom, soil: dict) -> tuple[dict, dict]:
         months=RCN_MONTHS,
         radius_m=RCN_RADIUS_M,
     )
+    valuation["rcn_records"] = meta.get("records", len(features))
+    valuation["rcn_pages"] = meta.get("pages")
+    valuation["rcn_matched"] = meta.get("matched")
+    valuation["rcn_capped"] = bool(meta.get("capped"))
+    valuation["grouped_deals"] = len(deals)
     detail = (
-        f"Pobrano {len(features)} rekordów działek z WFS, po złożeniu transakcji "
-        f"w promieniu {int(RCN_RADIUS_M)} m zostało {len(deals)}. "
-        "Oś współrzędnych usługi jest zamieniona względem ULDK i jest poprawiana przed liczeniem odległości."
+        f"Pobrano {len(features)} rekordów działek z rejestru, po złożeniu transakcji "
+        f"w promieniu {int(RCN_RADIUS_M)} m zostało {len(deals)}."
     )
+    if meta.get("capped"):
+        matched = meta.get("matched")
+        detail += (
+            f" Próbka została ograniczona"
+            + (f" (usługa zgłosiła {matched} obiektów)" if matched else "")
+            + "."
+        )
     return valuation, {"id": "rcn", "name": "RCN — ceny transakcyjne", "status": "ok", "detail": detail}
+
+
+def _rcn_parts(value) -> tuple[list, str | None, dict]:
+    if not value:
+        return [], None, {}
+    if len(value) == 3:
+        features, error, meta = value
+        return features or [], error, meta or {}
+    features, error = value
+    return features or [], error, {"records": len(features or []), "capped": len(features or []) >= 500}

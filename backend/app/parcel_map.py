@@ -7,7 +7,7 @@ import logging
 import os
 
 import httpx
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from pyproj import Transformer
 from shapely.geometry import MultiPolygon, Polygon, shape
 from shapely.ops import transform as shp_transform
@@ -19,26 +19,40 @@ log = logging.getLogger(__name__)
 ORTO_WMS = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution"
 TO_2180 = Transformer.from_crs(4326, 2180, always_xy=True)
 MAP_WIDTH = 980
-MAP_HEIGHT = 620
+MAP_HEIGHT = 560
+LEGEND_HEIGHT = 118
 PAD_RATIO = 0.28
+FONT_PATH = os.path.join(os.path.dirname(__file__), "fonts", "DejaVuSans.ttf")
+FONT_BOLD_PATH = os.path.join(os.path.dirname(__file__), "fonts", "DejaVuSans-Bold.ttf")
 
 ZONE_FILL = {
-    "building": (46, 125, 90, 90),
-    "non_building": (196, 154, 58, 80),
-    "road": (90, 90, 90, 90),
-    "ouz": (40, 110, 170, 70),
+    "building": (46, 125, 90, 110),
+    "non_building": (196, 154, 58, 110),
+    "road": (90, 90, 90, 120),
+    "ouz": (40, 110, 170, 90),
+}
+ZONE_LABELS = {
+    "building": "strefa budowlana",
+    "non_building": "strefa rolna / niebudowlana",
+    "road": "droga",
+    "ouz": "OUZ",
 }
 
 
 def render_parcel_map(report: dict) -> bytes | None:
-    """Zwraca PNG z obrysem działki. None, gdy nie ma geometrii albo rysunek się nie udał."""
+    png, _basemap = render_parcel_map_with_meta(report)
+    return png
+
+
+def render_parcel_map_with_meta(report: dict) -> tuple[bytes | None, bool]:
+    """Zwraca PNG z obrysem działki, legendą, skalą i strzałką północy."""
     try:
         geom_4326 = _parcel_geometry(report)
         if geom_4326 is None:
-            return None
+            return None, False
         geom_2180 = shp_transform(TO_2180.transform, geom_4326)
         if geom_2180.is_empty:
-            return None
+            return None, False
         bounds = _padded_bounds(geom_2180.bounds)
         skip_wms = os.environ.get("PARCEL_PDF_SKIP_WMS", "").strip() in {"1", "true", "yes"}
         basemap = None if skip_wms else _fetch_basemap(bounds)
@@ -48,13 +62,17 @@ def render_parcel_map(report: dict) -> bytes | None:
         draw = ImageDraw.Draw(overlay, "RGBA")
         _draw_zones(draw, report, bounds, canvas.size)
         _draw_polygon(draw, geom_2180, bounds, canvas.size, outline=(180, 32, 32, 255), width=4)
+        _draw_parcel_label(draw, geom_2180, bounds, canvas.size, report)
         composed = Image.alpha_composite(canvas, overlay).convert("RGB")
+        _draw_north(composed)
+        _draw_scale(composed, bounds)
+        framed = _with_legend(composed, report)
         buf = io.BytesIO()
-        composed.save(buf, format="PNG", optimize=True)
-        return buf.getvalue()
+        framed.save(buf, format="PNG", optimize=True)
+        return buf.getvalue(), basemap is not None
     except Exception as exc:
         log.info("Mapa działki do PDF pominięta: %s", exc)
-        return None
+        return None, False
 
 
 def _parcel_geometry(report: dict):
@@ -80,7 +98,6 @@ def _padded_bounds(bounds: tuple[float, float, float, float]) -> tuple[float, fl
     height = max(maxy - miny, 40.0)
     pad_x = width * PAD_RATIO
     pad_y = height * PAD_RATIO
-    # Dopasowanie do proporcji rysunku, żeby działka nie była rozciągnięta.
     target = MAP_WIDTH / MAP_HEIGHT
     cx = (minx + maxx) / 2
     cy = (miny + maxy) / 2
@@ -192,6 +209,88 @@ def _draw_polygon(draw, geom, bounds, size, *, fill=None, outline=None, width: i
             hole = [_project(x, y, bounds, size) for x, y in ring.coords]
             if len(hole) >= 3:
                 draw.polygon(hole, fill=(0, 0, 0, 0), outline=outline)
+
+
+def _draw_parcel_label(draw, geom, bounds, size, report: dict) -> None:
+    label = str(report.get("parcel_number") or "").strip()
+    if not label:
+        return
+    cx, cy = geom.centroid.x, geom.centroid.y
+    px, py = _project(cx, cy, bounds, size)
+    font = _font(22, bold=True)
+    text = f"dz. {label}"
+    bbox = draw.textbbox((0, 0), text, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    x0, y0 = px - tw / 2 - 6, py - th / 2 - 4
+    draw.rounded_rectangle((x0, y0, x0 + tw + 12, y0 + th + 8), radius=4, fill=(255, 255, 255, 220))
+    draw.text((px - tw / 2, py - th / 2 - 1), text, font=font, fill=(120, 20, 20, 255))
+
+
+def _draw_north(image: Image.Image) -> None:
+    draw = ImageDraw.Draw(image)
+    x, y = image.size[0] - 42, 28
+    draw.polygon([(x, y - 16), (x - 9, y + 12), (x + 9, y + 12)], fill=(30, 30, 30))
+    draw.polygon([(x, y - 16), (x - 9, y + 12), (x, y + 4)], fill=(180, 32, 32))
+    font = _font(16, bold=True)
+    draw.text((x - 6, y + 14), "N", font=font, fill=(20, 20, 20))
+
+
+def _draw_scale(image: Image.Image, bounds) -> None:
+    minx, _miny, maxx, _maxy = bounds
+    metres_per_px = (maxx - minx) / max(image.size[0] - 1, 1)
+    target_m = 50
+    for candidate in (20, 25, 50, 100, 150, 200, 250, 500):
+        if candidate / metres_per_px <= image.size[0] * 0.28:
+            target_m = candidate
+    bar_px = max(40, int(round(target_m / metres_per_px)))
+    draw = ImageDraw.Draw(image)
+    x0, y0 = 24, image.size[1] - 28
+    draw.rectangle((x0 - 8, y0 - 22, x0 + bar_px + 8, y0 + 12), fill=(255, 255, 255))
+    draw.line((x0, y0, x0 + bar_px, y0), fill=(20, 20, 20), width=4)
+    draw.line((x0, y0 - 6, x0, y0 + 6), fill=(20, 20, 20), width=3)
+    draw.line((x0 + bar_px, y0 - 6, x0 + bar_px, y0 + 6), fill=(20, 20, 20), width=3)
+    label = f"{target_m} m".replace(" ", "\u00a0")
+    if target_m >= 1000:
+        label = f"{target_m // 1000}\u00a0km"
+    font = _font(15, bold=True)
+    draw.text((x0, y0 - 20), label, font=font, fill=(20, 20, 20))
+
+
+def _with_legend(image: Image.Image, report: dict) -> Image.Image:
+    framed = Image.new("RGB", (image.size[0], image.size[1] + LEGEND_HEIGHT), (255, 255, 255))
+    framed.paste(image, (0, 0))
+    draw = ImageDraw.Draw(framed)
+    font = _font(15)
+    bold = _font(15, bold=True)
+    y = image.size[1] + 10
+    draw.text((16, y), "Legenda", font=bold, fill=(20, 40, 40))
+    items = [
+        ((180, 32, 32), "obrys działki"),
+        (ZONE_FILL["building"][:3], ZONE_LABELS["building"]),
+        (ZONE_FILL["non_building"][:3], ZONE_LABELS["non_building"]),
+        (ZONE_FILL["road"][:3], ZONE_LABELS["road"]),
+        (ZONE_FILL["ouz"][:3], ZONE_LABELS["ouz"]),
+    ]
+    x = 16
+    y = image.size[1] + 38
+    for color, label in items:
+        draw.rectangle((x, y, x + 22, y + 16), fill=color, outline=(40, 40, 40))
+        draw.text((x + 28, y - 1), label, font=font, fill=(20, 20, 20))
+        x += 28 + int(draw.textlength(label, font=font)) + 22
+        if x > image.size[0] - 180:
+            x = 16
+            y += 26
+    caption = "Skala i strzałka północy dotyczą rysunku działki w układzie EPSG:2180."
+    draw.text((16, image.size[1] + LEGEND_HEIGHT - 24), caption, font=_font(13), fill=(70, 80, 80))
+    return framed
+
+
+def _font(size: int, *, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    path = FONT_BOLD_PATH if bold else FONT_PATH
+    try:
+        return ImageFont.truetype(path, size)
+    except Exception:
+        return ImageFont.load_default()
 
 
 def _project(x: float, y: float, bounds, size) -> tuple[int, int]:

@@ -547,16 +547,14 @@ def parcel_verdict(report: dict, *, price_below_median: bool | None = None) -> d
         if price_below_median is True:
             price_bit = " Cena ofertowa jest wyraźnie poniżej mediany RCN."
         else:
-            price_bit = (
-                " Cena ofertowa nie jest porównywana, bo jej nie ma albo mediany RCN nie da się policzyć."
-            )
+            price_bit = " Ceny ofertowej nie podano, więc nie porównano jej z medianą RCN."
         count = _plots_phrase(plots)
         return _verdict(
             "nadaje_sie",
             (
                 f"Kształt mieści orientacyjnie {count}, jest styk z drogą i nie widać gleby I–III, "
-                f"strefy zalewowej ani Natury 2000.{price_bit} {plan_sentence} "
-                "To nie jest decyzja o warunkach zabudowy."
+                f"strefy zalewowej ani Natury 2000.{price_bit} {plan_sentence}"
+                + ("" if "warunk" in plan_sentence else " To nie jest decyzja o warunkach zabudowy.")
             ),
         )
     if not gaps:

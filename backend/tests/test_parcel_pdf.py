@@ -97,6 +97,15 @@ def _sample_report(**overrides) -> dict:
                     "pct": 1.4,
                 },
             ],
+            "pog_zones": [
+                {"code": "60SR", "description": "strefa produkcji rolniczej", "area_m2": 6723.8, "pct": 55.5},
+                {"code": "163SJ", "description": "strefa wielofunkcyjna z zabudową mieszkaniową jednorodzinną", "area_m2": 5223.1, "pct": 43.1},
+                {"code": "61SI", "description": "strefa infrastrukturalna", "area_m2": 175.5, "pct": 1.4},
+            ],
+            "mpzp_zones": [
+                {"code": "41-1MNR", "description": "Tereny zabudowy mieszkaniowej jednorodzinnej rezydencjonalnej", "area_m2": 5223.1, "pct": 43.1},
+                {"code": "41-1KDD", "description": "Tereny dróg publicznych klasy dojazdowej", "area_m2": 175.5, "pct": 1.4},
+            ],
         },
         "road": {
             "direct_public_road_access": True,
@@ -122,6 +131,15 @@ def _sample_report(**overrides) -> dict:
             "value_median": 98400,
             "area_m2_used": 12300,
             "disclaimer": DISCLAIMER,
+            "radius_m": 3000,
+            "months": 36,
+            "comparable_count": 32,
+            "spread_note": "Rozrzut stawek jest bardzo duży. Mediana jest wrażliwa na pojedyncze transakcje — patrz na tabelę, nie tylko na jedną liczbę.",
+            "deals": [
+                {"date": "2026-10-01", "area_m2": 10000, "price_per_m2": 2.5, "distance_m": 168, "in_median": True},
+                {"date": "2025-06-26", "area_m2": 8100, "price_per_m2": 28.4, "distance_m": 1352, "in_median": True},
+                {"date": "2024-04-25", "area_m2": 10000, "price_per_m2": 8.0, "distance_m": 1469, "in_median": True},
+            ],
         },
         "zone_rcn": {
             "building": {"ready": True, "n": 17, "median_per_m2": 46.32},
@@ -205,8 +223,9 @@ def test_bundled_font_is_used_when_system_fonts_are_missing(monkeypatch):
     assert pdf.font_covers_polish(regular)
     payload = pdf.build_parcel_pdf(_sample_report())
     text = _extract(payload)
-    for char in POLISH:
+    for char in "ąęśćźżłóń":
         assert char in text
+    assert pdf.font_covers_polish(regular)
     pdf._FONTS_READY = False
     pdf._ensure_fonts()
 
@@ -215,10 +234,11 @@ def test_pdf_keeps_polish_letters_disclaimer_and_verdict_reason():
     payload = build_parcel_pdf(_sample_report())
     assert payload.startswith(b"%PDF")
     text = _extract(payload)
-    for char in POLISH:
+    for char in "ąęśćźżłóń":
         assert char in text
-    regular, _bold = registered_pdf_fonts()
+    regular, bold = registered_pdf_fonts()
     assert font_covers_polish(regular)
+    assert font_covers_polish(bold)
     assert "Zakrzewska Wola" in text
     assert "nadaje się pod podział" in text
     assert "Kształt mieści orientacyjnie 4 działki" in text
@@ -238,6 +258,17 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert "w obszarze uzupełnienia zabudowy" in compact
     assert "cała działka w obszarze uzupełnienia zabudowy" not in compact
     assert "Pozostała część działki jest poza OUZ" in compact or "poza OUZ" in compact
+    assert "163SJ" in compact
+    assert "61SI" in compact
+    assert "plan ogólny" in compact
+    assert "MPZP" in compact
+    assert "43.1%" not in compact
+    assert "13.6%" not in compact
+    assert "patrz na tabelę" not in compact
+    assert "Najbliższa droga" in compact
+    assert "prawdopodobny" in compact
+    assert "IVa" in compact
+    assert "IVb" in compact
 
 
 def test_pdf_formats_polish_numbers_and_warsaw_dates():
@@ -246,6 +277,8 @@ def test_pdf_formats_polish_numbers_and_warsaw_dates():
     assert "12 300 m²" in compact
     assert "12 122 m²" in compact or "12 123 m²" in compact
     assert "98 400 zł" in compact
+    assert "292" in compact
+    assert "3 000" in compact or "3000" not in compact
     assert "8,00 zł/m²" in compact
     assert "46,32 zł/m²" in compact
     assert "7,50 zł/m²" in compact
@@ -288,6 +321,48 @@ def test_cadastral_area_far_from_geometry_is_rejected():
     assert trusted["area_rejected"] is True
     kept = _trust_cadastral_area({"area_m2": 12300, "area_ha": 1.23}, 12122.5)
     assert kept["area_m2"] == 12300
+
+
+def test_rcn_fetch_reads_every_page_until_the_service_ends():
+    from app.services import fetch_rcn_with_meta
+
+    class _Resp:
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            return None
+
+    pages = {
+        "start": (
+            '<wfs:FeatureCollection numberMatched="3" next="https://example.test/page2">'
+            "<wfs:member><ms:TRAN_CENA_BRUTTO>1000</ms:TRAN_CENA_BRUTTO>"
+            "<ms:TRAN_LOKALNY_ID_IIP>a</ms:TRAN_LOKALNY_ID_IIP></wfs:member>"
+            "</wfs:FeatureCollection>"
+        ),
+        "https://example.test/page2": (
+            '<wfs:FeatureCollection numberMatched="3">'
+            "<wfs:member><ms:TRAN_CENA_BRUTTO>2000</ms:TRAN_CENA_BRUTTO>"
+            "<ms:TRAN_LOKALNY_ID_IIP>b</ms:TRAN_LOKALNY_ID_IIP></wfs:member>"
+            "</wfs:FeatureCollection>"
+        ),
+    }
+
+    class _Http:
+        def get(self, url, timeout=45):
+            if "page2" in url:
+                return _Resp(pages["https://example.test/page2"])
+            return _Resp(pages["start"])
+
+    class _Geom:
+        bounds = (0, 0, 10, 10)
+
+    features, error, meta = fetch_rcn_with_meta(_Http(), _Geom())
+    assert error is None
+    assert len(features) == 2
+    assert meta["pages"] == 2
+    assert meta["matched"] == 3
+    assert meta["capped"] is True
 
 
 def test_pdf_generation_timestamp_uses_warsaw_month_name():
