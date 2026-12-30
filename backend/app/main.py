@@ -161,8 +161,9 @@ from app.market import (
     start_market_scan,
 )
 from app.market_sources import public_source_catalog
-from app.tenders import start_tender_refresh, tender_status
+from app.tenders import coverage_payload, start_tender_refresh, tender_status
 from app.plan_catalog import catalog_gminy, extra_gmina_stub, gmina_by_name, gmina_by_teryt
+from app.teryt import regions_payload
 from app.plan_monitor import monitor_status, parcel_plan_context, run_plan_monitor, start_plan_monitor
 from app.plan_store import delete_watch, list_events, list_watches, source_status, upsert_watch
 from app.eziudp import gmina_teryt_from_parcel as _gmina_from_parcel
@@ -545,6 +546,19 @@ def health():
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
     return {"ok": True}
+
+
+@app.get("/api/status")
+def admin_status():
+    """Pokrycie rejestru Mazowsza i źródeł BIP. Bez sekretów i bez danych kont."""
+    payload = coverage_payload()
+    payload["ok"] = True
+    return payload
+
+
+@app.get("/api/regions")
+def regions():
+    return regions_payload()
 
 
 @app.post("/api/analyze")
@@ -937,7 +951,7 @@ def _require_plan_alerts(saved: dict) -> dict:
 
 @app.get("/api/plan-gminy")
 def plan_gminy():
-    return {"items": catalog_gminy()}
+    return {"items": catalog_gminy(), "regions": regions_payload()}
 
 
 @app.get("/api/plan-events")
@@ -1019,7 +1033,9 @@ def plan_watch_add(
     if kind not in {"gmina", "parcel"}:
         raise HTTPException(status_code=400, detail="Obserwacja dotyczy gminy albo działki.")
     teryt = _normalize_parcel_id(body.teryt) if body.teryt else None
-    gmina = "".join(ch for ch in (body.gmina_teryt or "") if ch.isdigit())[:6]
+    from app.teryt import canonical_gmina_teryt
+
+    gmina = canonical_gmina_teryt(body.gmina_teryt)
     commune = body.commune
     county = body.county
     if kind == "parcel":

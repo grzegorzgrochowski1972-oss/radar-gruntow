@@ -1,0 +1,3450 @@
+{
+  "source": "GUS TERYT — rejestr TERC, wersja urzędowa",
+  "source_url": "https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/pobieranie/pliki_pelne.aspx",
+  "source_file": "TERC_Urzedowy_2026-12-30.csv",
+  "stan_na": "2026-01-01",
+  "generated_at": "2026-12-30T16:42:57+00:00",
+  "wojewodztwo": {
+    "teryt": "14",
+    "name": "mazowieckie",
+    "name_extra": "województwo"
+  },
+  "powiaty": [
+    {
+      "teryt": "1401",
+      "name": "białobrzeski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1402",
+      "name": "ciechanowski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1403",
+      "name": "garwoliński",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1404",
+      "name": "gostyniński",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1405",
+      "name": "grodziski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1406",
+      "name": "grójecki",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1407",
+      "name": "kozienicki",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1408",
+      "name": "legionowski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1409",
+      "name": "lipski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1410",
+      "name": "łosicki",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1411",
+      "name": "makowski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1412",
+      "name": "miński",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1413",
+      "name": "mławski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1414",
+      "name": "nowodworski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1415",
+      "name": "ostrołęcki",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1416",
+      "name": "ostrowski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1417",
+      "name": "otwocki",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1418",
+      "name": "piaseczyński",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1419",
+      "name": "płocki",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1420",
+      "name": "płoński",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1421",
+      "name": "pruszkowski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1422",
+      "name": "przasnyski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1423",
+      "name": "przysuski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1424",
+      "name": "pułtuski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1425",
+      "name": "radomski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1426",
+      "name": "siedlecki",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1427",
+      "name": "sierpecki",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1428",
+      "name": "sochaczewski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1429",
+      "name": "sokołowski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1430",
+      "name": "szydłowiecki",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1432",
+      "name": "warszawski zachodni",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1433",
+      "name": "węgrowski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1434",
+      "name": "wołomiński",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1435",
+      "name": "wyszkowski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1436",
+      "name": "zwoleński",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1437",
+      "name": "żuromiński",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1438",
+      "name": "żyrardowski",
+      "type": "powiat",
+      "name_extra": "powiat",
+      "has_starostwo": true
+    },
+    {
+      "teryt": "1461",
+      "name": "Ostrołęka",
+      "type": "miasto na prawach powiatu",
+      "name_extra": "miasto na prawach powiatu",
+      "has_starostwo": false
+    },
+    {
+      "teryt": "1462",
+      "name": "Płock",
+      "type": "miasto na prawach powiatu",
+      "name_extra": "miasto na prawach powiatu",
+      "has_starostwo": false
+    },
+    {
+      "teryt": "1463",
+      "name": "Radom",
+      "type": "miasto na prawach powiatu",
+      "name_extra": "miasto na prawach powiatu",
+      "has_starostwo": false
+    },
+    {
+      "teryt": "1464",
+      "name": "Siedlce",
+      "type": "miasto na prawach powiatu",
+      "name_extra": "miasto na prawach powiatu",
+      "has_starostwo": false
+    },
+    {
+      "teryt": "1465",
+      "name": "Warszawa",
+      "type": "miasto na prawach powiatu",
+      "name_extra": "miasto stołeczne, na prawach powiatu",
+      "has_starostwo": false
+    }
+  ],
+  "gminy": [
+    {
+      "teryt": "140101",
+      "teryt7": "1401013",
+      "name": "Białobrzegi",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1401",
+      "powiat": "białobrzeski"
+    },
+    {
+      "teryt": "140102",
+      "teryt7": "1401022",
+      "name": "Promna",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1401",
+      "powiat": "białobrzeski"
+    },
+    {
+      "teryt": "140103",
+      "teryt7": "1401032",
+      "name": "Radzanów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1401",
+      "powiat": "białobrzeski"
+    },
+    {
+      "teryt": "140104",
+      "teryt7": "1401042",
+      "name": "Stara Błotnica",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1401",
+      "powiat": "białobrzeski"
+    },
+    {
+      "teryt": "140105",
+      "teryt7": "1401052",
+      "name": "Stromiec",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1401",
+      "powiat": "białobrzeski"
+    },
+    {
+      "teryt": "140106",
+      "teryt7": "1401063",
+      "name": "Wyśmierzyce",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1401",
+      "powiat": "białobrzeski"
+    },
+    {
+      "teryt": "140201",
+      "teryt7": "1402011",
+      "name": "Ciechanów",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1402",
+      "powiat": "ciechanowski"
+    },
+    {
+      "teryt": "140202",
+      "teryt7": "1402022",
+      "name": "Ciechanów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1402",
+      "powiat": "ciechanowski"
+    },
+    {
+      "teryt": "140203",
+      "teryt7": "1402033",
+      "name": "Glinojeck",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1402",
+      "powiat": "ciechanowski"
+    },
+    {
+      "teryt": "140204",
+      "teryt7": "1402042",
+      "name": "Gołymin-Ośrodek",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1402",
+      "powiat": "ciechanowski"
+    },
+    {
+      "teryt": "140205",
+      "teryt7": "1402052",
+      "name": "Grudusk",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1402",
+      "powiat": "ciechanowski"
+    },
+    {
+      "teryt": "140206",
+      "teryt7": "1402062",
+      "name": "Ojrzeń",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1402",
+      "powiat": "ciechanowski"
+    },
+    {
+      "teryt": "140207",
+      "teryt7": "1402072",
+      "name": "Opinogóra Górna",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1402",
+      "powiat": "ciechanowski"
+    },
+    {
+      "teryt": "140208",
+      "teryt7": "1402082",
+      "name": "Regimin",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1402",
+      "powiat": "ciechanowski"
+    },
+    {
+      "teryt": "140209",
+      "teryt7": "1402092",
+      "name": "Sońsk",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1402",
+      "powiat": "ciechanowski"
+    },
+    {
+      "teryt": "140301",
+      "teryt7": "1403011",
+      "name": "Garwolin",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140302",
+      "teryt7": "1403021",
+      "name": "Łaskarzew",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140303",
+      "teryt7": "1403032",
+      "name": "Borowie",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140304",
+      "teryt7": "1403042",
+      "name": "Garwolin",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140305",
+      "teryt7": "1403052",
+      "name": "Górzno",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140306",
+      "teryt7": "1403062",
+      "name": "Łaskarzew",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140307",
+      "teryt7": "1403073",
+      "name": "Maciejowice",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140308",
+      "teryt7": "1403082",
+      "name": "Miastków Kościelny",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140309",
+      "teryt7": "1403092",
+      "name": "Parysów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140310",
+      "teryt7": "1403103",
+      "name": "Pilawa",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140311",
+      "teryt7": "1403112",
+      "name": "Sobolew",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140312",
+      "teryt7": "1403122",
+      "name": "Trojanów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140313",
+      "teryt7": "1403132",
+      "name": "Wilga",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140314",
+      "teryt7": "1403143",
+      "name": "Żelechów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1403",
+      "powiat": "garwoliński"
+    },
+    {
+      "teryt": "140401",
+      "teryt7": "1404011",
+      "name": "Gostynin",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1404",
+      "powiat": "gostyniński"
+    },
+    {
+      "teryt": "140402",
+      "teryt7": "1404022",
+      "name": "Gostynin",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1404",
+      "powiat": "gostyniński"
+    },
+    {
+      "teryt": "140403",
+      "teryt7": "1404032",
+      "name": "Pacyna",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1404",
+      "powiat": "gostyniński"
+    },
+    {
+      "teryt": "140404",
+      "teryt7": "1404043",
+      "name": "Sanniki",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1404",
+      "powiat": "gostyniński"
+    },
+    {
+      "teryt": "140405",
+      "teryt7": "1404052",
+      "name": "Szczawin Kościelny",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1404",
+      "powiat": "gostyniński"
+    },
+    {
+      "teryt": "140501",
+      "teryt7": "1405011",
+      "name": "Milanówek",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1405",
+      "powiat": "grodziski"
+    },
+    {
+      "teryt": "140502",
+      "teryt7": "1405021",
+      "name": "Podkowa Leśna",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1405",
+      "powiat": "grodziski"
+    },
+    {
+      "teryt": "140503",
+      "teryt7": "1405032",
+      "name": "Baranów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1405",
+      "powiat": "grodziski"
+    },
+    {
+      "teryt": "140504",
+      "teryt7": "1405043",
+      "name": "Grodzisk Mazowiecki",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1405",
+      "powiat": "grodziski"
+    },
+    {
+      "teryt": "140505",
+      "teryt7": "1405052",
+      "name": "Jaktorów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1405",
+      "powiat": "grodziski"
+    },
+    {
+      "teryt": "140506",
+      "teryt7": "1405062",
+      "name": "Żabia Wola",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1405",
+      "powiat": "grodziski"
+    },
+    {
+      "teryt": "140601",
+      "teryt7": "1406012",
+      "name": "Belsk Duży",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1406",
+      "powiat": "grójecki"
+    },
+    {
+      "teryt": "140602",
+      "teryt7": "1406022",
+      "name": "Błędów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1406",
+      "powiat": "grójecki"
+    },
+    {
+      "teryt": "140603",
+      "teryt7": "1406032",
+      "name": "Chynów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1406",
+      "powiat": "grójecki"
+    },
+    {
+      "teryt": "140604",
+      "teryt7": "1406042",
+      "name": "Goszczyn",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1406",
+      "powiat": "grójecki"
+    },
+    {
+      "teryt": "140605",
+      "teryt7": "1406053",
+      "name": "Grójec",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1406",
+      "powiat": "grójecki"
+    },
+    {
+      "teryt": "140606",
+      "teryt7": "1406062",
+      "name": "Jasieniec",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1406",
+      "powiat": "grójecki"
+    },
+    {
+      "teryt": "140607",
+      "teryt7": "1406073",
+      "name": "Mogielnica",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1406",
+      "powiat": "grójecki"
+    },
+    {
+      "teryt": "140608",
+      "teryt7": "1406083",
+      "name": "Nowe Miasto nad Pilicą",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1406",
+      "powiat": "grójecki"
+    },
+    {
+      "teryt": "140609",
+      "teryt7": "1406092",
+      "name": "Pniewy",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1406",
+      "powiat": "grójecki"
+    },
+    {
+      "teryt": "140611",
+      "teryt7": "1406113",
+      "name": "Warka",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1406",
+      "powiat": "grójecki"
+    },
+    {
+      "teryt": "140701",
+      "teryt7": "1407012",
+      "name": "Garbatka-Letnisko",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1407",
+      "powiat": "kozienicki"
+    },
+    {
+      "teryt": "140702",
+      "teryt7": "1407023",
+      "name": "Głowaczów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1407",
+      "powiat": "kozienicki"
+    },
+    {
+      "teryt": "140703",
+      "teryt7": "1407032",
+      "name": "Gniewoszów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1407",
+      "powiat": "kozienicki"
+    },
+    {
+      "teryt": "140704",
+      "teryt7": "1407042",
+      "name": "Grabów nad Pilicą",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1407",
+      "powiat": "kozienicki"
+    },
+    {
+      "teryt": "140705",
+      "teryt7": "1407053",
+      "name": "Kozienice",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1407",
+      "powiat": "kozienicki"
+    },
+    {
+      "teryt": "140706",
+      "teryt7": "1407063",
+      "name": "Magnuszew",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1407",
+      "powiat": "kozienicki"
+    },
+    {
+      "teryt": "140707",
+      "teryt7": "1407072",
+      "name": "Sieciechów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1407",
+      "powiat": "kozienicki"
+    },
+    {
+      "teryt": "140801",
+      "teryt7": "1408011",
+      "name": "Legionowo",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1408",
+      "powiat": "legionowski"
+    },
+    {
+      "teryt": "140802",
+      "teryt7": "1408022",
+      "name": "Jabłonna",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1408",
+      "powiat": "legionowski"
+    },
+    {
+      "teryt": "140803",
+      "teryt7": "1408032",
+      "name": "Nieporęt",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1408",
+      "powiat": "legionowski"
+    },
+    {
+      "teryt": "140804",
+      "teryt7": "1408043",
+      "name": "Serock",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1408",
+      "powiat": "legionowski"
+    },
+    {
+      "teryt": "140805",
+      "teryt7": "1408052",
+      "name": "Wieliszew",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1408",
+      "powiat": "legionowski"
+    },
+    {
+      "teryt": "140901",
+      "teryt7": "1409012",
+      "name": "Chotcza",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1409",
+      "powiat": "lipski"
+    },
+    {
+      "teryt": "140902",
+      "teryt7": "1409023",
+      "name": "Ciepielów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1409",
+      "powiat": "lipski"
+    },
+    {
+      "teryt": "140903",
+      "teryt7": "1409033",
+      "name": "Lipsko",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1409",
+      "powiat": "lipski"
+    },
+    {
+      "teryt": "140904",
+      "teryt7": "1409042",
+      "name": "Rzeczniów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1409",
+      "powiat": "lipski"
+    },
+    {
+      "teryt": "140905",
+      "teryt7": "1409053",
+      "name": "Sienno",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1409",
+      "powiat": "lipski"
+    },
+    {
+      "teryt": "140906",
+      "teryt7": "1409063",
+      "name": "Solec nad Wisłą",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1409",
+      "powiat": "lipski"
+    },
+    {
+      "teryt": "141001",
+      "teryt7": "1410012",
+      "name": "Huszlew",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1410",
+      "powiat": "łosicki"
+    },
+    {
+      "teryt": "141002",
+      "teryt7": "1410023",
+      "name": "Łosice",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1410",
+      "powiat": "łosicki"
+    },
+    {
+      "teryt": "141003",
+      "teryt7": "1410032",
+      "name": "Olszanka",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1410",
+      "powiat": "łosicki"
+    },
+    {
+      "teryt": "141004",
+      "teryt7": "1410042",
+      "name": "Platerów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1410",
+      "powiat": "łosicki"
+    },
+    {
+      "teryt": "141005",
+      "teryt7": "1410052",
+      "name": "Sarnaki",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1410",
+      "powiat": "łosicki"
+    },
+    {
+      "teryt": "141006",
+      "teryt7": "1410062",
+      "name": "Stara Kornica",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1410",
+      "powiat": "łosicki"
+    },
+    {
+      "teryt": "141101",
+      "teryt7": "1411011",
+      "name": "Maków Mazowiecki",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1411",
+      "powiat": "makowski"
+    },
+    {
+      "teryt": "141102",
+      "teryt7": "1411022",
+      "name": "Czerwonka",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1411",
+      "powiat": "makowski"
+    },
+    {
+      "teryt": "141103",
+      "teryt7": "1411032",
+      "name": "Karniewo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1411",
+      "powiat": "makowski"
+    },
+    {
+      "teryt": "141104",
+      "teryt7": "1411042",
+      "name": "Krasnosielc",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1411",
+      "powiat": "makowski"
+    },
+    {
+      "teryt": "141105",
+      "teryt7": "1411052",
+      "name": "Młynarze",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1411",
+      "powiat": "makowski"
+    },
+    {
+      "teryt": "141106",
+      "teryt7": "1411062",
+      "name": "Płoniawy-Bramura",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1411",
+      "powiat": "makowski"
+    },
+    {
+      "teryt": "141107",
+      "teryt7": "1411073",
+      "name": "Różan",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1411",
+      "powiat": "makowski"
+    },
+    {
+      "teryt": "141108",
+      "teryt7": "1411082",
+      "name": "Rzewnie",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1411",
+      "powiat": "makowski"
+    },
+    {
+      "teryt": "141109",
+      "teryt7": "1411092",
+      "name": "Sypniewo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1411",
+      "powiat": "makowski"
+    },
+    {
+      "teryt": "141110",
+      "teryt7": "1411102",
+      "name": "Szelków",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1411",
+      "powiat": "makowski"
+    },
+    {
+      "teryt": "141201",
+      "teryt7": "1412011",
+      "name": "Mińsk Mazowiecki",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141204",
+      "teryt7": "1412043",
+      "name": "Cegłów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141205",
+      "teryt7": "1412052",
+      "name": "Dębe Wielkie",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141206",
+      "teryt7": "1412063",
+      "name": "Dobre",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141207",
+      "teryt7": "1412073",
+      "name": "Halinów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141208",
+      "teryt7": "1412082",
+      "name": "Jakubów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141209",
+      "teryt7": "1412093",
+      "name": "Kałuszyn",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141210",
+      "teryt7": "1412103",
+      "name": "Latowicz",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141211",
+      "teryt7": "1412112",
+      "name": "Mińsk Mazowiecki",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141212",
+      "teryt7": "1412123",
+      "name": "Mrozy",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141213",
+      "teryt7": "1412133",
+      "name": "Siennica",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141214",
+      "teryt7": "1412143",
+      "name": "Stanisławów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141215",
+      "teryt7": "1412151",
+      "name": "Sulejówek",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1412",
+      "powiat": "miński"
+    },
+    {
+      "teryt": "141301",
+      "teryt7": "1413011",
+      "name": "Mława",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1413",
+      "powiat": "mławski"
+    },
+    {
+      "teryt": "141302",
+      "teryt7": "1413022",
+      "name": "Dzierzgowo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1413",
+      "powiat": "mławski"
+    },
+    {
+      "teryt": "141303",
+      "teryt7": "1413032",
+      "name": "Lipowiec Kościelny",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1413",
+      "powiat": "mławski"
+    },
+    {
+      "teryt": "141304",
+      "teryt7": "1413042",
+      "name": "Radzanów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1413",
+      "powiat": "mławski"
+    },
+    {
+      "teryt": "141305",
+      "teryt7": "1413052",
+      "name": "Strzegowo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1413",
+      "powiat": "mławski"
+    },
+    {
+      "teryt": "141306",
+      "teryt7": "1413062",
+      "name": "Stupsk",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1413",
+      "powiat": "mławski"
+    },
+    {
+      "teryt": "141307",
+      "teryt7": "1413072",
+      "name": "Szreńsk",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1413",
+      "powiat": "mławski"
+    },
+    {
+      "teryt": "141308",
+      "teryt7": "1413082",
+      "name": "Szydłowo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1413",
+      "powiat": "mławski"
+    },
+    {
+      "teryt": "141309",
+      "teryt7": "1413092",
+      "name": "Wieczfnia Kościelna",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1413",
+      "powiat": "mławski"
+    },
+    {
+      "teryt": "141310",
+      "teryt7": "1413102",
+      "name": "Wiśniewo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1413",
+      "powiat": "mławski"
+    },
+    {
+      "teryt": "141401",
+      "teryt7": "1414011",
+      "name": "Nowy Dwór Mazowiecki",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1414",
+      "powiat": "nowodworski"
+    },
+    {
+      "teryt": "141402",
+      "teryt7": "1414022",
+      "name": "Czosnów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1414",
+      "powiat": "nowodworski"
+    },
+    {
+      "teryt": "141403",
+      "teryt7": "1414032",
+      "name": "Leoncin",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1414",
+      "powiat": "nowodworski"
+    },
+    {
+      "teryt": "141404",
+      "teryt7": "1414043",
+      "name": "Nasielsk",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1414",
+      "powiat": "nowodworski"
+    },
+    {
+      "teryt": "141405",
+      "teryt7": "1414052",
+      "name": "Pomiechówek",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1414",
+      "powiat": "nowodworski"
+    },
+    {
+      "teryt": "141406",
+      "teryt7": "1414063",
+      "name": "Zakroczym",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1414",
+      "powiat": "nowodworski"
+    },
+    {
+      "teryt": "141501",
+      "teryt7": "1415012",
+      "name": "Baranowo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1415",
+      "powiat": "ostrołęcki"
+    },
+    {
+      "teryt": "141502",
+      "teryt7": "1415022",
+      "name": "Czarnia",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1415",
+      "powiat": "ostrołęcki"
+    },
+    {
+      "teryt": "141503",
+      "teryt7": "1415032",
+      "name": "Czerwin",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1415",
+      "powiat": "ostrołęcki"
+    },
+    {
+      "teryt": "141504",
+      "teryt7": "1415042",
+      "name": "Goworowo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1415",
+      "powiat": "ostrołęcki"
+    },
+    {
+      "teryt": "141505",
+      "teryt7": "1415052",
+      "name": "Kadzidło",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1415",
+      "powiat": "ostrołęcki"
+    },
+    {
+      "teryt": "141506",
+      "teryt7": "1415062",
+      "name": "Lelis",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1415",
+      "powiat": "ostrołęcki"
+    },
+    {
+      "teryt": "141507",
+      "teryt7": "1415072",
+      "name": "Łyse",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1415",
+      "powiat": "ostrołęcki"
+    },
+    {
+      "teryt": "141508",
+      "teryt7": "1415083",
+      "name": "Myszyniec",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1415",
+      "powiat": "ostrołęcki"
+    },
+    {
+      "teryt": "141509",
+      "teryt7": "1415092",
+      "name": "Olszewo-Borki",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1415",
+      "powiat": "ostrołęcki"
+    },
+    {
+      "teryt": "141510",
+      "teryt7": "1415102",
+      "name": "Rzekuń",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1415",
+      "powiat": "ostrołęcki"
+    },
+    {
+      "teryt": "141511",
+      "teryt7": "1415112",
+      "name": "Troszyn",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1415",
+      "powiat": "ostrołęcki"
+    },
+    {
+      "teryt": "141601",
+      "teryt7": "1416011",
+      "name": "Ostrów Mazowiecka",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1416",
+      "powiat": "ostrowski"
+    },
+    {
+      "teryt": "141602",
+      "teryt7": "1416022",
+      "name": "Andrzejewo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1416",
+      "powiat": "ostrowski"
+    },
+    {
+      "teryt": "141603",
+      "teryt7": "1416032",
+      "name": "Boguty-Pianki",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1416",
+      "powiat": "ostrowski"
+    },
+    {
+      "teryt": "141604",
+      "teryt7": "1416043",
+      "name": "Brok",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1416",
+      "powiat": "ostrowski"
+    },
+    {
+      "teryt": "141605",
+      "teryt7": "1416053",
+      "name": "Małkinia Górna",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1416",
+      "powiat": "ostrowski"
+    },
+    {
+      "teryt": "141606",
+      "teryt7": "1416062",
+      "name": "Nur",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1416",
+      "powiat": "ostrowski"
+    },
+    {
+      "teryt": "141607",
+      "teryt7": "1416072",
+      "name": "Ostrów Mazowiecka",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1416",
+      "powiat": "ostrowski"
+    },
+    {
+      "teryt": "141608",
+      "teryt7": "1416082",
+      "name": "Stary Lubotyń",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1416",
+      "powiat": "ostrowski"
+    },
+    {
+      "teryt": "141609",
+      "teryt7": "1416092",
+      "name": "Szulborze Wielkie",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1416",
+      "powiat": "ostrowski"
+    },
+    {
+      "teryt": "141610",
+      "teryt7": "1416102",
+      "name": "Wąsewo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1416",
+      "powiat": "ostrowski"
+    },
+    {
+      "teryt": "141611",
+      "teryt7": "1416112",
+      "name": "Zaręby Kościelne",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1416",
+      "powiat": "ostrowski"
+    },
+    {
+      "teryt": "141701",
+      "teryt7": "1417011",
+      "name": "Józefów",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1417",
+      "powiat": "otwocki"
+    },
+    {
+      "teryt": "141702",
+      "teryt7": "1417021",
+      "name": "Otwock",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1417",
+      "powiat": "otwocki"
+    },
+    {
+      "teryt": "141703",
+      "teryt7": "1417032",
+      "name": "Celestynów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1417",
+      "powiat": "otwocki"
+    },
+    {
+      "teryt": "141704",
+      "teryt7": "1417043",
+      "name": "Karczew",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1417",
+      "powiat": "otwocki"
+    },
+    {
+      "teryt": "141705",
+      "teryt7": "1417052",
+      "name": "Kołbiel",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1417",
+      "powiat": "otwocki"
+    },
+    {
+      "teryt": "141706",
+      "teryt7": "1417063",
+      "name": "Osieck",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1417",
+      "powiat": "otwocki"
+    },
+    {
+      "teryt": "141707",
+      "teryt7": "1417072",
+      "name": "Sobienie-Jeziory",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1417",
+      "powiat": "otwocki"
+    },
+    {
+      "teryt": "141708",
+      "teryt7": "1417082",
+      "name": "Wiązowna",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1417",
+      "powiat": "otwocki"
+    },
+    {
+      "teryt": "141801",
+      "teryt7": "1418013",
+      "name": "Góra Kalwaria",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1418",
+      "powiat": "piaseczyński"
+    },
+    {
+      "teryt": "141802",
+      "teryt7": "1418023",
+      "name": "Konstancin-Jeziorna",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1418",
+      "powiat": "piaseczyński"
+    },
+    {
+      "teryt": "141803",
+      "teryt7": "1418032",
+      "name": "Lesznowola",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1418",
+      "powiat": "piaseczyński"
+    },
+    {
+      "teryt": "141804",
+      "teryt7": "1418043",
+      "name": "Piaseczno",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1418",
+      "powiat": "piaseczyński"
+    },
+    {
+      "teryt": "141805",
+      "teryt7": "1418052",
+      "name": "Prażmów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1418",
+      "powiat": "piaseczyński"
+    },
+    {
+      "teryt": "141806",
+      "teryt7": "1418063",
+      "name": "Tarczyn",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1418",
+      "powiat": "piaseczyński"
+    },
+    {
+      "teryt": "141901",
+      "teryt7": "1419012",
+      "name": "Bielsk",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141902",
+      "teryt7": "1419023",
+      "name": "Bodzanów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141903",
+      "teryt7": "1419032",
+      "name": "Brudzeń Duży",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141904",
+      "teryt7": "1419042",
+      "name": "Bulkowo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141905",
+      "teryt7": "1419053",
+      "name": "Drobin",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141906",
+      "teryt7": "1419063",
+      "name": "Gąbin",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141907",
+      "teryt7": "1419072",
+      "name": "Łąck",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141908",
+      "teryt7": "1419082",
+      "name": "Mała Wieś",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141909",
+      "teryt7": "1419092",
+      "name": "Nowy Duninów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141910",
+      "teryt7": "1419102",
+      "name": "Radzanowo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141911",
+      "teryt7": "1419112",
+      "name": "Słubice",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141912",
+      "teryt7": "1419122",
+      "name": "Słupno",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141913",
+      "teryt7": "1419132",
+      "name": "Stara Biała",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141914",
+      "teryt7": "1419143",
+      "name": "Staroźreby",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "141915",
+      "teryt7": "1419153",
+      "name": "Wyszogród",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1419",
+      "powiat": "płocki"
+    },
+    {
+      "teryt": "142001",
+      "teryt7": "1420011",
+      "name": "Płońsk",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142002",
+      "teryt7": "1420021",
+      "name": "Raciąż",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142003",
+      "teryt7": "1420032",
+      "name": "Baboszewo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142004",
+      "teryt7": "1420043",
+      "name": "Czerwińsk nad Wisłą",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142005",
+      "teryt7": "1420052",
+      "name": "Dzierzążnia",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142006",
+      "teryt7": "1420062",
+      "name": "Joniec",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142007",
+      "teryt7": "1420072",
+      "name": "Naruszewo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142008",
+      "teryt7": "1420083",
+      "name": "Nowe Miasto",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142009",
+      "teryt7": "1420092",
+      "name": "Płońsk",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142010",
+      "teryt7": "1420102",
+      "name": "Raciąż",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142011",
+      "teryt7": "1420113",
+      "name": "Sochocin",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142012",
+      "teryt7": "1420122",
+      "name": "Załuski",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1420",
+      "powiat": "płoński"
+    },
+    {
+      "teryt": "142101",
+      "teryt7": "1421011",
+      "name": "Piastów",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1421",
+      "powiat": "pruszkowski"
+    },
+    {
+      "teryt": "142102",
+      "teryt7": "1421021",
+      "name": "Pruszków",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1421",
+      "powiat": "pruszkowski"
+    },
+    {
+      "teryt": "142103",
+      "teryt7": "1421033",
+      "name": "Brwinów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1421",
+      "powiat": "pruszkowski"
+    },
+    {
+      "teryt": "142104",
+      "teryt7": "1421042",
+      "name": "Michałowice",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1421",
+      "powiat": "pruszkowski"
+    },
+    {
+      "teryt": "142105",
+      "teryt7": "1421052",
+      "name": "Nadarzyn",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1421",
+      "powiat": "pruszkowski"
+    },
+    {
+      "teryt": "142106",
+      "teryt7": "1421062",
+      "name": "Raszyn",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1421",
+      "powiat": "pruszkowski"
+    },
+    {
+      "teryt": "142201",
+      "teryt7": "1422011",
+      "name": "Przasnysz",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1422",
+      "powiat": "przasnyski"
+    },
+    {
+      "teryt": "142202",
+      "teryt7": "1422023",
+      "name": "Chorzele",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1422",
+      "powiat": "przasnyski"
+    },
+    {
+      "teryt": "142203",
+      "teryt7": "1422032",
+      "name": "Czernice Borowe",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1422",
+      "powiat": "przasnyski"
+    },
+    {
+      "teryt": "142204",
+      "teryt7": "1422042",
+      "name": "Jednorożec",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1422",
+      "powiat": "przasnyski"
+    },
+    {
+      "teryt": "142205",
+      "teryt7": "1422052",
+      "name": "Krasne",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1422",
+      "powiat": "przasnyski"
+    },
+    {
+      "teryt": "142206",
+      "teryt7": "1422062",
+      "name": "Krzynowłoga Mała",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1422",
+      "powiat": "przasnyski"
+    },
+    {
+      "teryt": "142207",
+      "teryt7": "1422072",
+      "name": "Przasnysz",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1422",
+      "powiat": "przasnyski"
+    },
+    {
+      "teryt": "142301",
+      "teryt7": "1423012",
+      "name": "Borkowice",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1423",
+      "powiat": "przysuski"
+    },
+    {
+      "teryt": "142302",
+      "teryt7": "1423023",
+      "name": "Gielniów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1423",
+      "powiat": "przysuski"
+    },
+    {
+      "teryt": "142303",
+      "teryt7": "1423032",
+      "name": "Klwów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1423",
+      "powiat": "przysuski"
+    },
+    {
+      "teryt": "142304",
+      "teryt7": "1423043",
+      "name": "Odrzywół",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1423",
+      "powiat": "przysuski"
+    },
+    {
+      "teryt": "142305",
+      "teryt7": "1423052",
+      "name": "Potworów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1423",
+      "powiat": "przysuski"
+    },
+    {
+      "teryt": "142306",
+      "teryt7": "1423063",
+      "name": "Przysucha",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1423",
+      "powiat": "przysuski"
+    },
+    {
+      "teryt": "142307",
+      "teryt7": "1423072",
+      "name": "Rusinów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1423",
+      "powiat": "przysuski"
+    },
+    {
+      "teryt": "142308",
+      "teryt7": "1423082",
+      "name": "Wieniawa",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1423",
+      "powiat": "przysuski"
+    },
+    {
+      "teryt": "142401",
+      "teryt7": "1424012",
+      "name": "Gzy",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1424",
+      "powiat": "pułtuski"
+    },
+    {
+      "teryt": "142402",
+      "teryt7": "1424022",
+      "name": "Obryte",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1424",
+      "powiat": "pułtuski"
+    },
+    {
+      "teryt": "142403",
+      "teryt7": "1424032",
+      "name": "Pokrzywnica",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1424",
+      "powiat": "pułtuski"
+    },
+    {
+      "teryt": "142404",
+      "teryt7": "1424043",
+      "name": "Pułtusk",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1424",
+      "powiat": "pułtuski"
+    },
+    {
+      "teryt": "142405",
+      "teryt7": "1424052",
+      "name": "Świercze",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1424",
+      "powiat": "pułtuski"
+    },
+    {
+      "teryt": "142406",
+      "teryt7": "1424062",
+      "name": "Winnica",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1424",
+      "powiat": "pułtuski"
+    },
+    {
+      "teryt": "142407",
+      "teryt7": "1424072",
+      "name": "Zatory",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1424",
+      "powiat": "pułtuski"
+    },
+    {
+      "teryt": "142501",
+      "teryt7": "1425011",
+      "name": "Pionki",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142502",
+      "teryt7": "1425022",
+      "name": "Gózd",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142503",
+      "teryt7": "1425033",
+      "name": "Iłża",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142504",
+      "teryt7": "1425042",
+      "name": "Jastrzębia",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142505",
+      "teryt7": "1425052",
+      "name": "Jedlińsk",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142506",
+      "teryt7": "1425063",
+      "name": "Jedlnia-Letnisko",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142507",
+      "teryt7": "1425072",
+      "name": "Kowala",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142508",
+      "teryt7": "1425082",
+      "name": "Pionki",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142509",
+      "teryt7": "1425093",
+      "name": "Przytyk",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142510",
+      "teryt7": "1425103",
+      "name": "Skaryszew",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142511",
+      "teryt7": "1425112",
+      "name": "Wierzbica",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142512",
+      "teryt7": "1425122",
+      "name": "Wolanów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142513",
+      "teryt7": "1425132",
+      "name": "Zakrzew",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1425",
+      "powiat": "radomski"
+    },
+    {
+      "teryt": "142601",
+      "teryt7": "1426012",
+      "name": "Domanice",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142602",
+      "teryt7": "1426022",
+      "name": "Korczew",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142603",
+      "teryt7": "1426032",
+      "name": "Kotuń",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142604",
+      "teryt7": "1426042",
+      "name": "Mokobody",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142605",
+      "teryt7": "1426053",
+      "name": "Mordy",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142606",
+      "teryt7": "1426062",
+      "name": "Paprotnia",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142607",
+      "teryt7": "1426072",
+      "name": "Przesmyki",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142608",
+      "teryt7": "1426082",
+      "name": "Siedlce",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142609",
+      "teryt7": "1426092",
+      "name": "Skórzec",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142610",
+      "teryt7": "1426102",
+      "name": "Suchożebry",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142611",
+      "teryt7": "1426112",
+      "name": "Wiśniew",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142612",
+      "teryt7": "1426122",
+      "name": "Wodynie",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142613",
+      "teryt7": "1426132",
+      "name": "Zbuczyn",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1426",
+      "powiat": "siedlecki"
+    },
+    {
+      "teryt": "142701",
+      "teryt7": "1427011",
+      "name": "Sierpc",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1427",
+      "powiat": "sierpecki"
+    },
+    {
+      "teryt": "142702",
+      "teryt7": "1427022",
+      "name": "Gozdowo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1427",
+      "powiat": "sierpecki"
+    },
+    {
+      "teryt": "142703",
+      "teryt7": "1427032",
+      "name": "Mochowo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1427",
+      "powiat": "sierpecki"
+    },
+    {
+      "teryt": "142704",
+      "teryt7": "1427042",
+      "name": "Rościszewo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1427",
+      "powiat": "sierpecki"
+    },
+    {
+      "teryt": "142705",
+      "teryt7": "1427052",
+      "name": "Sierpc",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1427",
+      "powiat": "sierpecki"
+    },
+    {
+      "teryt": "142706",
+      "teryt7": "1427062",
+      "name": "Szczutowo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1427",
+      "powiat": "sierpecki"
+    },
+    {
+      "teryt": "142707",
+      "teryt7": "1427072",
+      "name": "Zawidz",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1427",
+      "powiat": "sierpecki"
+    },
+    {
+      "teryt": "142801",
+      "teryt7": "1428011",
+      "name": "Sochaczew",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1428",
+      "powiat": "sochaczewski"
+    },
+    {
+      "teryt": "142802",
+      "teryt7": "1428022",
+      "name": "Brochów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1428",
+      "powiat": "sochaczewski"
+    },
+    {
+      "teryt": "142803",
+      "teryt7": "1428032",
+      "name": "Iłów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1428",
+      "powiat": "sochaczewski"
+    },
+    {
+      "teryt": "142804",
+      "teryt7": "1428042",
+      "name": "Młodzieszyn",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1428",
+      "powiat": "sochaczewski"
+    },
+    {
+      "teryt": "142805",
+      "teryt7": "1428052",
+      "name": "Nowa Sucha",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1428",
+      "powiat": "sochaczewski"
+    },
+    {
+      "teryt": "142806",
+      "teryt7": "1428062",
+      "name": "Rybno",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1428",
+      "powiat": "sochaczewski"
+    },
+    {
+      "teryt": "142807",
+      "teryt7": "1428072",
+      "name": "Sochaczew",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1428",
+      "powiat": "sochaczewski"
+    },
+    {
+      "teryt": "142808",
+      "teryt7": "1428082",
+      "name": "Teresin",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1428",
+      "powiat": "sochaczewski"
+    },
+    {
+      "teryt": "142901",
+      "teryt7": "1429011",
+      "name": "Sokołów Podlaski",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1429",
+      "powiat": "sokołowski"
+    },
+    {
+      "teryt": "142902",
+      "teryt7": "1429022",
+      "name": "Bielany",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1429",
+      "powiat": "sokołowski"
+    },
+    {
+      "teryt": "142903",
+      "teryt7": "1429032",
+      "name": "Ceranów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1429",
+      "powiat": "sokołowski"
+    },
+    {
+      "teryt": "142904",
+      "teryt7": "1429042",
+      "name": "Jabłonna Lacka",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1429",
+      "powiat": "sokołowski"
+    },
+    {
+      "teryt": "142905",
+      "teryt7": "1429053",
+      "name": "Kosów Lacki",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1429",
+      "powiat": "sokołowski"
+    },
+    {
+      "teryt": "142906",
+      "teryt7": "1429062",
+      "name": "Repki",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1429",
+      "powiat": "sokołowski"
+    },
+    {
+      "teryt": "142907",
+      "teryt7": "1429072",
+      "name": "Sabnie",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1429",
+      "powiat": "sokołowski"
+    },
+    {
+      "teryt": "142908",
+      "teryt7": "1429082",
+      "name": "Sokołów Podlaski",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1429",
+      "powiat": "sokołowski"
+    },
+    {
+      "teryt": "142909",
+      "teryt7": "1429092",
+      "name": "Sterdyń",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1429",
+      "powiat": "sokołowski"
+    },
+    {
+      "teryt": "143001",
+      "teryt7": "1430012",
+      "name": "Chlewiska",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1430",
+      "powiat": "szydłowiecki"
+    },
+    {
+      "teryt": "143002",
+      "teryt7": "1430023",
+      "name": "Jastrząb",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1430",
+      "powiat": "szydłowiecki"
+    },
+    {
+      "teryt": "143003",
+      "teryt7": "1430032",
+      "name": "Mirów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1430",
+      "powiat": "szydłowiecki"
+    },
+    {
+      "teryt": "143004",
+      "teryt7": "1430042",
+      "name": "Orońsko",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1430",
+      "powiat": "szydłowiecki"
+    },
+    {
+      "teryt": "143005",
+      "teryt7": "1430053",
+      "name": "Szydłowiec",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1430",
+      "powiat": "szydłowiecki"
+    },
+    {
+      "teryt": "143201",
+      "teryt7": "1432013",
+      "name": "Błonie",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1432",
+      "powiat": "warszawski zachodni"
+    },
+    {
+      "teryt": "143202",
+      "teryt7": "1432022",
+      "name": "Izabelin",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1432",
+      "powiat": "warszawski zachodni"
+    },
+    {
+      "teryt": "143203",
+      "teryt7": "1432032",
+      "name": "Kampinos",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1432",
+      "powiat": "warszawski zachodni"
+    },
+    {
+      "teryt": "143204",
+      "teryt7": "1432042",
+      "name": "Leszno",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1432",
+      "powiat": "warszawski zachodni"
+    },
+    {
+      "teryt": "143205",
+      "teryt7": "1432053",
+      "name": "Łomianki",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1432",
+      "powiat": "warszawski zachodni"
+    },
+    {
+      "teryt": "143206",
+      "teryt7": "1432063",
+      "name": "Ożarów Mazowiecki",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1432",
+      "powiat": "warszawski zachodni"
+    },
+    {
+      "teryt": "143207",
+      "teryt7": "1432072",
+      "name": "Stare Babice",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1432",
+      "powiat": "warszawski zachodni"
+    },
+    {
+      "teryt": "143301",
+      "teryt7": "1433011",
+      "name": "Węgrów",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1433",
+      "powiat": "węgrowski"
+    },
+    {
+      "teryt": "143302",
+      "teryt7": "1433022",
+      "name": "Grębków",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1433",
+      "powiat": "węgrowski"
+    },
+    {
+      "teryt": "143303",
+      "teryt7": "1433032",
+      "name": "Korytnica",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1433",
+      "powiat": "węgrowski"
+    },
+    {
+      "teryt": "143304",
+      "teryt7": "1433042",
+      "name": "Liw",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1433",
+      "powiat": "węgrowski"
+    },
+    {
+      "teryt": "143305",
+      "teryt7": "1433053",
+      "name": "Łochów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1433",
+      "powiat": "węgrowski"
+    },
+    {
+      "teryt": "143306",
+      "teryt7": "1433062",
+      "name": "Miedzna",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1433",
+      "powiat": "węgrowski"
+    },
+    {
+      "teryt": "143307",
+      "teryt7": "1433072",
+      "name": "Sadowne",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1433",
+      "powiat": "węgrowski"
+    },
+    {
+      "teryt": "143308",
+      "teryt7": "1433082",
+      "name": "Stoczek",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1433",
+      "powiat": "węgrowski"
+    },
+    {
+      "teryt": "143309",
+      "teryt7": "1433092",
+      "name": "Wierzbno",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1433",
+      "powiat": "węgrowski"
+    },
+    {
+      "teryt": "143401",
+      "teryt7": "1434011",
+      "name": "Kobyłka",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143402",
+      "teryt7": "1434021",
+      "name": "Marki",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143403",
+      "teryt7": "1434031",
+      "name": "Ząbki",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143404",
+      "teryt7": "1434041",
+      "name": "Zielonka",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143405",
+      "teryt7": "1434052",
+      "name": "Dąbrówka",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143406",
+      "teryt7": "1434063",
+      "name": "Jadów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143407",
+      "teryt7": "1434072",
+      "name": "Klembów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143408",
+      "teryt7": "1434082",
+      "name": "Poświętne",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143409",
+      "teryt7": "1434093",
+      "name": "Radzymin",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143410",
+      "teryt7": "1434102",
+      "name": "Strachówka",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143411",
+      "teryt7": "1434113",
+      "name": "Tłuszcz",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143412",
+      "teryt7": "1434123",
+      "name": "Wołomin",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1434",
+      "powiat": "wołomiński"
+    },
+    {
+      "teryt": "143501",
+      "teryt7": "1435012",
+      "name": "Brańszczyk",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1435",
+      "powiat": "wyszkowski"
+    },
+    {
+      "teryt": "143502",
+      "teryt7": "1435022",
+      "name": "Długosiodło",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1435",
+      "powiat": "wyszkowski"
+    },
+    {
+      "teryt": "143503",
+      "teryt7": "1435032",
+      "name": "Rząśnik",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1435",
+      "powiat": "wyszkowski"
+    },
+    {
+      "teryt": "143504",
+      "teryt7": "1435042",
+      "name": "Somianka",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1435",
+      "powiat": "wyszkowski"
+    },
+    {
+      "teryt": "143505",
+      "teryt7": "1435053",
+      "name": "Wyszków",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1435",
+      "powiat": "wyszkowski"
+    },
+    {
+      "teryt": "143506",
+      "teryt7": "1435062",
+      "name": "Zabrodzie",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1435",
+      "powiat": "wyszkowski"
+    },
+    {
+      "teryt": "143601",
+      "teryt7": "1436013",
+      "name": "Kazanów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1436",
+      "powiat": "zwoleński"
+    },
+    {
+      "teryt": "143602",
+      "teryt7": "1436022",
+      "name": "Policzna",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1436",
+      "powiat": "zwoleński"
+    },
+    {
+      "teryt": "143603",
+      "teryt7": "1436032",
+      "name": "Przyłęk",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1436",
+      "powiat": "zwoleński"
+    },
+    {
+      "teryt": "143604",
+      "teryt7": "1436042",
+      "name": "Tczów",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1436",
+      "powiat": "zwoleński"
+    },
+    {
+      "teryt": "143605",
+      "teryt7": "1436053",
+      "name": "Zwoleń",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1436",
+      "powiat": "zwoleński"
+    },
+    {
+      "teryt": "143701",
+      "teryt7": "1437013",
+      "name": "Bieżuń",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1437",
+      "powiat": "żuromiński"
+    },
+    {
+      "teryt": "143702",
+      "teryt7": "1437022",
+      "name": "Kuczbork-Osada",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1437",
+      "powiat": "żuromiński"
+    },
+    {
+      "teryt": "143703",
+      "teryt7": "1437033",
+      "name": "Lubowidz",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1437",
+      "powiat": "żuromiński"
+    },
+    {
+      "teryt": "143704",
+      "teryt7": "1437042",
+      "name": "Lutocin",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1437",
+      "powiat": "żuromiński"
+    },
+    {
+      "teryt": "143705",
+      "teryt7": "1437052",
+      "name": "Siemiątkowo",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1437",
+      "powiat": "żuromiński"
+    },
+    {
+      "teryt": "143706",
+      "teryt7": "1437063",
+      "name": "Żuromin",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1437",
+      "powiat": "żuromiński"
+    },
+    {
+      "teryt": "143801",
+      "teryt7": "1438011",
+      "name": "Żyrardów",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1438",
+      "powiat": "żyrardowski"
+    },
+    {
+      "teryt": "143802",
+      "teryt7": "1438023",
+      "name": "Mszczonów",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1438",
+      "powiat": "żyrardowski"
+    },
+    {
+      "teryt": "143803",
+      "teryt7": "1438032",
+      "name": "Puszcza Mariańska",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1438",
+      "powiat": "żyrardowski"
+    },
+    {
+      "teryt": "143804",
+      "teryt7": "1438042",
+      "name": "Radziejowice",
+      "type": "wiejska",
+      "rodz": "2",
+      "name_extra": "gmina wiejska",
+      "powiat_teryt": "1438",
+      "powiat": "żyrardowski"
+    },
+    {
+      "teryt": "143805",
+      "teryt7": "1438053",
+      "name": "Wiskitki",
+      "type": "miejsko-wiejska",
+      "rodz": "3",
+      "name_extra": "gmina miejsko-wiejska",
+      "powiat_teryt": "1438",
+      "powiat": "żyrardowski"
+    },
+    {
+      "teryt": "146101",
+      "teryt7": "1461011",
+      "name": "Ostrołęka",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1461",
+      "powiat": "Ostrołęka"
+    },
+    {
+      "teryt": "146201",
+      "teryt7": "1462011",
+      "name": "Płock",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1462",
+      "powiat": "Płock"
+    },
+    {
+      "teryt": "146301",
+      "teryt7": "1463011",
+      "name": "Radom",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1463",
+      "powiat": "Radom"
+    },
+    {
+      "teryt": "146401",
+      "teryt7": "1464011",
+      "name": "Siedlce",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska",
+      "powiat_teryt": "1464",
+      "powiat": "Siedlce"
+    },
+    {
+      "teryt": "146501",
+      "teryt7": "1465011",
+      "name": "Warszawa",
+      "type": "miejska",
+      "rodz": "1",
+      "name_extra": "gmina miejska, miasto stołeczne",
+      "powiat_teryt": "1465",
+      "powiat": "Warszawa"
+    }
+  ]
+}

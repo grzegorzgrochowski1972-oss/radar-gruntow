@@ -115,7 +115,7 @@ def test_komornik_parser_keeps_mazovian_land_cards():
     ciechanow = [item for item in items if "ciechanow" in item["title"].lower()]
     assert ciechanow
     assert all(
-        not item_in_target_area(
+        item_in_target_area(
             {
                 **item,
                 "source_powiat": None,
@@ -254,7 +254,7 @@ def test_area_parser_reads_units_and_rejects_noise():
     assert _area_m2("Cena wywołania 26 250,00 zł") is None
 
 
-def test_target_area_keeps_ring_and_drops_distant_counties():
+def test_target_area_keeps_mazowieckie_and_drops_distant_counties():
     local = {
         "title": "Sprzedaż działki w Piasecznie",
         "powiat": "piaseczyński",
@@ -294,7 +294,7 @@ def test_target_area_keeps_ring_and_drops_distant_counties():
     assert item_in_target_area(unknown_local)
     assert item_in_target_area(teryt)
     assert not item_in_target_area(cieszyn)
-    assert not item_in_target_area(ciechanow)
+    assert item_in_target_area(ciechanow)
     assert not item_in_target_area(unknown_wide)
 
 
@@ -345,7 +345,7 @@ def test_tenders_scope_hides_outside_items_by_default(monkeypatch):
     titles = " ".join(item["title"] for item in default["items"])
     assert "piaseczyński" in titles
     assert "cieszyński" not in titles
-    assert "ciechanowski" not in titles
+    assert "ciechanowski" in titles
     assert default["scope"] == "target"
     wide = client.get("/api/tenders?scope=all").json()
     wide_titles = " ".join(item["title"] for item in wide["items"])

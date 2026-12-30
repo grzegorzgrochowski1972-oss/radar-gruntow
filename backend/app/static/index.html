@@ -51,7 +51,7 @@
           <button type="submit" id="search-btn">Prześwietl</button>
         </form>
         <div id="empty" class="empty search-hint" role="note">
-          <p>Wpisz działkę albo kliknij mapę. Karta zawiera powierzchnię, glebę, planowanie i cenę z RCN.</p>
+          <p>Wpisz działkę albo kliknij mapę. Zasięg przetargów, planów i filtrów obejmuje województwo mazowieckie. Karta zawiera powierzchnię, glebę, planowanie i cenę z RCN.</p>
           <button type="button" id="empty-dismiss" class="empty-dismiss" aria-label="Zamknij wskazówkę">×</button>
         </div>
       </div>
@@ -133,7 +133,16 @@
           <button type="button" id="plans-open-panel" class="filterbtn">Zobacz cennik planów</button>
           <form id="subscribe-form">
             <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
-            <label class="field">Obszar (opcjonalnie)<input name="area" maxlength="200" placeholder="np. powiat grójecki" /></label>
+            <div class="region-picker" data-region-picker="subscribe">
+              <label class="field">Powiat
+                <select id="subscribe-powiat"><option value="">całe województwo mazowieckie</option></select>
+              </label>
+              <label class="field">Gmina
+                <input id="subscribe-gmina-search" maxlength="80" placeholder="szukaj gminy" autocomplete="off" />
+                <select id="subscribe-gmina"><option value="">wszystkie gminy powiatu</option></select>
+              </label>
+              <input type="hidden" name="area" id="subscribe-area" maxlength="200" />
+            </div>
             <label class="field">Próg rabatu %<input name="discount_threshold_pct" inputmode="decimal" value="30" /></label>
             <button type="submit" class="filterbtn accent">Zapisz i uruchom trial 7 dni</button>
           </form>
@@ -145,7 +154,11 @@
             <h2>Obserwowane gminy i działki</h2>
             <p class="note">Alerty o zmianach MPZP i planu ogólnego wymagają planu Start albo wyższego albo trialu. Plan Start obejmuje maksymalnie 2 gminy. Obserwowana działka dopisuje też gminę.</p>
             <form id="plan-watch-gmina-form">
+              <label class="field">Powiat
+                <select id="plan-watch-powiat"><option value="">wybierz powiat</option></select>
+              </label>
               <label class="field">Gmina
+                <input id="plan-watch-gmina-search" maxlength="80" placeholder="szukaj gminy" autocomplete="off" />
                 <select name="gmina_teryt" id="plan-watch-gmina"></select>
               </label>
               <button type="submit" class="filterbtn">Obserwuj gminę</button>
@@ -158,6 +171,16 @@
             <h3>Alerty ogłoszeń z rynku</h3>
             <label class="toggle"><input type="checkbox" id="market-auto-alerts" checked /> Automatyczne alerty o nowych ogłoszeniach z rynku</label>
             <label class="toggle"><input type="checkbox" id="market-tender-alerts" checked /> Alerty o okazjach z przetargów</label>
+            <div class="region-picker" data-region-picker="market">
+              <label class="field">Powiat
+                <select id="market-powiat"><option value="">wybierz powiat</option></select>
+              </label>
+              <label class="field">Gmina
+                <input id="market-gmina-search" maxlength="80" placeholder="szukaj gminy" autocomplete="off" />
+                <select id="market-gmina"><option value="">cały powiat</option></select>
+              </label>
+              <button type="button" class="filterbtn" id="market-area-add">Dodaj obszar</button>
+            </div>
             <label class="field">Obserwowane gminy albo powiaty<input id="market-areas" maxlength="400" placeholder="np. Grójec, powiat piaseczyński" /></label>
             <div class="pair">
               <label class="field">Cena od<input id="market-min-price" inputmode="decimal" /></label>
@@ -306,11 +329,10 @@
         <label class="field">Powiat
           <select id="plan-filter-county">
             <option value="">wszystkie</option>
-            <option value="piaseczyński">piaseczyński</option>
-            <option value="grójecki">grójecki</option>
           </select>
         </label>
         <label class="field">Gmina
+          <input id="plan-filter-gmina-search" maxlength="80" placeholder="szukaj gminy" autocomplete="off" />
           <select id="plan-filter-gmina"><option value="">wszystkie</option></select>
         </label>
         <label class="field">Rodzaj planu
@@ -399,8 +421,13 @@
       <p id="market-gate" class="note" hidden></p>
       <form id="market-filters" class="listing-form">
         <div class="pair">
-          <label class="field">Gmina<input id="market-filter-gmina" maxlength="120" /></label>
-          <label class="field">Powiat<input id="market-filter-powiat" maxlength="120" /></label>
+          <label class="field">Powiat
+            <select id="market-filter-powiat"><option value="">wszystkie</option></select>
+          </label>
+          <label class="field">Gmina
+            <input id="market-filter-gmina-search" maxlength="80" placeholder="szukaj gminy" autocomplete="off" />
+            <select id="market-filter-gmina"><option value="">wszystkie</option></select>
+          </label>
         </div>
         <div class="pair">
           <label class="field">Cena od<input id="market-filter-min-price" inputmode="decimal" /></label>

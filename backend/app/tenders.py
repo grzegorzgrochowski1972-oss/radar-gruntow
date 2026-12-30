@@ -23,7 +23,8 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 
-from app.tender_sources import SOURCES, public_links
+from app.tender_sources import SOURCES, enabled_sources, public_links
+from app.teryt import gmina_names, is_mazowieckie_teryt, powiat_names, teryt_prefixes
 from app.tender_enrich import (
     attachment_urls,
     bytes_to_text,
@@ -68,19 +69,7 @@ AREA_UNIT_RE = re.compile(
     re.IGNORECASE,
 )
 MIN_LAND_AREA_M2 = 20.0
-TARGET_TERYT_PREFIXES = {
-    "1405",  # grodziski
-    "1406",  # grójecki
-    "1408",  # legionowski
-    "1412",  # miński
-    "1414",  # nowodworski
-    "1417",  # otwocki
-    "1418",  # piaseczyński
-    "1421",  # pruszkowski
-    "1432",  # warszawski zachodni
-    "1434",  # wołomiński
-    "1465",  # m.st. Warszawa
-}
+TARGET_TERYT_PREFIXES = teryt_prefixes()
 POWIAT_IN_TEXT_RE = re.compile(
     r"\b(?:powiat|pow\.)\s+([A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż\-]+(?:\s+[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż\-]+)?)",
     re.IGNORECASE,
@@ -92,26 +81,16 @@ MONTHS = {
     "styczeń": 1, "luty": 2, "marzec": 3, "kwiecień": 4, "maj": 5, "czerwiec": 6,
     "lipiec": 7, "sierpień": 8, "wrzesień": 9, "październik": 10, "listopad": 11, "grudzień": 12,
 }
-TARGET_POWIATY = {
-    "piaseczyński", "grójecki", "pruszkowski", "warszawski zachodni", "grodziski",
-    "otwocki", "warszawski", "legionowski", "wołomiński", "miński", "nowodworski",
-}
-TARGET_GMINY = {
-    "piaseczno", "konstancin-jeziorna", "góra kalwaria", "gora kalwaria", "lesznowola",
-    "prażmów", "prazmow", "tarczyn", "grójec", "grojec", "belsk duży", "błędów",
-    "chynów", "goszczyn", "jasieniec", "mogielnica", "nowe miasto nad pilicą", "pniewy",
-    "warka", "pruszków", "piastów", "brwinów", "michałowice", "nadarzyn", "raszyn",
-    "ożarów mazowiecki", "żomianki", "łomianki", "stare babice", "izabelin", "leszno",
-    "błonie", "kampinos", "grodzisk mazowiecki", "milanówek", "podkowa leśna", "jaktorów",
-    "żabia wola", "baranów", "otwock", "józefów", "karczew", "celestynów", "wiązowna",
-    "kołbiel", "osieck", "sobienie-jeziory", "warszawa", "legionowo", "wołomin",
-    "mińsk mazowiecki", "nowy dwór mazowiecki", "piekut",
-}
+TARGET_POWIATY = powiat_names()
+TARGET_GMINY = gmina_names() | {"gora kalwaria", "prazmow", "grojec", "lomianki", "zoliborz"}
 
 _CACHE_TTL = timedelta(hours=3)
-_FETCH_TIMEOUT = 9.0
-_OVERALL_BUDGET = 28.0
-_WORKERS = 10
+_FETCH_TIMEOUT = float(os.environ.get("TENDERS_FETCH_TIMEOUT", "8"))
+_OVERALL_BUDGET = float(os.environ.get("TENDERS_OVERALL_BUDGET", "420"))
+_WORKERS = int(os.environ.get("TENDERS_WORKERS", "4"))
+_BATCH_SIZE = int(os.environ.get("TENDERS_BATCH_SIZE", "16"))
+_BATCH_PAUSE_S = float(os.environ.get("TENDERS_BATCH_PAUSE_S", "0.4"))
+_ENRICH_LIMIT = int(os.environ.get("TENDERS_ENRICH_LIMIT", "40"))
 _lock = threading.Lock()
 _snapshot: dict | None = None
 _refreshing = False
@@ -170,7 +149,7 @@ class BipLandSalesProvider:
 
 def _build_providers() -> list[TenderProvider]:
     providers: list[TenderProvider] = []
-    for source in SOURCES:
+    for source in enabled_sources():
         if source["id"] == "kowr-ot-warszawa":
             providers.append(KowrScheduleProvider())
         elif source["id"] == "grojec-przetargi":
@@ -193,7 +172,11 @@ def tender_status(
 ) -> dict:
     snapshot = _cached_snapshot()
     if snapshot is None:
-        snapshot = refresh_tenders(wait=True)
+        if os.environ.get("TENDERS_BACKGROUND", "1") == "0":
+            snapshot = refresh_tenders(wait=True)
+        else:
+            _refresh_in_background()
+            snapshot = _pending_snapshot()
     elif _is_stale(snapshot):
         _refresh_in_background()
     return _scoped_snapshot(
@@ -612,22 +595,31 @@ def _collect() -> dict:
     items: list[dict] = []
     errors: list[dict] = []
     timeout = max(1.0, _OVERALL_BUDGET)
-    with ThreadPoolExecutor(max_workers=_WORKERS) as pool:
-        futures = {pool.submit(_safe_fetch, provider): provider for provider in providers}
-        try:
-            for future in as_completed(futures, timeout=timeout):
-                provider = futures[future]
-                results[provider.id] = future.result()
-        except TimeoutError:
-            pass
-        for provider in providers:
-            if provider.id not in results:
-                results[provider.id] = {
-                    "status": "error",
-                    "items": [],
-                    "error": "Przekroczono czas oczekiwania na źródło.",
-                    "checked_at": _now_iso(),
-                }
+    batch_size = max(1, _BATCH_SIZE)
+    workers = max(1, min(_WORKERS, batch_size))
+    for offset in range(0, len(providers), batch_size):
+        if time.monotonic() - started > timeout:
+            break
+        batch = providers[offset: offset + batch_size]
+        remaining = max(1.0, timeout - (time.monotonic() - started))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(_safe_fetch, provider): provider for provider in batch}
+            try:
+                for future in as_completed(futures, timeout=remaining):
+                    provider = futures[future]
+                    results[provider.id] = future.result()
+            except TimeoutError:
+                pass
+        if offset + batch_size < len(providers) and _BATCH_PAUSE_S > 0:
+            time.sleep(_BATCH_PAUSE_S)
+    for provider in providers:
+        if provider.id not in results:
+            results[provider.id] = {
+                "status": "error",
+                "items": [],
+                "error": "Przekroczono czas oczekiwania na źródło.",
+                "checked_at": _now_iso(),
+            }
     sources_status = []
     source_by_id = {item["id"]: item for item in SOURCES}
     # tests may replace PROVIDERS with objects that are not in SOURCES
@@ -689,9 +681,84 @@ def _collect() -> dict:
         "refreshed_at": checked_at,
         "refresh_seconds": elapsed,
         "how_to_extend": (
-            "Dodaj wpis w app/tender_sources.py. Parser zwraca tylko pola odczytane z ogłoszenia: "
+            "Źródła BIP gmin i starostw pochodzą z rejestru Mazowsza. Parser zwraca tylko pola odczytane z ogłoszenia: "
             "url, title, price_total, area_m2, teryt, deadline, source_name."
         ),
+        "coverage": coverage_payload(),
+    }
+
+
+def coverage_payload() -> dict:
+    from app.bip_registry import coverage_report
+    from app.teryt import registry_summary
+
+    bip = coverage_report()
+    from app.teryt import gminy as registry_gminy
+    from app.teryt import starostwa as registry_starostwa
+
+    enabled_gminy = set()
+    enabled_starostwa = set()
+    registered_gminy = set()
+    registered_starostwa = set()
+    for source in SOURCES:
+        teryt = "".join(ch for ch in str(source.get("teryt_gmina") or "") if ch.isdigit())[:6]
+        if source.get("gmina") and teryt:
+            registered_gminy.add(teryt)
+            if source.get("enabled", True):
+                enabled_gminy.add(teryt)
+        elif source.get("powiat") and not source.get("gmina"):
+            registered_starostwa.add(str(source.get("powiat") or "").lower())
+            if source.get("enabled", True):
+                enabled_starostwa.add(str(source.get("powiat") or "").lower())
+    gminy_total = len(registry_gminy())
+    starostwa_total = len(registry_starostwa())
+    bip.update(
+        {
+            "gminy_total": gminy_total,
+            "gminy_active": len(enabled_gminy),
+            "gminy_disabled": gminy_total - len(enabled_gminy),
+            "gminy_registered": len(registered_gminy),
+            "starostwa_total": starostwa_total,
+            "starostwa_active": len(enabled_starostwa),
+            "starostwa_disabled": starostwa_total - len(enabled_starostwa),
+            "starostwa_registered": len(registered_starostwa),
+        }
+    )
+    disabled = [
+        {
+            "id": item["id"],
+            "name": item["name"],
+            "url": item.get("url"),
+            "reason": item.get("disabled_reason") or item.get("note"),
+            "gmina": item.get("gmina"),
+            "powiat": item.get("powiat"),
+        }
+        for item in SOURCES
+        if not item.get("enabled", True)
+    ]
+    return {
+        "region": registry_summary(),
+        "bip": bip,
+        "sources_registered": len(SOURCES),
+        "sources_enabled": sum(1 for item in SOURCES if item.get("enabled", True)),
+        "sources_disabled": len(disabled),
+        "disabled": disabled[:80],
+    }
+
+
+def _pending_snapshot() -> dict:
+    return {
+        "status": "empty",
+        "message": "Lista przetargów jest odświeżana w tle. Pozycje pojawią się po odczycie publicznych źródeł.",
+        "links": PUBLIC_LINKS,
+        "items": [],
+        "errors": [],
+        "sources": [],
+        "sources_ok": 0,
+        "sources_total": len(enabled_sources()),
+        "refreshed_at": None,
+        "refresh_seconds": 0,
+        "coverage": coverage_payload(),
     }
 
 
@@ -816,20 +883,14 @@ def _is_local_only(text: str) -> bool:
 
 def _mentions_target_area(text: str) -> bool:
     lowered = (text or "").lower()
-    if any(name in lowered for name in TARGET_GMINY) or any(name in lowered for name in TARGET_POWIATY):
+    folded = lowered.translate(str.maketrans("ąćęłńóśźż", "acelnoszz"))
+    if "mazowieck" in folded:
         return True
-    stems = (
-        "piasecz", "konstancin", "kalwar", "lesznowol", "prażm", "prazm", "tarczyn",
-        "grój", "groj", "belsk", "błęd", "bled", "chyn", "goszcz", "jasieniec",
-        "mogielnic", "pilic", "pniew", "wark", "pruszk", "piast", "brwin",
-        "michałow", "michalow", "nadarz", "raszyn", "ożar", "ozar", "łomian", "lomian",
-        "babic", "izabel", "błon", "blon", "kampinos", "grodzisk", "milan",
-        "podkow", "jaktor", "żabi", "zabi", "baran", "otwock", "józef", "jozef",
-        "karczew", "celestyn", "wiązow", "wiazow", "kołbiel", "kolbiel", "osieck",
-        "sobien", "warszaw", "legionow", "wołomin", "wolomin", "mińsk", "minsk",
-        "nowy dwór", "nowy dwor", "sulejów", "sulejow",
-    )
-    return any(stem in lowered for stem in stems)
+    names = TARGET_GMINY | TARGET_POWIATY
+    folded_names = {name.translate(str.maketrans("ąćęłńóśźż", "acelnoszz")) for name in names}
+    if any(name in lowered for name in names) or any(name in folded for name in folded_names if len(name) >= 4):
+        return True
+    return False
 
 
 def _komornik_in_target_area(text: str) -> bool:
@@ -839,7 +900,7 @@ def _komornik_in_target_area(text: str) -> bool:
     other = re.search(r"pow\.\s*([a-ząćęłńóśźż\-]+)", lowered)
     if other and other.group(1) not in TARGET_POWIATY:
         return False
-    return "mazowieckie" in lowered and "warszawa" in lowered
+    return "mazowieckie" in lowered
 
 
 def _komornik_title(text: str) -> str | None:
@@ -973,6 +1034,18 @@ def _fold_place(value: str) -> str:
     return (value or "").strip().lower()
 
 
+def _canonical_county(value: str) -> str:
+    folded = _fold_place(value)
+    if not folded:
+        return ""
+    if folded in TARGET_POWIATY or folded in {"warszawa", "m.st. warszawa"}:
+        return folded
+    first = folded.split()[0]
+    if first in TARGET_POWIATY:
+        return first
+    return folded
+
+
 def _county_from_text(text: str) -> str | None:
     match = POWIAT_IN_TEXT_RE.search(text or "")
     if not match:
@@ -985,16 +1058,16 @@ def _source_is_wide(item: dict) -> bool:
 
 
 def item_in_target_area(item: dict) -> bool:
-    """True when the listing is in Warsaw or a ring county, or a local source left the place unknown."""
+    """True when the listing is in województwo mazowieckie, or a local source left the place unknown."""
     blob = " ".join(
         str(item.get(key) or "")
         for key in ("title", "gmina", "powiat", "county", "teryt", "location_text", "obreb")
     )
     teryt = item.get("teryt") or _teryt(blob)
-    if teryt and len(teryt) >= 4:
-        return teryt[:4] in TARGET_TERYT_PREFIXES
-    county = _fold_place(item.get("powiat") or item.get("county") or "")
-    text_county = _county_from_text(blob)
+    if teryt and len(teryt) >= 2:
+        return is_mazowieckie_teryt(teryt)
+    county = _canonical_county(item.get("powiat") or item.get("county") or "")
+    text_county = _canonical_county(_county_from_text(blob) or "")
     if text_county and text_county not in TARGET_POWIATY and text_county not in {"warszawa", "m.st. warszawa"}:
         return False
     if county and county not in TARGET_POWIATY and county not in {"warszawa", "m.st. warszawa"}:
@@ -1038,7 +1111,7 @@ def _needs_enrichment(item: dict) -> bool:
 def _enrich_items(items: list[dict]) -> list[dict]:
     if os.environ.get("TENDERS_ENRICH", "1") == "0":
         return [_resolve_item_parcels(item) for item in items]
-    pending = [item for item in items if _needs_enrichment(item)]
+    pending = [item for item in items if _needs_enrichment(item)][: max(0, _ENRICH_LIMIT)]
     enriched_by_url = {}
     if pending:
         workers = min(3, len(pending))
@@ -1716,7 +1789,7 @@ def _scoped_snapshot(
     if wanted != "all":
         scoped["message"] = (
             (snapshot.get("message") or "")
-            + " Domyślnie lista pokazuje Warszawę i powiaty wokół."
+            + " Domyślnie lista pokazuje województwo mazowieckie."
         ).strip()
     return scoped
 

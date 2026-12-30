@@ -133,17 +133,20 @@ def _loop() -> None:
 
 
 def _gminy_to_scan() -> list[dict]:
-    found = {item["teryt"]: item for item in catalog_gminy()}
+    """Skanuje tylko gminy, które ktoś obserwuje. Katalog województwa nie jest odpytywany w całości."""
     try:
-        extra = watched_gmina_codes()
+        codes = watched_gmina_codes()
     except Exception:
-        extra = []
-    for code in extra:
-        if code not in found:
-            found[code] = extra_gmina_stub(code)
-        elif gmina_by_teryt(code):
-            found[code] = gmina_by_teryt(code)
-    return list(found.values())
+        codes = []
+    found = []
+    seen = set()
+    for code in codes:
+        digits = "".join(ch for ch in (code or "") if ch.isdigit())[:6]
+        if len(digits) != 6 or digits in seen:
+            continue
+        seen.add(digits)
+        found.append(gmina_by_teryt(digits) or extra_gmina_stub(digits))
+    return found
 
 
 def _compute_impacts(event: dict) -> None:
