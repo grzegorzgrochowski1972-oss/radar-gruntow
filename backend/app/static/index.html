@@ -56,13 +56,26 @@
         </div>
       </div>
       <div class="top-actions" id="site-nav">
-        <button type="button" id="plans-open" class="listings-open">Cennik</button>
-        <button type="button" id="plan-changes-open" class="listings-open">Zmiany planów</button>
-        <button type="button" id="listings-open" class="listings-open">Ogłoszenia prywatne i alerty</button>
-        <button type="button" id="market-open" class="listings-open">Ogłoszenia z rynku</button>
+        <button type="button" id="plans-open" class="listings-open nav-keep">Cennik</button>
+        <div class="desktop-menu">
+          <button type="button" id="desktop-menu-open" class="nav-text" aria-expanded="false" aria-controls="desktop-menu-panel" aria-haspopup="true">Menu</button>
+          <div id="desktop-menu-panel" class="desktop-menu-panel" hidden role="menu" aria-label="Menu serwisu">
+            <button type="button" class="desktop-menu-item" role="menuitem" data-proxy="plan-changes-open">Zmiany planów</button>
+            <button type="button" class="desktop-menu-item" role="menuitem" data-proxy="listings-open">Ogłoszenia prywatne i alerty</button>
+            <button type="button" class="desktop-menu-item" role="menuitem" data-proxy="market-open">Ogłoszenia z rynku</button>
+            <button type="button" class="desktop-menu-item" role="menuitem" data-proxy="account-panel-open">Konto i alerty</button>
+            <a class="desktop-menu-item" role="menuitem" href="/regulamin">Regulamin</a>
+            <a class="desktop-menu-item" role="menuitem" href="/polityka-prywatnosci">Polityka prywatności</a>
+            <a class="desktop-menu-item" role="menuitem" href="/kontakt">Dane firmy i kontakt</a>
+            <a class="desktop-menu-item" role="menuitem" href="/newsletter">Newsletter</a>
+          </div>
+        </div>
+        <button type="button" id="plan-changes-open" class="listings-open nav-secondary">Zmiany planów</button>
+        <button type="button" id="listings-open" class="listings-open nav-secondary">Ogłoszenia prywatne i alerty</button>
+        <button type="button" id="market-open" class="listings-open nav-secondary">Ogłoszenia z rynku</button>
         <div id="auth-controls" class="auth-controls">
           <button type="button" id="login-open" class="auth-link">Zaloguj się</button>
-          <button type="button" id="register-open" class="listings-open">Załóż konto</button>
+          <button type="button" id="register-open" class="listings-open nav-keep">Załóż konto</button>
         </div>
         <div id="auth-user" class="auth-user" hidden>
           <span id="auth-email" class="auth-email"></span>
@@ -91,6 +104,23 @@
     </div>
     <div class="workspace">
       <aside class="side" id="parcel-panel">
+        <div class="side-chrome">
+          <div class="side-tabs" role="tablist" aria-label="Panel boczny">
+            <button type="button" class="side-tab" role="tab" id="side-tab-dzialki" aria-selected="true" aria-controls="side-pane-dzialki">Działki</button>
+            <button type="button" class="side-tab" role="tab" id="side-tab-konto" aria-selected="false" aria-controls="side-pane-konto">Konto i alerty</button>
+          </div>
+          <button type="button" id="side-collapse" class="side-collapse" aria-expanded="true" aria-controls="parcel-panel" aria-label="Zwiń panel boczny">
+            <span aria-hidden="true">‹</span>
+          </button>
+        </div>
+        <div class="side-rail" id="side-rail" hidden>
+          <button type="button" id="side-expand" class="side-expand" aria-expanded="false" aria-controls="parcel-panel" aria-label="Rozwiń panel boczny">
+            <span aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="side-rail-btn" data-side-tab="dzialki" aria-label="Pokaż działki">Działki</button>
+          <button type="button" class="side-rail-btn" data-side-tab="konto" aria-label="Pokaż konto i alerty">Konto</button>
+        </div>
+        <div id="side-pane-dzialki" class="side-pane" role="tabpanel" aria-labelledby="side-tab-dzialki">
         <div class="side-toolbar">
           <div class="sidehead">
             <h2>Zapisane prześwietlenia</h2>
@@ -124,8 +154,10 @@
           <button type="button" id="filters-apply" class="filterbtn accent filters-apply">Pokaż wyniki</button>
         </div>
         <ul id="parcel-list" class="parcel-list"></ul>
+        </div>
         <button type="button" id="side-more-toggle" class="side-more-toggle" aria-expanded="false" aria-controls="side-more">Konto, alerty i przetargi</button>
         <div id="side-more" class="side-more">
+        <div id="side-pane-konto" class="side-pane" role="tabpanel" aria-labelledby="side-tab-konto">
         <p class="hint">Filtr ceny używa mediany z RCN dopiero wtedy, gdy są co najmniej 3 porównywalne transakcje. Działka bez rozstrzygnięcia MPZP nie wpada w filtr „bez MPZP”.</p>
         <section class="subscribe" id="subscribe">
           <h2>Abonament i Telegram</h2>
@@ -210,13 +242,14 @@
         <section class="plan-changes" id="plan-changes"></section>
         <section class="tenders" id="tenders"></section>
         </div>
+        </div>
       </aside>
       <div class="stage">
         <div id="map"></div>
-        <aside id="layer-switcher" class="layer-switcher" aria-label="Warstwy mapy">
+        <aside id="layer-switcher" class="layer-switcher is-collapsed" aria-label="Warstwy mapy">
           <div class="layer-switcher-head">
             <strong>Warstwy</strong>
-            <button type="button" id="layer-toggle" class="layer-toggle" aria-expanded="true">Ukryj</button>
+            <button type="button" id="layer-toggle" class="layer-toggle" aria-expanded="false" aria-controls="layer-switcher-body">Warstwy</button>
           </div>
           <div id="layer-switcher-body">
             <label class="layer-row"><input type="checkbox" data-layer="adresy" checked /> Adresy i ulice</label>

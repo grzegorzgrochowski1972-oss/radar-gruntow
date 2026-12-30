@@ -49,7 +49,7 @@ def test_regulamin_renders_provider_details_and_required_sections(monkeypatch):
     assert "operatu szacunkowego" in html
     assert "14 dni" in html
     assert "/static/ar-logo.svg" in html
-    assert "#0D5C5C" in html
+    assert "#0f766e" in html
     assert 'href="/"' in html
     lowered = html.lower()
     assert "pokazujemy" not in lowered
