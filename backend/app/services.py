@@ -288,12 +288,12 @@ def box_2180(x: float, y: float, half: float = 30.0) -> tuple[float, float, floa
     return (x - half, y - half, x + half, y + half)
 
 
-def fetch_kieg(http: httpx.Client, x: float, y: float) -> dict:
+def fetch_kieg(http: httpx.Client, x: float, y: float, teryt: str | None = None) -> dict:
     """KIEG przy równoległych zapytaniach czasem zwraca pustkę. Próbujemy trzy razy."""
     parsed = {"ok": False}
     for attempt in range(3):
-        text = wms_feature_info(http, KIEG_WMS, "kontury,uzytki", box_2180(x, y), "EPSG:2180")
-        parsed = parse_kieg_html(text)
+        text = wms_feature_info(http, KIEG_WMS, "dzialki,kontury,uzytki", box_2180(x, y), "EPSG:2180")
+        parsed = parse_kieg_html(text, teryt=teryt)
         if parsed["ok"]:
             parsed["error"] = None
             return parsed
