@@ -348,6 +348,36 @@ def send_renewal_reminder_email(
     return send_email(to=to, subject=subject, html=html, text=text)
 
 
+def send_invoice_email(
+    to: str, *, number: str | None, amount_pln, pdf_url: str | None
+) -> dict[str, Any]:
+    base = public_base_url()
+    number_label = number or "bez numeru"
+    amount_label = _pl_money(amount_pln)
+    link = pdf_url or f"{base}/"
+    subject = "Faktura za płatność w serwisie Ar — Radar gruntów"
+    text = (
+        "Faktura została wystawiona.\n\n"
+        f"Numer: {number_label}\n"
+        f"Kwota brutto: {amount_label} zł\n"
+        f"PDF: {link}\n\n"
+        "Faktura została wysłana na adres e-mail podany przy płatności.\n"
+        f"Konto: {base}/\n"
+    )
+    html = f"""
+    <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <h1 style="font-size:20px;margin:0 0 12px">Faktura została wystawiona</h1>
+      <p>Numer: <strong>{_escape(str(number_label))}</strong><br/>
+      Kwota brutto: <strong>{amount_label} zł</strong></p>
+      <p><a href="{_escape(str(link))}" style="color:#0D5C5C">Pobierz fakturę PDF</a></p>
+      <p>Faktura została wysłana na adres e-mail podany przy płatności.</p>
+      <p><a href="{base}/" style="color:#0D5C5C">Otwórz serwis</a></p>
+    </div>
+    """
+    return send_email(to=to, subject=subject, html=html, text=text)
+
+
 def send_password_reset_email(to: str, token: str) -> dict[str, Any]:
     base = public_base_url()
     link = f"{base}/?reset_token={token}"

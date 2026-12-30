@@ -1121,7 +1121,7 @@ async function logoutAccount() {
     emailInput.value = "";
   }
   renderAuthState();
-  billingConfig = billingConfig ? { ...billingConfig, billing_status: null, payments: [], eligible_for_first_month_promo: true } : null;
+  billingConfig = billingConfig ? { ...billingConfig, billing_status: null, payments: [], invoices: [], eligible_for_first_month_promo: true } : null;
   refreshSubscription();
   loadBillingConfig();
 }
@@ -1202,6 +1202,7 @@ function renderPlan(plan) {
   const payDisabled = billing.paynow_enabled === false;
   const statusLabel = billingStatusLabel(billing, plan);
   const history = renderPaymentHistory(billing.payments || []);
+  const invoices = renderInvoices(billing.invoices || []);
   const reports = renderReports(billing.reports || []);
   const ents = plan.entitlements || {};
   const limitNote = ents.parcel_analyses_monthly_limit
@@ -1228,6 +1229,7 @@ function renderPlan(plan) {
     </div>
     ${ents.team ? `<p class="note lock-cta">Zespół do 3 użytkowników: zaproszenia wkrótce.</p>` : ""}
     ${history}
+    ${invoices}
     ${reports}`;
   const payBtn = document.getElementById("plan-pay-btn");
   if (payBtn) payBtn.addEventListener("click", () => openPlansModal());
@@ -1255,6 +1257,23 @@ function renderReports(reports) {
     return `<li>${escapeHtml(when)} · ${escapeHtml(item.teryt || "")} · <a class="link" href="/api/reports/${encodeURIComponent(item.id)}">pobierz PDF</a></li>`;
   }).join("");
   return `<div class="payment-history"><h3>Raporty PDF</h3><ul>${rows}</ul></div>`;
+}
+
+function renderInvoices(invoices) {
+  if (!invoices || !invoices.length) return "";
+  const rows = invoices.map((item) => {
+    const when = item.date ? formatPlanDate(item.date) : "";
+    const number = item.number || "w przygotowaniu";
+    const amount = item.amount_pln == null ? "" : `${item.amount_pln} zł`;
+    const pdf = item.pdf_url
+      ? ` · <a class="link" href="${escapeHtml(item.pdf_url)}">pobierz PDF</a>`
+      : "";
+    const mail = item.status === "sent"
+      ? " · Faktura została wysłana na adres e-mail"
+      : "";
+    return `<li>${escapeHtml(number)} · ${escapeHtml(when)} · ${escapeHtml(amount)}${pdf}${escapeHtml(mail)}</li>`;
+  }).join("");
+  return `<div class="payment-history"><h3>Faktury</h3><ul>${rows}</ul></div>`;
 }
 
 function renderPaymentHistory(payments) {

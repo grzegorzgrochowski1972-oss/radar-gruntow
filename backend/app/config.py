@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 
 _HERE = Path(__file__).resolve()
@@ -146,3 +147,58 @@ def resend_inbound_webhook_secret() -> str:
 
 def inbound_webhook_secret() -> str:
     return (os.environ.get("INBOUND_WEBHOOK_SECRET") or "").strip()
+
+
+def fakturownia_domain() -> str:
+    raw = (os.environ.get("FAKTUROWNIA_DOMAIN") or "").strip().lower()
+    raw = raw.removeprefix("https://").removeprefix("http://")
+    raw = raw.split("/")[0]
+    if raw.endswith(".fakturownia.pl"):
+        raw = raw[: -len(".fakturownia.pl")]
+    return raw.strip(".")
+
+
+def fakturownia_api_token() -> str:
+    return (os.environ.get("FAKTUROWNIA_API_TOKEN") or "").strip()
+
+
+def fakturownia_enabled() -> bool:
+    return bool(fakturownia_domain() and fakturownia_api_token())
+
+
+def fakturownia_base_url() -> str:
+    domain = fakturownia_domain()
+    if not domain:
+        return ""
+    return f"https://{domain}.fakturownia.pl"
+
+
+def invoice_seller() -> dict[str, str]:
+    """Dane sprzedawcy na fakturze. LEGAL_* ma pierwszeństwo, potem dane JDG."""
+    legal = legal_settings()
+    name = (legal.get("company_name") or "").strip()
+    if not name or name == "Ewa Grochowska":
+        name = "Ewa Grochowska-Zalewska"
+    nip_digits = "".join(ch for ch in (legal.get("nip") or "") if ch.isdigit())
+    nip = nip_digits if len(nip_digits) == 10 else "1230265748"
+    address = (legal.get("address") or "").strip() or "ul. Brzozowa 4, 05-503 Baszkówka"
+    street, post_code, city = split_pl_address(address)
+    return {
+        "name": name,
+        "nip": nip,
+        "street": street or address,
+        "post_code": post_code,
+        "city": city,
+        "email": (legal.get("email") or "").strip(),
+    }
+
+
+def split_pl_address(address: str) -> tuple[str, str, str]:
+    text = (address or "").strip()
+    if not text:
+        return "", "", ""
+    match = re.search(r"(\d{2}-\d{3})\s+(.+)$", text)
+    if not match:
+        return text, "", ""
+    street = text[: match.start()].rstrip(" ,")
+    return street or text, match.group(1), match.group(2).strip()

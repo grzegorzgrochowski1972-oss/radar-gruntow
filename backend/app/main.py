@@ -85,6 +85,7 @@ from app.db import (
     get_private_listing,
     get_subscriber_by_email,
     get_subscriber_by_token_hash,
+    get_invoice_for_user,
     get_subscriber_for_user,
     get_user_by_email,
     get_user_by_id,
@@ -150,6 +151,8 @@ from app.plans import (
     product_by_code,
 )
 from app.renewals import start_renewal_reminders
+from app.invoicing import start_invoice_retries
+from app.fakturownia import FakturowniaError, fetch_invoice_pdf
 from app.market import (
     apply_user_threshold,
     default_watch,
@@ -358,6 +361,10 @@ def startup() -> None:
         start_renewal_reminders()
     except Exception as exc:
         log.warning("Przypomnienia o końcu okresu nie wystartowały: %s", exc)
+    try:
+        start_invoice_retries()
+    except Exception as exc:
+        log.warning("Ponawianie faktur nie wystartowało: %s", exc)
 
 
 @app.post("/api/auth/register")
@@ -2119,6 +2126,31 @@ def reports_download(report_id: int, request: Request):
     filename = f"raport-{item['teryt']}.pdf".replace("/", "-")
     return Response(
         content=item["pdf"],
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/api/invoices/{order_id}/pdf")
+def invoice_pdf(order_id: str, request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Aby pobrać fakturę, należy się zalogować.")
+    try:
+        item = get_invoice_for_user(order_id, user["id"])
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if item is None or not item.get("fakturownia_id"):
+        raise HTTPException(status_code=404, detail="Tej faktury nie ma na koncie.")
+    try:
+        pdf = fetch_invoice_pdf(int(item["fakturownia_id"]))
+    except FakturowniaError as exc:
+        if item.get("pdf_url"):
+            return RedirectResponse(item["pdf_url"], status_code=302)
+        raise HTTPException(status_code=502, detail="Nie udało się pobrać faktury PDF.") from exc
+    filename = f"faktura-{(item.get('number') or order_id)}.pdf".replace("/", "-")
+    return Response(
+        content=pdf,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

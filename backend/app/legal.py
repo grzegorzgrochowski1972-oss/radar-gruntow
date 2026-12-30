@@ -6,7 +6,7 @@ from html import escape
 
 from app.config import legal_settings
 
-EFFECTIVE_DATE = "21 grudnia 2026 r."
+EFFECTIVE_DATE = "30 grudnia 2026 r."
 
 
 def regulamin_html() -> str:
@@ -145,6 +145,7 @@ def _regulamin_body(legal: dict[str, str]) -> str:
       </ul>
       <p>Płatności online (BLIK, szybkie przelewy, karty Visa i Mastercard, Apple Pay, Google Pay) są przetwarzane przez Paynow (mElements S.A., Grupa mBank). Po wyborze płatności następuje przekierowanie do operatora. Dane karty nie są przechowywane w Serwisie. Każdy okres jest opłacany osobno i nie odnawia się automatycznie. Przed końcem okresu wysyłane jest przypomnienie z linkiem do płatności.</p>
       <p>Przy płatności można podać dane do faktury: dla osoby prywatnej imię i nazwisko, adres oraz e-mail, a po zaznaczeniu faktury na firmę — NIP, nazwę firmy i adres.</p>
+      <p>Po potwierdzeniu płatności faktura VAT ze stawką 23% jest wystawiana elektronicznie w serwisie Fakturownia (fakturownia.pl) i przesyłana na adres e-mail podany przy płatności. Numer, data, kwota i plik PDF faktury są też dostępne w panelu Konta.</p>
       <p>Dostęp do usługi cyfrowej jest aktywowany automatycznie i niezwłocznie po potwierdzeniu płatności przez operatora. Okres dostępu trwa 30 dni albo rok od przedłużenia, z uwzględnieniem niewykorzystanego, już opłaconego czasu.</p>
       <p>Z płatnego planu można zrezygnować w dowolnym momencie przed rozpoczęciem kolejnego okresu rozliczeniowego. Rezygnacja zachowuje dostęp do końca już opłaconego okresu. Po zakończeniu trialu albo płatnego okresu Konto przechodzi na plan Darmowy.</p>
 
@@ -176,6 +177,7 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>status subskrypcji, etap planu i daty okresu próbnego albo płatnego;</li>
         <li>identyfikatory płatności, kwota, waluta i status transakcji Paynow;</li>
         <li>dane do faktury podane przy płatności: imię i nazwisko albo nazwa firmy, NIP, adres i e-mail;</li>
+        <li>numer, data, kwota i status faktury VAT oraz identyfikator dokumentu w Fakturowni;</li>
         <li>licznik analiz działek w miesiącu kalendarzowym oraz zakupione raporty PDF;</li>
         <li>powiązany identyfikator czatu Telegram, jeśli powiadomienia zostaną włączone;</li>
         <li>zapisane filtry, alerty, obserwowane gminy i działki oraz ogłoszenia prywatne przekazane przez Usługobiorcę;</li>
@@ -200,7 +202,8 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>Neon — baza danych;</li>
         <li>Resend — dostawca poczty transakcyjnej oraz odbioru wiadomości przekazywanych na adres w Serwisie;</li>
         <li>Telegram — opcjonalne powiadomienia, wyłącznie po powiązaniu czatu;</li>
-        <li>Paynow (mElements S.A., Grupa mBank) — obsługa płatności online (BLIK, szybkie przelewy, karty Visa i Mastercard, Apple Pay, Google Pay).</li>
+        <li>Paynow (mElements S.A., Grupa mBank) — obsługa płatności online (BLIK, szybkie przelewy, karty Visa i Mastercard, Apple Pay, Google Pay);</li>
+        <li>Fakturownia (fakturownia.pl) — wystawianie i wysyłka faktur VAT ze stawką 23%.</li>
       </ul>
       <p>Dane nie są sprzedawane. Przekazanie poza Europejski Obszar Gospodarczy następuje wyłącznie wtedy, gdy dany dostawca stosuje mechanizm zgodny z RODO.</p>
 

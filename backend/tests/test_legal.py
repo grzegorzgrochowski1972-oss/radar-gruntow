@@ -39,6 +39,9 @@ def test_regulamin_renders_provider_details_and_required_sections(monkeypatch):
     assert "brutto" in html.lower()
     assert "Paynow" in html
     assert "mElements S.A." in html
+    assert "Fakturownia" in html
+    assert "fakturownia.pl" in html
+    assert "23%" in html
     assert "BLIK" in html
     assert "Apple Pay" in html
     assert "Google Pay" in html
@@ -88,6 +91,8 @@ def test_privacy_policy_covers_rodo_and_cookies(monkeypatch):
     assert "Telegram" in html
     assert "Paynow" in html
     assert "mElements" in html
+    assert "Fakturownia" in html
+    assert "fakturownia.pl" in html
     assert "Prezesa" in html
     assert "cookies sesyjnych" in html
     assert "tracker" in html.lower()

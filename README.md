@@ -318,7 +318,7 @@ Ceny brutto:
 4. Pro — 199 zł / 30 dni albo 1990 zł / rok: wszystko z Inwestora, raporty PDF bez limitu, zespół do 3 osób (zaproszenia wkrótce).
 5. Raport PDF działki — 39 zł jednorazowo.
 
-Cennik jest w górnym pasku (**Cennik**) i w panelu abonamentu. Płatność jest jednorazowa za okres i nie odnawia się automatycznie. Przed końcem okresu wychodzi przypomnienie z linkiem do płatności. Przy checkout można podać dane do faktury. Hak `on_payment_completed(payment)` jest wywoływany raz po potwierdzeniu płatności; Fakturownia zostanie podpięta osobno.
+Cennik jest w górnym pasku (**Cennik**) i w panelu abonamentu. Płatność jest jednorazowa za okres i nie odnawia się automatycznie. Przed końcem okresu wychodzi przypomnienie z linkiem do płatności. Przy checkout można podać dane do faktury. Po potwierdzeniu płatności hak `on_payment_completed(payment)` wystawia fakturę VAT 23% w Fakturowni i wysyła ją na e-mail nabywcy. Lista **Faktury** jest w panelu abonamentu. Bez `FAKTUROWNIA_DOMAIN` i `FAKTUROWNIA_API_TOKEN` płatność działa dalej, a faktura czeka na konfigurację. Token API jest wysyłany wyłącznie w nagłówku `Authorization: Bearer`.
 
 Katalog planów: `GET /api/plans`. Podgląd zapisu: `GET /api/subscription`. Konfiguracja płatności: `GET /api/billing/config`. Checkout: `POST /api/billing/checkout`. Status zamówienia: `GET /api/billing/orders/{order_id}`. Raporty PDF: `GET /api/reports` i `GET /api/reports/{id}`. Webhook Paynow: `POST /api/billing/paynow/webhook`. Gdy klucze Paynow nie są ustawione, `POST /api/subscription/test-plan` nadal pozwala przełączyć plan w testach.
 

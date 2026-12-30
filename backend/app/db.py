@@ -2186,3 +2186,230 @@ def _report_dict(row: dict) -> dict:
         "payment_external_id": row.get("payment_external_id"),
         "created_at": created.isoformat() if created is not None else None,
     }
+
+
+_INVOICE_COLUMNS = """
+    id, payment_external_id, user_id, fakturownia_id, number, view_url, pdf_url, token,
+    status, email_status, amount_grosze, product_code, paid_on, last_error, attempts,
+    issued_at, sent_at, created_at, updated_at
+"""
+
+
+def enqueue_invoice(
+    *,
+    payment_external_id: str,
+    user_id: int,
+    amount_grosze: int,
+    product_code: str | None,
+    paid_on,
+) -> dict:
+    """Zapisuje oczekującą fakturę. Druga próba dla tej samej płatności nic nie tworzy."""
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            INSERT INTO invoices (
+                payment_external_id, user_id, amount_grosze, product_code, paid_on, status
+            )
+            VALUES (%s, %s, %s, %s, %s, 'pending')
+            ON CONFLICT (payment_external_id) DO UPDATE SET
+                updated_at = invoices.updated_at
+            RETURNING {_INVOICE_COLUMNS}
+            """,
+            (payment_external_id, user_id, amount_grosze, product_code, paid_on),
+        ).fetchone()
+        conn.commit()
+    return _invoice_dict(row)
+
+
+def get_invoice_by_payment(payment_external_id: str) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            SELECT {_INVOICE_COLUMNS}
+            FROM invoices
+            WHERE payment_external_id = %s
+            """,
+            (payment_external_id,),
+        ).fetchone()
+    return _invoice_dict(row) if row else None
+
+
+def get_invoice_for_user(payment_external_id: str, user_id: int) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            SELECT {_INVOICE_COLUMNS}
+            FROM invoices
+            WHERE payment_external_id = %s AND user_id = %s
+            """,
+            (payment_external_id, user_id),
+        ).fetchone()
+    return _invoice_dict(row) if row else None
+
+
+def list_invoices_for_user(user_id: int, limit: int = 50) -> list[dict]:
+    ensure_db()
+    with connect() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT {_INVOICE_COLUMNS}
+            FROM invoices
+            WHERE user_id = %s
+            ORDER BY created_at DESC, id DESC
+            LIMIT %s
+            """,
+            (user_id, limit),
+        ).fetchall()
+    return [_invoice_dict(row) for row in rows]
+
+
+def list_invoices_to_retry(limit: int = 20) -> list[dict]:
+    ensure_db()
+    with connect() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT {_INVOICE_COLUMNS}
+            FROM invoices
+            WHERE status IN ('pending', 'failed', 'skipped')
+               OR (status = 'issued' AND COALESCE(email_status, '') <> 'sent')
+            ORDER BY updated_at, id
+            LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
+    return [_invoice_dict(row) for row in rows]
+
+
+def mark_invoice_skipped(payment_external_id: str, reason: str) -> dict | None:
+    return _update_invoice(
+        payment_external_id,
+        status="skipped",
+        last_error=reason,
+        bump_attempts=True,
+    )
+
+
+def mark_invoice_failed(payment_external_id: str, reason: str) -> dict | None:
+    return _update_invoice(
+        payment_external_id,
+        status="failed",
+        last_error=reason,
+        bump_attempts=True,
+    )
+
+
+def mark_invoice_issued(
+    payment_external_id: str,
+    *,
+    fakturownia_id: int,
+    number: str | None,
+    view_url: str | None,
+    pdf_url: str | None,
+    token: str | None,
+) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            UPDATE invoices
+            SET fakturownia_id = %s,
+                number = %s,
+                view_url = %s,
+                pdf_url = %s,
+                token = %s,
+                status = CASE WHEN status = 'sent' THEN status ELSE 'issued' END,
+                last_error = NULL,
+                issued_at = COALESCE(issued_at, NOW()),
+                attempts = attempts + 1,
+                updated_at = NOW()
+            WHERE payment_external_id = %s
+            RETURNING {_INVOICE_COLUMNS}
+            """,
+            (fakturownia_id, number, view_url, pdf_url, token, payment_external_id),
+        ).fetchone()
+        conn.execute(
+            """
+            UPDATE paynow_payments
+            SET invoiced_at = COALESCE(invoiced_at, NOW()), updated_at = NOW()
+            WHERE external_id = %s
+            """,
+            (payment_external_id,),
+        )
+        conn.commit()
+    return _invoice_dict(row) if row else None
+
+
+def mark_invoice_email(payment_external_id: str, email_status: str, *, sent: bool) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            UPDATE invoices
+            SET email_status = %s,
+                status = CASE WHEN %s THEN 'sent' ELSE status END,
+                sent_at = CASE WHEN %s THEN COALESCE(sent_at, NOW()) ELSE sent_at END,
+                updated_at = NOW()
+            WHERE payment_external_id = %s
+            RETURNING {_INVOICE_COLUMNS}
+            """,
+            (email_status, sent, sent, payment_external_id),
+        ).fetchone()
+        conn.commit()
+    return _invoice_dict(row) if row else None
+
+
+def _update_invoice(
+    payment_external_id: str,
+    *,
+    status: str,
+    last_error: str | None,
+    bump_attempts: bool,
+) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            UPDATE invoices
+            SET status = CASE
+                    WHEN fakturownia_id IS NOT NULL AND status IN ('issued', 'sent') THEN status
+                    ELSE %s
+                END,
+                last_error = %s,
+                attempts = attempts + %s,
+                updated_at = NOW()
+            WHERE payment_external_id = %s
+            RETURNING {_INVOICE_COLUMNS}
+            """,
+            (status, last_error, 1 if bump_attempts else 0, payment_external_id),
+        ).fetchone()
+        conn.commit()
+    return _invoice_dict(row) if row else None
+
+
+def _invoice_dict(row: dict) -> dict:
+    paid_on = row.get("paid_on")
+    return {
+        "id": int(row["id"]),
+        "payment_external_id": row["payment_external_id"],
+        "user_id": int(row["user_id"]),
+        "fakturownia_id": None if row.get("fakturownia_id") is None else int(row["fakturownia_id"]),
+        "number": row.get("number"),
+        "view_url": row.get("view_url"),
+        "pdf_url": row.get("pdf_url"),
+        "token": row.get("token"),
+        "status": row.get("status") or "pending",
+        "email_status": row.get("email_status"),
+        "amount_grosze": int(row["amount_grosze"]),
+        "amount_pln": int(row["amount_grosze"]) // 100,
+        "product_code": row.get("product_code"),
+        "paid_on": paid_on.isoformat() if hasattr(paid_on, "isoformat") else paid_on,
+        "last_error": row.get("last_error"),
+        "attempts": int(row.get("attempts") or 0),
+        "issued_at": row["issued_at"].isoformat() if row.get("issued_at") is not None else None,
+        "sent_at": row["sent_at"].isoformat() if row.get("sent_at") is not None else None,
+        "created_at": row["created_at"].isoformat() if row.get("created_at") is not None else None,
+        "updated_at": row["updated_at"].isoformat() if row.get("updated_at") is not None else None,
+    }
