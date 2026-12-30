@@ -24,7 +24,7 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
                 'plan_watches', 'plan_source_snapshots', 'plan_events',
                 'plan_parcel_impacts', 'plan_alert_deliveries',
                 'inbound_mailboxes', 'inbound_confirmations', 'inbound_receipts',
-                'inbound_listing_alerts'
+                'inbound_listing_alerts', 'tender_alert_deliveries'
               )
             """
         ).fetchall()
@@ -35,7 +35,9 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
             WHERE table_name = 'subscribers'
               AND column_name IN (
                 'trial_started_at', 'trial_ends_at', 'telegram_chat_id', 'access_token_hash',
-                'plan_code', 'paid_started_at', 'paid_ends_at', 'promo_used'
+                'plan_code', 'paid_started_at', 'paid_ends_at', 'promo_used',
+                'telegram_username', 'telegram_display_name',
+                'telegram_profile_fetched_at', 'telegram_test_sent_at'
               )
             """
         ).fetchall()
@@ -72,6 +74,7 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
         "inbound_confirmations",
         "inbound_receipts",
         "inbound_listing_alerts",
+        "tender_alert_deliveries",
     }
     assert {row["column_name"] for row in user_columns} == {
         "billing_status",
@@ -87,6 +90,10 @@ def test_startup_schema_adds_asking_prices_and_subscribers():
         "paid_started_at",
         "paid_ends_at",
         "promo_used",
+        "telegram_username",
+        "telegram_display_name",
+        "telegram_profile_fetched_at",
+        "telegram_test_sent_at",
     }
 
 

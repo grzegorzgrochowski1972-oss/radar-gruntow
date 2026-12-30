@@ -118,6 +118,10 @@ W panelu bocznym jest lista ogłoszeń odczytanych ze stron publicznych oraz lin
 
 Lista jest odświeżana w tle i trzymana w pamięci przez kilka godzin, żeby `/api/tenders` nie odpytywał BIP przy każdym wejściu. Jedno niedostępne źródło nie zatrzymuje pozostałych. Przy każdej pozycji jest rodzaj: przetarg, wykaz albo licytacja komornicza. Domyślnie lista pokazuje Warszawę i powiaty wokół. Pozycje spoza tego obszaru widać po zaznaczeniu „Pokaż także poza obszarem” albo przez `GET /api/tenders?scope=all`. Powierzchnia poniżej 20 m² nie jest pokazywana, gdy odczyt nie daje wiarygodnej wartości. Gdy jest cena i powierzchnia, lista liczy stawkę za m² i porównuje ją z medianą RCN, jeśli są co najmniej 3 porównywalne dane. Domyślny próg okazji to 30% poniżej mediany RCN; zalogowany abonent dostaje swój zapisany próg, a parametr `min_discount` go zmienia. Filtr `GET /api/tenders?only_opportunities=1&min_discount=20` zostawia pozycje z rabatem co najmniej 20%. W przetargu cena wywoławcza może wzrosnąć, a RCN jest orientacją, nie operatem. Gdy na liście nie ma ceny, powierzchni albo działki, odświeżenie w tle czyta stronę ogłoszenia i załącznik PDF albo DOCX. Skan bez tekstu zostaje bez tych pól. TERYT jest ustalany z gminy, obrębu i numeru działki przez tę samą usługę ULDK co wyszukiwanie. Gdy porównania nie da się zrobić, pozycja mówi „Brak danych do porównania z RCN”. Gdy strony nic nie oddadzą, lista zostaje pusta. Ogłoszenia przetargowe nie są wymyślane.
 
+Po każdym odświeżeniu listy wychodzi alert o okazji z przetargu. Dostaje go abonent z aktywnym trialem albo abonamentem, z powiązanym Telegramem albo adresem e-mail, z włączonymi automatycznymi alertami (`market_watch.auto_alerts`) oraz z włączonym przełącznikiem **Alerty o okazjach z przetargów** (`market_watch.tender_alerts`, domyślnie włączony). Rabat musi być co najmniej równy zapisanemu progowi konta (`subscribers.discount_threshold_pct`, domyślnie 30). Obszar, cena i powierzchnia są sprawdzane tak samo jak przy ogłoszeniach z rynku (`market_watch.areas` oraz widełki ceny i powierzchni). Pozycje ze strażnikiem „Cena lub powierzchnia wymaga sprawdzenia w ogłoszeniu” nie są wysyłane. Ta sama pozycja idzie do tego samego abonenta tylko raz (`tender_alert_deliveries`). Pierwsze odświeżenie po wdrożeniu wysyła też okazje, które już są na liście; kolejne odświeżenia nie powtarzają wysyłki.
+
+Wiadomość zawiera tytuł, gminę, obręb i działkę, cenę wywoławczą, powierzchnię, stawkę zł/m², medianę RCN i liczbę transakcji, rabat, termin przetargu, link do źródła oraz link do karty działki na radargruntow.pl (`/?teryt=…`), gdy TERYT jest znany.
+
 ## Ogłoszenia prywatne i alerty
 
 W nagłówku jest panel **Ogłoszenia prywatne i alerty**. Wklejasz link do oferty, którą sam otworzyłeś, albo tekst ogłoszenia czy maila z alertu. Link jest pobierany raz, z krótkim limitem czasu i limitem rozmiaru. Wolno tylko publiczne adresy `http://` i `https://`. Localhost, sieci prywatne i link-local są odrzucane. Gdy portal zwróci 403, Cloudflare albo inną blokadę, komunikat mówi o tym wprost i prosi o wklejenie treści. Dane nie są zgadywane.
@@ -166,7 +170,7 @@ Gdyby odbiór Resend był niedostępny, ten sam endpoint przyjmuje JSON z polami
 
 ## Ogłoszenia z rynku
 
-Przy aktywnym trialu albo abonamencie w nagłówku jest panel **Ogłoszenia z rynku**. Lista pokazuje nowe działki ze źródeł, które pozwalają na automatyczny odczyt. Filtry obejmują gminę, powiat, cenę, powierzchnię, okazje według zapisanego progu rabatu oraz obserwowany obszar. W ustawieniach abonamentu można włączyć albo wyłączyć automatyczne alerty, wpisać gminy albo powiaty (domyślnie obszar konta) oraz widełki ceny i powierzchni.
+Przy aktywnym trialu albo abonamencie w nagłówku jest panel **Ogłoszenia z rynku**. Lista pokazuje nowe działki ze źródeł, które pozwalają na automatyczny odczyt. Filtry obejmują gminę, powiat, cenę, powierzchnię, okazje według zapisanego progu rabatu oraz obserwowany obszar. W ustawieniach abonamentu można włączyć albo wyłączyć automatyczne alerty, osobno włączyć alerty o okazjach z przetargów, wpisać gminy albo powiaty (domyślnie obszar konta) oraz widełki ceny i powierzchni.
 
 Skan działa w tym samym procesie co strona, co około 3 godziny (`MARKET_SCAN_HOURS`, `MARKET_SCAN_BACKGROUND=0` wyłącza wątek). Zapytania mają podpis `Ar - Radar gruntow (+https://radargruntow.pl)`, respektują `robots.txt`, czekają co najmniej 2 sekundy między wejściami na ten sam host i korzystają z cache. Z ogłoszenia zostają link, tytuł, cena, powierzchnia, lokalizacja, data i źródło. Zdjęcia i pełne opisy nie są zapisywane.
 
@@ -195,6 +199,78 @@ Wyłączone źródła i powód:
 Ta sama działka z JSON i RSS schodzi do jednej pozycji. Gdy stawka zł/m² jest nierealna (powyżej 20 000 albo poniżej 0,5) albo rabat jest poniżej −95%, porównanie z RCN nie jest liczone i pojawia się komunikat „Cena lub powierzchnia wymaga sprawdzenia w ogłoszeniu”. Alert Telegram i e-mail wychodzi raz na abonenta i ogłoszenie, gdy rabat spełnia zapisany próg, obszar pasuje do obserwacji, a plan jest aktywny. W wiadomości są cena, zł/m², mediana, rabat, link do źródła i link do karty w serwisie.
 
 `GET /api/market/listings` i `PUT /api/market/watch` wymagają zapisu albo konta z aktywnym planem. `GET /api/market/sources` pokazuje, które źródła są włączone.
+
+### Format `market_watch` i `plan_watches` do wpisu SQL
+
+`market_watch.areas` to tablica JSON tekstów. Każdy element to etykieta miejsca, tak jak wpisuje się ją w panelu: nazwa gminy, powiatu, obrębu albo województwa. Wielkość liter i polskie znaki nie muszą się zgadzać z ogłoszeniem — porównanie składa tekst do małych liter bez ogonków. Pusta tablica `[]` albo `NULL` bierze `subscribers.area_label`. Kilka obszarów działa jako suma: wystarczy jedno trafienie.
+
+Przykłady wartości, które aplikacja dopasowuje:
+
+- `"Grójec"`
+- `"Piaseczno"`
+- `"powiat piaseczyński"`
+- `"powiat grójecki"`
+- `"Konstancin-Jeziorna"`
+- `"Zakrzewska Wola"`
+
+Dopasowanie szuka etykiety w polach gminy, powiatu, województwa, opisu lokalizacji, tytułu i TERYT ogłoszenia albo przetargu. Tokeny krótsze niż 4 znaki są pomijane; słowa `powiat`, `gmina`, `gm` i `pow` też. Przykład wiersza:
+
+```sql
+INSERT INTO market_watch (
+    subscriber_id, auto_alerts, tender_alerts, areas,
+    min_price_pln, max_price_pln, min_area_m2, max_area_m2
+) VALUES (
+    1, TRUE, TRUE, '["Grójec", "powiat piaseczyński"]'::jsonb,
+    50000, 400000, 800, 5000
+)
+ON CONFLICT (subscriber_id) DO UPDATE SET
+    auto_alerts = EXCLUDED.auto_alerts,
+    tender_alerts = EXCLUDED.tender_alerts,
+    areas = EXCLUDED.areas,
+    min_price_pln = EXCLUDED.min_price_pln,
+    max_price_pln = EXCLUDED.max_price_pln,
+    min_area_m2 = EXCLUDED.min_area_m2,
+    max_area_m2 = EXCLUDED.max_area_m2,
+    updated_at = NOW();
+```
+
+`plan_watches.kind` przyjmuje wyłącznie `gmina` albo `parcel`. `gmina_teryt` to 6-cyfrowy kod gminy TERYT, bez cyfry rodzaju jednostki. API obcina wpis do pierwszych 6 cyfr, więc `1406053` zapisze się jako `140605`. Dla `kind = 'gmina'` pole `teryt` zostaje pustym napisem `''`. Dla `kind = 'parcel'` pole `teryt` to pełny identyfikator działki, np. `140605_5.0041.26`, a `gmina_teryt` to pierwsze 6 znaków tego identyfikatora. Unikalność: `(subscriber_id, kind, gmina_teryt, teryt)`.
+
+```sql
+INSERT INTO plan_watches (subscriber_id, kind, gmina_teryt, teryt, commune, county)
+VALUES
+    (1, 'gmina', '140605', '', 'Grójec', 'grójecki'),
+    (1, 'parcel', '140605', '140605_5.0041.26', 'Grójec', 'grójecki')
+ON CONFLICT (subscriber_id, kind, gmina_teryt, teryt) DO NOTHING;
+```
+
+Kody gmin z katalogu aplikacji (`plan_catalog.GMINY`). W `plan_watches` zapisuje się kod 6-cyfrowy. W źródłach przetargów ten sam kod występuje z cyfrą rodzaju (7 znaków).
+
+Powiat piaseczyński (`1418`):
+
+| Gmina | `plan_watches.gmina_teryt` | Kod 7-znakowy ze źródeł |
+| --- | --- | --- |
+| Góra Kalwaria | `141801` | `1418013` |
+| Konstancin-Jeziorna | `141802` | `1418023` |
+| Lesznowola | `141803` | `1418032` |
+| Piaseczno | `141804` | `1418043` |
+| Prażmów | `141805` | `1418052` |
+| Tarczyn | `141806` | `1418063` |
+
+Powiat grójecki (`1406`):
+
+| Gmina | `plan_watches.gmina_teryt` | Kod 7-znakowy ze źródeł |
+| --- | --- | --- |
+| Belsk Duży | `140601` | `1406012` |
+| Błędów | `140602` | `1406022` |
+| Chynów | `140603` | `1406032` |
+| Goszczyn | `140604` | `1406042` |
+| Grójec | `140605` | `1406053` |
+| Jasieniec | `140606` | `1406062` |
+| Mogielnica | `140607` | `1406073` |
+| Nowe Miasto nad Pilicą | `140608` | `1406083` |
+| Pniewy | `140609` | `1406092` |
+| Warka | `140610` | `1406103` |
 
 ## Symulator podziału
 
@@ -256,7 +332,7 @@ Powiadomienie idzie tylko wtedy, gdy naraz spełnione są te warunki: cena ofert
 
 Pusty obszar abonenta nikogo nie wyklucza. Wpisany obszar musi pasować do województwa, powiatu, gminy albo obrębu działki (na przykład „powiat grójecki” albo „Grójec”).
 
-Powiązanie: po zapisie aplikacja pokazuje jednorazowy kod i, gdy zna nazwę bota, link `t.me`. Trzeba otworzyć bota i nacisnąć Start. Kod żyje 30 minut i trafia do bazy tylko jako skrót. Wiadomość zawiera identyfikator działki, cenę ofertową, rabat względem mediany RCN i informację, że to orientacja z RCN, a nie operat. Ta sama cena tej samej działki nie idzie do tego samego abonenta drugi raz.
+Powiązanie: po zapisie aplikacja pokazuje jednorazowy kod i, gdy zna nazwę bota, link `t.me`. Trzeba otworzyć bota i nacisnąć Start. Kod żyje 30 minut i trafia do bazy tylko jako skrót. Przy powiązaniu zapisywane są imię, nazwisko i nazwa użytkownika z aktualizacji `/start`. W panelu widać wtedy na przykład „Powiązane konto Telegram: Imię Nazwisko (@username)”. Dla czatu powiązanego wcześniej, bez tych pól, aplikacja raz odczytuje profil przez `getChat` i zapisuje wynik. `getUpdates` zostaje wyłącznie w pętli odbioru `/start`. Przycisk **Wyślij wiadomość testową** wysyła krótką wiadomość na powiązany czat, nie częściej niż raz na minutę. Przycisk **Odłącz Telegram** po potwierdzeniu czyści powiązanie. Wiadomość o okazji zawiera identyfikator działki, cenę ofertową, rabat względem mediany RCN i informację, że to orientacja z RCN, a nie operat. Ta sama cena tej samej działki nie idzie do tego samego abonenta drugi raz.
 
 Wysyłka dzieje się w momencie zapisu ceny ofertowej. Nie ma osobnego harmonogramu.
 

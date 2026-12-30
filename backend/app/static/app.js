@@ -1459,7 +1459,17 @@ function renderTelegram(telegram) {
     return;
   }
   if (telegram.linked) {
-    panel.innerHTML = `<p class="trial-flag yes">${escapeHtml(telegram.message || "Telegram jest powiązany z tym zapisem.")} Wiadomość o okazji pójdzie tylko przy aktywnym abonamencie (trial, pierwszy miesiąc 199 zł albo plan 299 zł/mies.) i tylko raz dla tej samej ceny.</p>`;
+    const account = telegram.account_label
+      ? `Powiązane konto Telegram: ${telegram.account_label}`
+      : (telegram.message || "Telegram jest powiązany z tym zapisem.");
+    panel.innerHTML = `
+      <p class="trial-flag yes">${escapeHtml(account)}</p>
+      <p class="note">Wiadomość o okazji pójdzie tylko przy aktywnym abonamencie (trial, pierwszy miesiąc 199 zł albo plan 299 zł/mies.) i tylko raz dla tej samej ceny.</p>
+      <button type="button" id="telegram-test" class="filterbtn">Wyślij wiadomość testową</button>
+      <button type="button" id="telegram-unlink" class="filterbtn">Odłącz Telegram</button>
+      <p id="telegram-action-status" class="note" hidden></p>`;
+    document.getElementById("telegram-test").addEventListener("click", sendTelegramTest);
+    document.getElementById("telegram-unlink").addEventListener("click", unlinkTelegram);
     return;
   }
   panel.innerHTML = `
@@ -1492,6 +1502,45 @@ async function requestTelegramLink() {
     result.innerHTML = `<p class="trial-flag no">${escapeHtml(error.message || "Nie udało się przygotować kodu.")}</p>`;
   } finally {
     button.disabled = false;
+  }
+}
+
+function telegramActionStatus(message, isError) {
+  const status = document.getElementById("telegram-action-status");
+  if (!status) return;
+  status.hidden = false;
+  status.textContent = message;
+  status.classList.toggle("ok", !isError);
+  status.classList.toggle("err", Boolean(isError));
+}
+
+async function sendTelegramTest() {
+  const button = document.getElementById("telegram-test");
+  if (button) button.disabled = true;
+  try {
+    const response = await fetch("/api/telegram/test", { method: "POST", headers: authHeaders(), credentials: "same-origin" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(errorDetail(payload) || "Nie udało się wysłać wiadomości testowej.");
+    telegramActionStatus(payload.message || "Wiadomość testowa została wysłana na powiązany czat.", false);
+  } catch (error) {
+    telegramActionStatus(error.message || "Nie udało się wysłać wiadomości testowej.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function unlinkTelegram() {
+  if (!window.confirm("Odłączyć Telegram od tego zapisu? Alerty na ten czat przestaną przychodzić.")) return;
+  const button = document.getElementById("telegram-unlink");
+  if (button) button.disabled = true;
+  try {
+    const response = await fetch("/api/telegram/unlink", { method: "POST", headers: authHeaders(), credentials: "same-origin" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(errorDetail(payload) || "Nie udało się odłączyć Telegrama.");
+    await refreshSubscription();
+  } catch (error) {
+    telegramActionStatus(error.message || "Nie udało się odłączyć Telegrama.", true);
+    if (button) button.disabled = false;
   }
 }
 
@@ -2685,6 +2734,8 @@ async function loadMarketWatch() {
     const payload = await response.json();
     const watch = payload.watch || {};
     document.getElementById("market-auto-alerts").checked = watch.auto_alerts !== false;
+    const tenderToggle = document.getElementById("market-tender-alerts");
+    if (tenderToggle) tenderToggle.checked = watch.tender_alerts !== false;
     document.getElementById("market-areas").value = (watch.areas || []).join(", ");
     document.getElementById("market-min-price").value = watch.min_price_pln ?? "";
     document.getElementById("market-max-price").value = watch.max_price_pln ?? "";
@@ -2704,6 +2755,9 @@ async function saveMarketWatch(event) {
     .filter(Boolean);
   const payload = {
     auto_alerts: document.getElementById("market-auto-alerts").checked,
+    tender_alerts: document.getElementById("market-tender-alerts")
+      ? document.getElementById("market-tender-alerts").checked
+      : true,
     areas,
     min_price_pln: optionalNumber(document.getElementById("market-min-price").value),
     max_price_pln: optionalNumber(document.getElementById("market-max-price").value),
