@@ -53,3 +53,36 @@ def test_verdict_mentions_power_crossing_and_available_media():
     assert "strefa ochronna" in verdict["reason"]
     assert "wodociąg" in verdict["reason"]
     assert "gaz" in verdict["reason"]
+    assert "strefa kontrolowana" in verdict["reason"]
+    assert "służebność przesyłu" in verdict["reason"]
+
+
+def test_kiut_getmap_retries_before_failing(monkeypatch):
+    import httpx
+    from app import gesut
+
+    calls = {"n": 0}
+
+    class FakeResponse:
+        status_code = 200
+        headers = {"content-type": "image/png"}
+        content = b""
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def get(self, url, params=None, timeout=None):
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise httpx.ConnectError("chwilowy brak")
+            image = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
+            buf = __import__("io").BytesIO()
+            image.save(buf, format="PNG")
+            FakeResponse.content = buf.getvalue()
+            return FakeResponse()
+
+    monkeypatch.setattr(gesut.time, "sleep", lambda _seconds: None)
+    image = gesut._get_map(FakeClient(), "przewod_gazowy", (0, 0, 8, 8), 8, 8)
+    assert calls["n"] == 3
+    assert image is not None

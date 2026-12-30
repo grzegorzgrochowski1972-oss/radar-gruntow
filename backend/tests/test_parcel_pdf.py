@@ -115,13 +115,22 @@ def _sample_report(**overrides) -> dict:
         "neighbors": {"count": 8},
         "utilities": {
             "kiut_at_point": False,
-            "dist_to_power_m": None,
-            "dist_to_water_m": None,
-            "note": "W punkcie środkowym KIUT nie ma przewodu.",
-            "power_note": (
-                "W pobliżu, w oknie około 350 m od środka, nie przebiegają linie wysokiego, "
-                "średniego ani niskiego napięcia ani kable energetyczne."
-            ),
+            "dist_to_power_m": 0,
+            "dist_to_water_m": 0,
+            "note": "Dane GESUT z usługi KIUT mają charakter informacyjny i nie są mapą do celów projektowych.",
+            "power_note": "Według GESUT przewód elektroenergetyczny przecina działkę albo leży na niej. Źródło: KIUT.",
+            "gesut": {
+                "available": True,
+                "note": "Uzbrojenie odczytano z rysunku warstw KIUT. Widać sieci: elektroenergetyczna, wodociągowa, gazowa.",
+                "networks": {
+                    "power": {"label": "elektroenergetyczna", "status": "crosses", "distance_m": 0, "attributes": {"summary": "niskie napięcie"}},
+                    "water": {"label": "wodociągowa", "status": "crosses", "distance_m": 0, "attributes": {"summary": "średnica 90 mm"}},
+                    "gas": {"label": "gazowa", "status": "crosses", "distance_m": 0, "attributes": {"summary": "średnica 25 mm"}},
+                    "sewer": {"label": "kanalizacyjna", "status": "nearby", "distance_m": 56.8, "attributes": None},
+                    "heat": {"label": "ciepłownicza", "status": "none", "distance_m": None},
+                    "telecom": {"label": "telekomunikacyjna", "status": "none", "distance_m": None},
+                },
+            },
         },
         "flood": {"value": False, "note": "Żaden punkt próbki nie leży w strefie powodzi."},
         "natura": {"value": False, "note": "Brak przecięcia z Natura 2000."},
@@ -190,6 +199,12 @@ def _sample_report(**overrides) -> dict:
                 "name": "KIEG — klasoużytki",
                 "status": "ok",
                 "detail": "Powierzchnia ewidencyjna z integracji EGiB.",
+            },
+            {
+                "id": "kiut",
+                "name": "KIUT / GESUT",
+                "status": "ok",
+                "detail": "W punkcie środkowym KIUT nie ma przewodu elektroenergetycznego.",
             },
         ],
         "geojson": {
@@ -310,7 +325,18 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert "7 777" not in compact and "7777" not in compact
     assert "RV, RIVb, Br/RV" in compact
     assert "Uzbrojenie terenu" in compact
-    assert "nie przebiegają linie wysokiego" in compact
+    assert "Uzbrojenie KIUT w punkcie" not in compact
+    assert "W punkcie środkowym KIUT nie ma przewodu" not in compact
+    assert "Odległość do linii energetycznej OSM" not in compact
+    assert "Nie znaleziono: ciepłownicza, telekomunikacyjna" in compact
+    assert "56,8" in compact or "57" in compact
+    reader = PdfReader(BytesIO(build_parcel_pdf(_sample_report())))
+    assert len(reader.pages) <= 4
+    last = reader.pages[-1].extract_text() or ""
+    assert "Źródła" in last
+    assert "Dane mają charakter poglądowy" in last
+    risks_pages = [page.extract_text() or "" for page in reader.pages if "Ryzyka i ograniczenia" in (page.extract_text() or "")]
+    assert len(risks_pages) == 1
     assert "nie ma linii linia" not in compact
     assert "https://mapy.geoportal.gov.pl/imap/Imgp_2.html?identifyParcel=140605_5.0041.26" not in compact
     assert "cenach gruntu budowlanego" in compact

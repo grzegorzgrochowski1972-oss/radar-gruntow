@@ -466,14 +466,20 @@ function utilitiesBlock(utilities) {
     return `<p>${escapeHtml(utilities.power_note || gesut.note || "Uzbrojenie terenu: brak danych.")}</p>
       <p class="note">Źródło zapasowe: OpenStreetMap. ${escapeHtml(gesut.disclaimer || utilities.note || "")}</p>`;
   }
+  const missing = [];
   const rows = Object.keys(networks).map((key) => {
     const item = networks[key] || {};
+    if (item.status === "none") {
+      missing.push(item.label || key);
+      return "";
+    }
     const dist = item.distance_m != null ? `${item.distance_m} m` : "—";
     const attr = item.attributes && (item.attributes.summary || item.attributes.label) ? (item.attributes.summary || item.attributes.label) : "brak atrybutu";
     return `<tr><td>${escapeHtml(item.label || key)}</td><td>${escapeHtml(labels[item.status] || item.status || "")}</td><td>${escapeHtml(dist)}</td><td>${escapeHtml(attr)}</td></tr>`;
   }).join("");
   return `<p>${escapeHtml(utilities.power_note || "")}</p>
     <div class="table-wrap"><table><thead><tr><th>Sieć</th><th>Położenie</th><th>Odległość</th><th>Atrybut</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${missing.length ? `<p>Nie znaleziono: ${escapeHtml(missing.join(", "))}.</p>` : ""}
     <p class="note">Źródło: ${escapeHtml(gesut.source || "KIUT / GESUT")}. ${escapeHtml(gesut.disclaimer || "")}</p>`;
 }
 

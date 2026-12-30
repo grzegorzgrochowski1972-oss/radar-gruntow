@@ -375,13 +375,6 @@ def _story(report: dict, styles: dict, generated: datetime) -> list:
     story.extend(_risks_section(report, styles))
     story.extend(_asking_section(report, styles))
     story.extend(_sources_section(report, styles, generated))
-    story.append(
-        Paragraph(
-            "Dane mają charakter poglądowy i nie zastępują wypisu z ewidencji, wypisu z planu "
-            "ani operatu szacunkowego. Przed decyzją zakupową dokumenty źródłowe sprawdza się w urzędzie.",
-            styles["small"],
-        )
-    )
     return story
 
 
@@ -610,7 +603,11 @@ def _utilities_section(report: dict, styles: dict) -> list:
         "none": "nie znaleziono",
         "unavailable": "dane niedostępne",
     }
+    missing = []
     for item in (gesut.get("networks") or {}).values():
+        if item.get("status") == "none":
+            missing.append(str(item.get("label") or ""))
+            continue
         attr = ((item.get("attributes") or {}).get("summary") or (item.get("attributes") or {}).get("label") or "brak danych")
         rows.append([
             Paragraph(escape(str(item.get("label") or "")), styles["cell"]),
@@ -618,7 +615,10 @@ def _utilities_section(report: dict, styles: dict) -> list:
             Paragraph(_nbsp(_meters(item.get("distance_m"))) if item.get("distance_m") is not None else "—", styles["cell"]),
             Paragraph(escape(str(attr)), styles["cell"]),
         ])
-    story.append(_data_table(rows, [42 * mm, 52 * mm, 32 * mm, 52 * mm]))
+    if len(rows) > 1:
+        story.append(_data_table(rows, [42 * mm, 52 * mm, 32 * mm, 52 * mm]))
+    if missing:
+        story.append(Paragraph("Nie znaleziono: " + ", ".join(missing) + ".", styles["body"]))
     story.append(Paragraph(escape(utilities.get("power_note") or ""), styles["body"]))
     story.append(
         Paragraph(
@@ -665,20 +665,12 @@ def _risks_section(report: dict, styles: dict) -> list:
             "Budynki w 100 m",
             _plain(neighbors.get("count")),
         ),
-        (
-            "Uzbrojenie KIUT w punkcie",
-            _yes_no(utilities.get("kiut_at_point")),
-        ),
-        (
-            "Odległość do linii energetycznej OSM",
-            _meters(utilities.get("dist_to_power_m")),
-        ),
-        (
-            "Odległość do wody",
-            _water_text(utilities),
-        ),
     ]
-    story.append(_kv_table(rows, styles))
+    gesut = utilities.get("gesut") or {}
+    if not gesut.get("available"):
+        rows.append(("Odległość do linii energetycznej (OpenStreetMap)", _meters(utilities.get("dist_to_power_m"))))
+        rows.append(("Odległość do wody", _water_text(utilities)))
+    story.append(KeepTogether([story.pop(), _kv_table(rows, styles)]))
     story.append(
         Paragraph(
             "Status drogi publicznej wymaga potwierdzenia w starostwie albo w gminie. "
@@ -687,12 +679,12 @@ def _risks_section(report: dict, styles: dict) -> list:
         )
     )
     notes = [
-        utilities.get("note"),
-        utilities.get("power_note"),
         flood.get("note"),
         natura.get("note"),
         kowr.get("note"),
     ]
+    if not (utilities.get("gesut") or {}).get("available"):
+        notes = [utilities.get("note"), utilities.get("power_note"), *notes]
     for note in notes:
         if note:
             story.append(Paragraph(_humanize(str(note)), styles["small"]))
@@ -788,7 +780,9 @@ def _sources_section(report: dict, styles: dict, generated: datetime) -> list:
     story.append(
         Paragraph(
             f"Stan danych według zapisanego prześwietlenia z {escape(analyzed)}. "
-            f"Raport wygenerowano {escape(_format_dt(generated))}.",
+            f"Raport wygenerowano {escape(_format_dt(generated))}. "
+            "Dane mają charakter poglądowy i nie zastępują wypisu z ewidencji, wypisu z planu "
+            "ani operatu szacunkowego. Przed decyzją zakupową dokumenty źródłowe sprawdza się w urzędzie.",
             styles["small"],
         )
     )
@@ -1409,6 +1403,13 @@ def _source_detail(source: dict, report: dict) -> str:
         return _humanize(detail.replace("Budynki:", "Budynki OSM:"))
     if source_id == "zoning":
         return "Przecięcie działki ze strefami planu ogólnego i MPZP z usług gminy."
+    if source_id == "kiut":
+        gesut = ((report.get("utilities") or {}).get("gesut") or {})
+        if gesut.get("available"):
+            return gesut.get("note") or "Sprawdzono sieci GESUT na całej działce i w promieniu 100 m."
+        if gesut:
+            return gesut.get("note") or "Sprawdzenie sieci GESUT na działce nie powiodło się."
+        return "Uzbrojenie sprawdzono w usłudze KIUT / GESUT."
     if source_id == "kieg":
         return "Kontur klasoużytków i powierzchnia ewidencyjna."
     if source_id == "uldk":

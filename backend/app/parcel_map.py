@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import logging
 import os
+import time
 
 import httpx
 from PIL import Image, ImageDraw, ImageFont
@@ -63,7 +64,8 @@ def render_parcel_map_with_meta(report: dict) -> tuple[bytes | None, bool]:
         _draw_zones(draw, report, bounds, canvas.size)
         if not skip_wms:
             _draw_networks(overlay, bounds, canvas.size)
-        _draw_polygon(draw, geom_2180, bounds, canvas.size, outline=(180, 32, 32, 255), width=4)
+        _draw_polygon(draw, geom_2180, bounds, canvas.size, outline=(255, 255, 255, 255), width=8)
+        _draw_polygon(draw, geom_2180, bounds, canvas.size, outline=(180, 0, 140, 255), width=4)
         _draw_parcel_label(draw, geom_2180, bounds, canvas.size, report)
         composed = Image.alpha_composite(canvas, overlay).convert("RGB")
         _draw_north(composed)
@@ -169,18 +171,23 @@ def _get_map(
         "FORMAT": image_format,
         "TRANSPARENT": "TRUE",
     }
-    try:
-        response = http.get(url, params=params)
-        response.raise_for_status()
-        content_type = (response.headers.get("content-type") or "").lower()
-        if "image" not in content_type and not response.content.startswith((b"\x89PNG", b"\xff\xd8")):
-            return None
-        image = Image.open(io.BytesIO(response.content))
-        image.load()
-        return image
-    except Exception as exc:
-        log.info("WMS GetMap %s pominięty: %s", layers, exc)
-        return None
+    last_exc: Exception | None = None
+    for attempt in range(3):
+        try:
+            response = http.get(url, params=params)
+            response.raise_for_status()
+            content_type = (response.headers.get("content-type") or "").lower()
+            if "image" not in content_type and not response.content.startswith((b"\x89PNG", b"\xff\xd8")):
+                raise RuntimeError("WMS nie zwrócił obrazu")
+            image = Image.open(io.BytesIO(response.content))
+            image.load()
+            return image
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 2:
+                time.sleep(0.4 * (2 ** attempt))
+    log.info("WMS GetMap %s pominięty: %s", layers, last_exc)
+    return None
 
 
 def _draw_zones(draw: ImageDraw.ImageDraw, report: dict, bounds, size) -> None:
@@ -282,25 +289,28 @@ def _with_legend(image: Image.Image, report: dict) -> Image.Image:
     y = image.size[1] + 10
     draw.text((16, y), "Legenda", font=bold, fill=(20, 40, 40))
     items = [
-        ((180, 32, 32), "obrys działki"),
+        ((180, 0, 140), "obrys działki"),
         (ZONE_FILL["building"][:3], ZONE_LABELS["building"]),
         (ZONE_FILL["non_building"][:3], ZONE_LABELS["non_building"]),
         (ZONE_FILL["road"][:3], ZONE_LABELS["road"]),
         (ZONE_FILL["ouz"][:3], ZONE_LABELS["ouz"]),
+    ]
+    network_items = [
         ((220, 0, 0), "prąd"),
         ((0, 0, 220), "woda"),
         ((191, 191, 0), "gaz"),
         ((128, 51, 0), "kanalizacja"),
     ]
-    x = 16
-    y = image.size[1] + 38
-    for color, label in items:
-        draw.rectangle((x, y, x + 22, y + 16), fill=color, outline=(40, 40, 40))
-        draw.text((x + 28, y - 1), label, font=font, fill=(20, 20, 20))
-        x += 28 + int(draw.textlength(label, font=font)) + 22
-        if x > image.size[0] - 180:
-            x = 16
-            y += 26
+    def _legend_row(entries, y):
+        x = 16
+        for color, label in entries:
+            draw.rectangle((x, y, x + 22, y + 16), fill=color, outline=(40, 40, 40))
+            draw.text((x + 28, y - 1), label, font=font, fill=(20, 20, 20))
+            x += 28 + int(draw.textlength(label, font=font)) + 22
+        return y
+
+    _legend_row(items, image.size[1] + 36)
+    _legend_row(network_items, image.size[1] + 62)
     caption = "Skala i strzałka północy dotyczą rysunku działki w układzie EPSG:2180."
     draw.text((16, image.size[1] + LEGEND_HEIGHT - 24), caption, font=_font(13), fill=(70, 80, 80))
     return framed
