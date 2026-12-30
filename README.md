@@ -341,3 +341,13 @@ Wysyłka dzieje się w momencie zapisu ceny ofertowej. Nie ma osobnego harmonogr
 Odbiór `/start` to odpytywanie `getUpdates` w tym samym procesie co strona. Na jednym serwisie Render nie trzeba drugiego workera ani publicznego adresu webhooka. Pętla działa, dopóki proces żyje. Darmowy Render usypia usługę po bezczynności i wtedy pętla też staje. Telegram trzyma nieodebrane aktualizacje, więc Start naciśnięty w czasie snu zostanie odczytany po przebudzeniu (kolejne wejście na stronę albo zapis ceny). Drugi egzemplarz tej samej usługi nie powinien równolegle wołać `getUpdates`.
 
 Token bota jest brany wyłącznie ze zmiennej `TELEGRAM_BOT_TOKEN`. Nie trafia do repozytorium. Bez tokena da się zbudować, uruchomić i przetestować aplikację. Testy używają atrapy API Telegrama. Opcjonalna `TELEGRAM_BOT_USERNAME` podaje nazwę do linku, gdy nie ma potrzeby wołać `getMe`. `TELEGRAM_POLLING=0` wyłącza odpytywanie.
+
+## Newsletter
+
+Bezpłatny cotygodniowy newsletter o gruntach, przepisach i inwestycjach wychodzi w poniedziałek o 07:00 czasu Europe/Warsaw. Przy rejestracji jest osobne, domyślnie odznaczone pole zgody. Istniejące konta nie są zapisywane automatycznie; w panelu pojawia się jednorazowe zaproszenie. Zgodę można włączyć albo wyłączyć w panelu. Każda wiadomość ma link wypisu oraz nagłówki `List-Unsubscribe` i `List-Unsubscribe-Post`. Archiwum wysłanych wydań jest publiczne pod `/newsletter`.
+
+Treść składa się z Dziennika Ustaw (API ELI), projektów RCL, aktualności GDDKiA Oddział Warszawa, MZDW i Mazowsza, zdarzeń planów gmin z województwa mazowieckiego oraz okazji z przetargów. Pusta sekcja jest pomijana. Pozycje nie powtarzają się między wydaniami. Gdy ustawiony jest `NEWSLETTER_LLM_API_KEY`, streszczenia pisze model zgodny z OpenAI; w przeciwnym razie używany jest szablon z tytułu i pierwszego zdania. Źródło jest zawsze podlinkowane.
+
+Pierwsze wydania (domyślnie 2, `NEWSLETTER_APPROVAL_REQUIRED_ISSUES`) powstają jako szkic i idą tylko do właściciela (`NEWSLETTER_OWNER_EMAIL`, a gdy puste — `LEGAL_EMAIL`) z linkami „Zatwierdź i wyślij” oraz „Odrzuć”. Szkic niezatwierdzony w ciągu 3 dni wygasa. Kolejne wydania wychodzą automatycznie. Podgląd i wysyłka testowa: `/newsletter/admin` po zalogowaniu właściciela.
+
+`NEWSLETTER_BACKGROUND=0` wyłącza harmonogram. `NEWSLETTER_SIGNING_SECRET` podpisuje linki. Wysyłka idzie przez Resend, paczkami, z tabelą dostaw. Odbicia i skargi można kierować na `POST /api/newsletter/webhook`.

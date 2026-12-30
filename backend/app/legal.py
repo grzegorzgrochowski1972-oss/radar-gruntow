@@ -69,6 +69,8 @@ def _footer_html(legal: dict[str, str]) -> str:
       ·
       <a href="/kontakt">Dane firmy i kontakt</a>
       ·
+      <a href="/newsletter">Newsletter</a>
+      ·
       <a href="mailto:{email}">{email}</a>
     </footer>"""
 
@@ -237,7 +239,8 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>zapisane filtry, alerty, obserwowane gminy i działki oraz ogłoszenia prywatne przekazane przez Usługobiorcę;</li>
         <li>ustawienia obserwacji ogłoszeń z rynku: obszar, widełki ceny i powierzchni oraz to, czy alerty automatyczne są włączone;</li>
         <li>adres odbiorczy do przekazywania alertów z portali, wyodrębnione pola ogłoszeń oraz kod albo link potwierdzenia przekazywania, jeśli skrzynka go przyśle;</li>
-        <li>logi techniczne niezbędne do działania i bezpieczeństwa Serwisu.</li>
+        <li>logi techniczne niezbędne do działania i bezpieczeństwa Serwisu;</li>
+        <li>zgoda na bezpłatny cotygodniowy newsletter: znacznik czasu, źródło zgody i wersja tekstu zgody, a także data wypisania.</li>
       </ul>
 
       <h2>3. Cele i podstawy prawne przetwarzania</h2>
@@ -245,6 +248,7 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>założenie i obsługa Konta, okresu próbnego i abonamentu — art. 6 ust. 1 lit. b RODO (wykonanie umowy);</li>
         <li>obsługa płatności i rozliczeń — art. 6 ust. 1 lit. b oraz lit. c RODO;</li>
         <li>wysyłka wiadomości transakcyjnych, w tym potwierdzenia rejestracji, płatności i linku do zmiany hasła — art. 6 ust. 1 lit. b RODO;</li>
+        <li>wysyłka bezpłatnego cotygodniowego newslettera o gruntach, przepisach i inwestycjach — art. 6 ust. 1 lit. a RODO (zgoda) oraz art. 10 ustawy o świadczeniu usług drogą elektroniczną. Zgoda jest dobrowolna, niezależna od założenia Konta i może być wycofana w każdej chwili w panelu Konta albo przez link wypisu w wiadomości. Wycofanie zgody nie wpływa na zgodność z prawem wcześniejszej wysyłki;</li>
         <li>obowiązki prawne, w tym rozliczenia i reklamacje — art. 6 ust. 1 lit. c RODO;</li>
         <li>zapewnienie bezpieczeństwa Serwisu, dochodzenie roszczeń i zapobieganie nadużyciom — art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes administratora).</li>
       </ul>

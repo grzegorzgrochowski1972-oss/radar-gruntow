@@ -49,6 +49,9 @@ SITEMAP_XML = (
     "  <url>\n"
     "    <loc>https://radargruntow.pl/kontakt</loc>\n"
     "  </url>\n"
+    "  <url>\n"
+    "    <loc>https://radargruntow.pl/newsletter</loc>\n"
+    "  </url>\n"
     "</urlset>\n"
 )
 

@@ -45,8 +45,10 @@ from app.config import (
     STATIC_DIR,
     inbound_webhook_secret,
     legal_settings,
+    newsletter_owner_email,
     paynow_enabled,
     resend_inbound_webhook_secret,
+    resend_webhook_secret,
 )
 from app.email_service import send_password_reset_email, send_welcome_email
 from app.inbound import InboundRejected, process_inbound_email
@@ -152,6 +154,27 @@ from app.plans import (
 )
 from app.renewals import start_renewal_reminders
 from app.invoicing import start_invoice_retries
+from app.newsletter import (
+    dismiss_invite,
+    public_prefs,
+    set_consent,
+    unsubscribe_by_token,
+)
+from app.newsletter_job import (
+    approve_issue,
+    preview_next_issue,
+    reject_issue,
+    send_test_to_owner,
+    start_newsletter_scheduler,
+)
+from app.newsletter_pages import (
+    admin_html,
+    archive_html,
+    issue_html,
+    simple_notice_html,
+    unsubscribe_confirm_html,
+)
+from app.newsletter_store import record_provider_event
 from app.fakturownia import FakturowniaError, fetch_invoice_pdf
 from app.market import (
     apply_user_threshold,
@@ -311,6 +334,11 @@ class RegisterIn(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=200)
     accepted_terms: bool = False
+    newsletter_opt_in: bool = False
+
+
+class NewsletterPrefIn(BaseModel):
+    opt_in: bool = False
 
 
 class LoginIn(BaseModel):
@@ -365,6 +393,10 @@ def startup() -> None:
         start_invoice_retries()
     except Exception as exc:
         log.warning("Ponawianie faktur nie wystartowało: %s", exc)
+    try:
+        start_newsletter_scheduler()
+    except Exception as exc:
+        log.warning("Harmonogram newslettera nie wystartował: %s", exc)
 
 
 @app.post("/api/auth/register")
@@ -388,6 +420,8 @@ def auth_register(body: RegisterIn, request: Request):
     try:
         user = create_user(email, hash_password(password), now)
         saved = _ensure_subscriber_for_user(user)
+        if body.newsletter_opt_in:
+            set_consent(user["id"], opt_in=True, source="registration", now=now)
         raw_token, token_hash = new_session_token()
         create_session(user["id"], token_hash, session_expiry(now))
     except HTTPException:
@@ -406,6 +440,7 @@ def auth_register(body: RegisterIn, request: Request):
         "message": "Konto zostało utworzone. Uruchomiono 7-dniowy okres próbny.",
         "user": _public_user(user),
         "subscription": _subscription_payload(saved) if saved else None,
+        "newsletter": public_prefs(user["id"]),
     }
     response = JSONResponse(payload)
     set_session_cookie(response, request, raw_token)
@@ -477,6 +512,7 @@ def auth_me(request: Request):
         payload["trial"] = payload["subscription"]["trial"]
         payload["plan"] = payload["subscription"]["plan"]
         payload["telegram"] = payload["subscription"]["telegram"]
+    payload["newsletter"] = public_prefs(user["id"])
     return payload
 
 
@@ -1803,6 +1839,15 @@ def _clean_teryt(value: str) -> str:
     return cleaned
 
 
+def _require_newsletter_owner(request: Request) -> dict:
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Podgląd newslettera wymaga zalogowania właściciela.")
+    if (user.get("email") or "").strip().lower() != newsletter_owner_email():
+        raise HTTPException(status_code=403, detail="Podgląd newslettera jest dostępny tylko dla właściciela.")
+    return user
+
+
 def _clean_email(value: str) -> str:
     email = value.strip().lower()
     if len(email) > 254 or not _EMAIL.match(email):
@@ -2168,6 +2213,178 @@ def polityka_prywatnosci():
 @app.get("/kontakt")
 def kontakt():
     return HTMLResponse(contact_html())
+
+
+@app.get("/newsletter")
+def newsletter_archive():
+    return HTMLResponse(archive_html())
+
+
+@app.get("/newsletter/admin")
+def newsletter_admin_page(request: Request):
+    user = _require_newsletter_owner(request)
+    preview = preview_next_issue()
+    return HTMLResponse(admin_html(preview=preview, owner_email=user["email"]))
+
+
+@app.post("/newsletter/admin/test-send")
+def newsletter_admin_test_send_page(request: Request):
+    _require_newsletter_owner(request)
+    send_test_to_owner()
+    return HTMLResponse(
+        simple_notice_html(
+            heading="Wydanie testowe",
+            message="Wydanie testowe zostało przekazane do wysyłki na adres właściciela.",
+        )
+    )
+
+
+@app.get("/newsletter/wypisz")
+def newsletter_unsubscribe_page(token: str = Query(default="")):
+    return HTMLResponse(unsubscribe_confirm_html(token))
+
+
+@app.post("/newsletter/wypisz")
+async def newsletter_unsubscribe_post(
+    request: Request,
+    token: str | None = Query(default=None),
+):
+    raw = (token or "").strip()
+    if not raw:
+        body = (await request.body()).decode("utf-8", "replace")
+        from urllib.parse import parse_qs
+
+        parsed = parse_qs(body)
+        raw = (parsed.get("token") or [""])[0].strip()
+    prefs = unsubscribe_by_token(raw) if raw else None
+    if not prefs:
+        raise HTTPException(status_code=400, detail="Link wypisu jest nieprawidłowy.")
+    accept = (request.headers.get("accept") or "").lower()
+    if "application/json" in accept:
+        return {"ok": True, "opt_in": False}
+    return HTMLResponse(
+        simple_notice_html(
+            heading="Wypisano z newslettera",
+            message="Zgoda na newsletter została wycofana. Konto w serwisie pozostaje bez zmian.",
+        )
+    )
+
+
+@app.get("/newsletter/zatwierdz")
+def newsletter_approve_page(token: str = Query(default="")):
+    from app.newsletter import parse_token
+
+    parsed = parse_token(token, "approve")
+    if not parsed:
+        return HTMLResponse(
+            simple_notice_html(heading="Zatwierdzenie", message="Link zatwierdzenia jest nieprawidłowy."),
+            status_code=400,
+        )
+    result = approve_issue(int(parsed[0]))
+    if not result.get("ok"):
+        reason = result.get("reason")
+        message = "Wydanie nie zostało wysłane."
+        if reason == "expired":
+            message = "Szkic wygasł i nie zostanie wysłany."
+        elif reason == "rejected":
+            message = "Wydanie zostało wcześniej odrzucone."
+        return HTMLResponse(simple_notice_html(heading="Zatwierdzenie", message=message), status_code=400)
+    return HTMLResponse(
+        simple_notice_html(
+            heading="Wydanie zatwierdzone",
+            message="Wydanie zostało zatwierdzone i przekazane do wysyłki do osób zapisanych.",
+        )
+    )
+
+
+@app.get("/newsletter/odrzuc")
+def newsletter_reject_page(token: str = Query(default="")):
+    from app.newsletter import parse_token
+
+    parsed = parse_token(token, "reject")
+    if not parsed:
+        return HTMLResponse(
+            simple_notice_html(heading="Odrzucenie", message="Link odrzucenia jest nieprawidłowy."),
+            status_code=400,
+        )
+    result = reject_issue(int(parsed[0]))
+    if not result.get("ok"):
+        return HTMLResponse(
+            simple_notice_html(heading="Odrzucenie", message="Wydanie nie mogło zostać odrzucone."),
+            status_code=400,
+        )
+    return HTMLResponse(
+        simple_notice_html(heading="Wydanie odrzucone", message="Szkic został odrzucony i nie zostanie wysłany.")
+    )
+
+
+@app.get("/newsletter/{week_key}")
+def newsletter_issue_page(week_key: str):
+    html = issue_html(week_key)
+    if html is None:
+        raise HTTPException(status_code=404, detail="Tego wydania nie ma w archiwum.")
+    return HTMLResponse(html)
+
+
+@app.get("/api/newsletter")
+def newsletter_prefs(request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Aby zarządzać newsletterem, należy się zalogować.")
+    return public_prefs(user["id"])
+
+
+@app.put("/api/newsletter")
+def newsletter_prefs_update(body: NewsletterPrefIn, request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Aby zarządzać newsletterem, należy się zalogować.")
+    source = "panel"
+    return set_consent(user["id"], opt_in=bool(body.opt_in), source=source)
+
+
+@app.post("/api/newsletter/invite/dismiss")
+def newsletter_invite_dismiss(request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Aby zamknąć zaproszenie, należy się zalogować.")
+    return dismiss_invite(user["id"])
+
+
+@app.get("/api/newsletter/admin/preview")
+def newsletter_admin_preview(request: Request):
+    _require_newsletter_owner(request)
+    return preview_next_issue()
+
+
+@app.post("/api/newsletter/admin/test-send")
+def newsletter_admin_test_send(request: Request):
+    _require_newsletter_owner(request)
+    return send_test_to_owner()
+
+
+@app.post("/api/newsletter/webhook")
+async def newsletter_webhook(request: Request):
+    from app.inbound_webhook import verify_resend_signature
+
+    raw = await request.body()
+    secret = resend_webhook_secret()
+    if secret and not verify_resend_signature(raw, dict(request.headers), secret=secret):
+        raise HTTPException(status_code=401, detail="Podpis webhooka jest nieprawidłowy.")
+    try:
+        payload = json.loads(raw.decode("utf-8") or "{}")
+    except Exception:
+        payload = {}
+    event_type = str((payload or {}).get("type") or "")
+    data = (payload or {}).get("data") or {}
+    if event_type in {"email.bounced", "email.complained", "email.delivery_delayed"}:
+        record_provider_event(
+            event_type=event_type,
+            email=((data.get("to") or [None])[0] if isinstance(data.get("to"), list) else data.get("to")),
+            provider_email_id=data.get("email_id") or data.get("id"),
+            payload=payload if isinstance(payload, dict) else {},
+        )
+    return {"ok": True}
 
 
 @app.get("/robots.txt")

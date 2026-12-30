@@ -75,6 +75,7 @@
           <a href="/regulamin">Regulamin</a>
           <a href="/polityka-prywatnosci">Polityka prywatności</a>
           <a href="/kontakt">Dane firmy i kontakt</a>
+          <a href="/newsletter">Newsletter</a>
         </div>
       </div>
       <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Otwórz menu">
@@ -141,6 +142,17 @@
           <div id="plan-panel" class="plan-panel" hidden></div>
           <div id="trial-panel" class="trial-panel" hidden></div>
           <div id="telegram-panel" class="telegram-panel"></div>
+          <div id="newsletter-invite" class="newsletter-invite" hidden>
+            <p id="newsletter-invite-text" class="note"></p>
+            <button type="button" id="newsletter-invite-accept" class="filterbtn accent">Zapisz się na newsletter</button>
+            <button type="button" id="newsletter-invite-dismiss" class="filterbtn">Zamknij</button>
+          </div>
+          <form id="newsletter-form" class="newsletter-form" hidden>
+            <h3>Newsletter</h3>
+            <label class="toggle"><input type="checkbox" id="newsletter-opt-in" /> Chcę otrzymywać bezpłatny cotygodniowy newsletter o gruntach, przepisach i inwestycjach</label>
+            <p class="note">Zapis jest dobrowolny. Wypisanie jest możliwe w każdej chwili tutaj albo przez link w wiadomości. <a href="/newsletter">Archiwum wydań</a>.</p>
+            <p id="newsletter-status" class="note" hidden></p>
+          </form>
           <div id="plan-watch-settings" class="plan-watch-settings">
             <h2>Obserwowane gminy i działki</h2>
             <p class="note">Alerty o zmianach MPZP i planu ogólnego wymagają planu Start albo wyższego albo trialu. Plan Start obejmuje maksymalnie 2 gminy. Obserwowana działka dopisuje też gminę.</p>
@@ -209,6 +221,7 @@
       <a href="/regulamin">Regulamin</a>
       <a href="/polityka-prywatnosci">Polityka prywatności</a>
       <a href="/kontakt">Dane firmy i kontakt</a>
+      <a href="/newsletter">Newsletter</a>
       <a href="mailto:{{LEGAL_EMAIL}}">{{LEGAL_EMAIL}}</a>
     </footer>
     <nav class="mobile-tabs" aria-label="Widok mobilny">
@@ -279,6 +292,10 @@
           <label class="auth-terms">
             <input type="checkbox" name="accepted_terms" required />
             <span>Akceptacja <a href="/regulamin" target="_blank" rel="noopener">Regulaminu</a> i <a href="/polityka-prywatnosci" target="_blank" rel="noopener">Polityki prywatności</a> jest wymagana.</span>
+          </label>
+          <label class="auth-terms">
+            <input type="checkbox" name="newsletter_opt_in" />
+            <span>Chcę otrzymywać bezpłatny cotygodniowy newsletter o gruntach, przepisach i inwestycjach</span>
           </label>
           <button type="submit" class="filterbtn accent">Załóż konto i uruchom trial 7 dni</button>
         </form>

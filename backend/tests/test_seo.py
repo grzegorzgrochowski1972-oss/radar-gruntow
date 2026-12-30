@@ -84,6 +84,7 @@ def test_sitemap_xml_lists_canonical_homepage():
     assert "<loc>https://radargruntow.pl/regulamin</loc>" in body
     assert "<loc>https://radargruntow.pl/polityka-prywatnosci</loc>" in body
     assert "<loc>https://radargruntow.pl/kontakt</loc>" in body
+    assert "<loc>https://radargruntow.pl/newsletter</loc>" in body
     assert "http://www.sitemaps.org/schemas/sitemap/0.9" in body
 
 

@@ -12,6 +12,7 @@ os.environ["PLAN_MONITOR_BACKGROUND"] = "0"
 os.environ["RENEWAL_REMINDERS"] = "0"
 os.environ["INVOICE_BACKGROUND"] = "0"
 os.environ["INVOICE_RETRY_BACKGROUND"] = "0"
+os.environ["NEWSLETTER_BACKGROUND"] = "0"
 os.environ.pop("TELEGRAM_BOT_TOKEN", None)
 os.environ.pop("TELEGRAM_BOT_USERNAME", None)
 os.environ.pop("FAKTUROWNIA_DOMAIN", None)

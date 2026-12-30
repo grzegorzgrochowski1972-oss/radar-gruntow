@@ -90,6 +90,9 @@ def test_privacy_policy_covers_rodo_and_cookies(monkeypatch):
     assert "art. 6 ust. 1 lit. b" in html
     assert "art. 6 ust. 1 lit. c" in html
     assert "art. 6 ust. 1 lit. f" in html
+    assert "art. 6 ust. 1 lit. a" in html
+    assert "newsletter" in html.lower()
+    assert "świadczeniu usług drogą elektroniczną" in html
     assert "Render" in html
     assert "Neon" in html
     assert "Resend" in html
@@ -114,6 +117,7 @@ def test_homepage_footer_and_auth_controls_use_legal_email(monkeypatch):
     assert 'href="/polityka-prywatnosci"' in html
     assert 'href="/kontakt"' in html
     assert "Dane firmy i kontakt" in html
+    assert 'href="/newsletter"' in html
     assert 'href="mailto:biuro@example.com"' in html
     assert "NIP:" not in html
     assert "{{LEGAL_IDENTITY}}" not in html
@@ -130,6 +134,7 @@ def test_sitemap_lists_legal_pages():
     assert "<loc>https://radargruntow.pl/regulamin</loc>" in body
     assert "<loc>https://radargruntow.pl/polityka-prywatnosci</loc>" in body
     assert "<loc>https://radargruntow.pl/kontakt</loc>" in body
+    assert "<loc>https://radargruntow.pl/newsletter</loc>" in body
 
 
 def test_contact_page_shows_legal_details_with_mailto_and_tel(monkeypatch):

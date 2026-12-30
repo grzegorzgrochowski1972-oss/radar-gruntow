@@ -193,6 +193,53 @@ def invoice_seller() -> dict[str, str]:
     }
 
 
+def newsletter_owner_email() -> str:
+    raw = (os.environ.get("NEWSLETTER_OWNER_EMAIL") or "").strip()
+    if raw:
+        return raw.lower()
+    return (legal_settings().get("email") or "kontakt@radargruntow.pl").strip().lower()
+
+
+def newsletter_approval_required_issues() -> int:
+    raw = (os.environ.get("NEWSLETTER_APPROVAL_REQUIRED_ISSUES") or "2").strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        return 2
+    return max(0, value)
+
+
+def newsletter_signing_secret() -> str:
+    raw = (os.environ.get("NEWSLETTER_SIGNING_SECRET") or "").strip()
+    if raw:
+        return raw
+    # Zapas na czas testów i pierwsze wdrożenie. Na produkcji ustaw własny sekret.
+    material = (os.environ.get("DATABASE_URL") or DATABASE_URL) + "|newsletter"
+    import hashlib
+
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
+def newsletter_llm_api_key() -> str:
+    return (os.environ.get("NEWSLETTER_LLM_API_KEY") or "").strip()
+
+
+def newsletter_llm_base_url() -> str:
+    return (os.environ.get("NEWSLETTER_LLM_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
+
+
+def newsletter_llm_model() -> str:
+    return (os.environ.get("NEWSLETTER_LLM_MODEL") or "gpt-4o-mini").strip() or "gpt-4o-mini"
+
+
+def resend_webhook_secret() -> str:
+    return (
+        os.environ.get("RESEND_WEBHOOK_SECRET")
+        or os.environ.get("RESEND_INBOUND_WEBHOOK_SECRET")
+        or ""
+    ).strip()
+
+
 def split_pl_address(address: str) -> tuple[str, str, str]:
     text = (address or "").strip()
     if not text:
