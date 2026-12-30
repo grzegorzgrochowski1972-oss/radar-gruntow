@@ -1,4 +1,4 @@
-"""Strony Regulaminu i Polityki prywatności z danymi usługodawcy ze zmiennych środowiskowych."""
+"""Strony Regulaminu, Polityki prywatności i danych firmy z LEGAL_* ."""
 
 from __future__ import annotations
 
@@ -29,6 +29,16 @@ def privacy_html() -> str:
     )
 
 
+def contact_html() -> str:
+    legal = legal_settings()
+    return _page(
+        title="Dane firmy i kontakt — Ar — Radar gruntów",
+        heading="Dane firmy i kontakt",
+        body=_contact_body(legal),
+        legal=legal,
+    )
+
+
 def provider_identity_html(legal: dict[str, str]) -> str:
     name = escape(legal["company_name"])
     nip = escape(legal["nip"])
@@ -44,9 +54,26 @@ def provider_identity_html(legal: dict[str, str]) -> str:
     )
 
 
-def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
+def _tel_href(phone: str) -> str:
+    cleaned = "".join(ch for ch in phone if ch.isdigit() or ch == "+")
+    return cleaned or phone
+
+
+def _footer_html(legal: dict[str, str]) -> str:
     email = escape(legal["email"])
-    identity = provider_identity_html(legal)
+    return f"""
+    <footer>
+      <a href="/regulamin">Regulamin</a>
+      ·
+      <a href="/polityka-prywatnosci">Polityka prywatności</a>
+      ·
+      <a href="/kontakt">Dane firmy i kontakt</a>
+      ·
+      <a href="mailto:{email}">{email}</a>
+    </footer>"""
+
+
+def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
     return f"""<!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -75,6 +102,10 @@ def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
     h2 {{ margin: 26px 0 8px; font-size:18px; color:var(--accent); }}
     p, li {{ font-size:15px; }}
     footer {{ margin-top: 22px; color:var(--muted); font-size:13px; }}
+    footer a {{ font-weight:600; }}
+    .contact-list {{ list-style:none; padding:0; margin: 12px 0 18px; }}
+    .contact-list li {{ margin: 0 0 10px; }}
+    .contact-list span {{ display:block; color:var(--muted); font-size:13px; }}
   </style>
 </head>
 <body>
@@ -92,18 +123,32 @@ def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
       <p>Serwis <strong>Ar — Radar gruntów</strong> (<a href="https://radargruntow.pl">https://radargruntow.pl</a>).</p>
       {body}
     </article>
-    <footer>
-      <div>{identity}</div>
-      <a href="/regulamin">Regulamin</a>
-      ·
-      <a href="/polityka-prywatnosci">Polityka prywatności</a>
-      ·
-      <a href="mailto:{email}">{email}</a>
-    </footer>
+    {_footer_html(legal)}
   </div>
 </body>
 </html>
 """
+
+
+def _contact_body(legal: dict[str, str]) -> str:
+    name = escape(legal["company_name"])
+    nip = escape(legal["nip"])
+    regon = escape(legal["regon"]) if legal.get("regon") else "brak danych"
+    address = escape(legal["address"])
+    email = escape(legal["email"])
+    phone = escape(legal["phone"])
+    tel = escape(_tel_href(legal["phone"]))
+    return f"""
+      <p>Dane usługodawcy serwisu Ar — Radar gruntów.</p>
+      <ul class="contact-list">
+        <li><span>Nazwa</span>{name}</li>
+        <li><span>NIP</span>{nip}</li>
+        <li><span>REGON</span>{regon}</li>
+        <li><span>Adres</span>{address}</li>
+        <li><span>E-mail</span><a href="mailto:{email}">{email}</a></li>
+        <li><span>Telefon</span><a href="tel:{tel}">{phone}</a></li>
+      </ul>
+    """
 
 
 def _regulamin_body(legal: dict[str, str]) -> str:

@@ -58,7 +58,7 @@ from app.inbound_store import (
     rotate_mailbox,
 )
 from app.inbound_webhook import InboundWebhookError, fetch_received_email, verify_resend_signature
-from app.legal import privacy_html, provider_identity_html, regulamin_html
+from app.legal import contact_html, privacy_html, regulamin_html
 from app.paynow_service import verify_webhook_signature
 from app.seo import (
     ROBOTS_TXT,
@@ -2077,7 +2077,6 @@ def index():
     html = page.read_text(encoding="utf-8")
     legal = legal_settings()
     html = html.replace("{{LEGAL_EMAIL}}", legal["email"])
-    html = html.replace("{{LEGAL_IDENTITY}}", provider_identity_html(legal))
     return HTMLResponse(html)
 
 
@@ -2164,6 +2163,11 @@ def regulamin():
 @app.get("/polityka-prywatnosci")
 def polityka_prywatnosci():
     return HTMLResponse(privacy_html())
+
+
+@app.get("/kontakt")
+def kontakt():
+    return HTMLResponse(contact_html())
 
 
 @app.get("/robots.txt")
