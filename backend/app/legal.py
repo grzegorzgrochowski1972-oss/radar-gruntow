@@ -106,6 +106,15 @@ def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
     .contact-list {{ list-style:none; padding:0; margin: 12px 0 18px; }}
     .contact-list li {{ margin: 0 0 10px; }}
     .contact-list span {{ display:block; color:var(--muted); font-size:13px; }}
+    @media (max-width: 768px) {{
+      .wrap {{ padding: 16px 14px 32px; overflow-x: hidden; }}
+      header strong {{ font-size: 20px; }}
+      article {{ padding: 16px 14px 8px; }}
+      h1 {{ font-size: 22px; overflow-wrap: anywhere; }}
+      h2 {{ font-size: 17px; }}
+      p, li {{ overflow-wrap: anywhere; }}
+      footer {{ display: flex; flex-wrap: wrap; gap: 8px 10px; }}
+    }}
   </style>
 </head>
 <body>

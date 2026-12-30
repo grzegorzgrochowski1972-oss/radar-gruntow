@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Ar — Radar gruntów: analiza działek, MPZP i RCN</title>
   <meta name="description" content="Analiza działek: MPZP, plan ogólny gminy, ceny RCN, podział gruntów i alerty na Telegramie. Publiczne dane GUGiK, ISOK i usług gminnych." />
   <link rel="canonical" href="https://radargruntow.pl/" />
@@ -55,7 +55,7 @@
           <button type="button" id="empty-dismiss" class="empty-dismiss" aria-label="Zamknij wskazówkę">×</button>
         </div>
       </div>
-      <div class="top-actions">
+      <div class="top-actions" id="site-nav">
         <button type="button" id="plans-open" class="listings-open">Cennik</button>
         <button type="button" id="plan-changes-open" class="listings-open">Zmiany planów</button>
         <button type="button" id="listings-open" class="listings-open">Ogłoszenia prywatne i alerty</button>
@@ -70,8 +70,18 @@
           <button type="button" id="logout-btn" class="auth-link">Wyloguj</button>
         </div>
         <p class="ghostlink">Wersja testowa</p>
+        <div class="mobile-nav-extra">
+          <button type="button" id="account-panel-open" class="listings-open">Konto i alerty</button>
+          <a href="/regulamin">Regulamin</a>
+          <a href="/polityka-prywatnosci">Polityka prywatności</a>
+          <a href="/kontakt">Dane firmy i kontakt</a>
+        </div>
       </div>
+      <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Otwórz menu">
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+      </button>
     </header>
+    <div id="nav-backdrop" class="nav-backdrop" hidden></div>
     <div id="status" class="status" role="status" hidden>
       <p id="status-text" class="status-text"></p>
       <div id="status-progress" class="status-progress" hidden>
@@ -79,26 +89,42 @@
       </div>
     </div>
     <div class="workspace">
-      <aside class="side">
-        <div class="sidehead">
-          <h2>Zapisane prześwietlenia</h2>
-          <span id="saved-count" class="count">0</span>
+      <aside class="side" id="parcel-panel">
+        <div class="side-toolbar">
+          <div class="sidehead">
+            <h2>Zapisane prześwietlenia</h2>
+            <span id="saved-count" class="count">0</span>
+          </div>
+          <button type="button" id="filters-open" class="filters-open" aria-expanded="false" aria-controls="filters-sheet">
+            Filtry
+            <span id="filters-count" class="filters-count" hidden>0</span>
+          </button>
         </div>
-        <form id="filters" class="filters">
-          <div class="pair">
-            <label class="field">Powierzchnia od m²<input name="min_area" inputmode="decimal" /></label>
-            <label class="field">do m²<input name="max_area" inputmode="decimal" /></label>
+        <div id="filters-backdrop" class="filters-backdrop" hidden></div>
+        <div id="filters-sheet" class="filters-sheet">
+          <div class="filters-sheet-bar">
+            <h2 id="filters-sheet-title">Filtry listy</h2>
+            <button type="button" id="filters-close" class="layer-toggle">Zamknij</button>
           </div>
-          <label class="field">Mediana RCN do zł/m²<input name="max_price_m2" inputmode="decimal" /></label>
-          <div class="toggles">
-            <label class="toggle"><input type="checkbox" name="only_no_mpzp" /> bez MPZP</label>
-            <label class="toggle"><input type="checkbox" name="exclude_soil_1_3" /> bez klas I–III</label>
-            <label class="toggle"><input type="checkbox" name="require_road" /> styk z drogą</label>
-          </div>
-          <label class="field">Min. budynków w 100 m<input name="min_neighbors" inputmode="numeric" /></label>
-          <button type="submit" class="filterbtn">Filtruj listę</button>
-        </form>
+          <form id="filters" class="filters">
+            <div class="pair">
+              <label class="field">Powierzchnia od m²<input name="min_area" inputmode="decimal" /></label>
+              <label class="field">do m²<input name="max_area" inputmode="decimal" /></label>
+            </div>
+            <label class="field">Mediana RCN do zł/m²<input name="max_price_m2" inputmode="decimal" /></label>
+            <div class="toggles">
+              <label class="toggle"><input type="checkbox" name="only_no_mpzp" /> bez MPZP</label>
+              <label class="toggle"><input type="checkbox" name="exclude_soil_1_3" /> bez klas I–III</label>
+              <label class="toggle"><input type="checkbox" name="require_road" /> styk z drogą</label>
+            </div>
+            <label class="field">Min. budynków w 100 m<input name="min_neighbors" inputmode="numeric" /></label>
+            <button type="submit" class="filterbtn">Filtruj listę</button>
+          </form>
+          <button type="button" id="filters-apply" class="filterbtn accent filters-apply">Pokaż wyniki</button>
+        </div>
         <ul id="parcel-list" class="parcel-list"></ul>
+        <button type="button" id="side-more-toggle" class="side-more-toggle" aria-expanded="false" aria-controls="side-more">Konto, alerty i przetargi</button>
+        <div id="side-more" class="side-more">
         <p class="hint">Filtr ceny używa mediany z RCN dopiero wtedy, gdy są co najmniej 3 porównywalne transakcje. Działka bez rozstrzygnięcia MPZP nie wpada w filtr „bez MPZP”.</p>
         <section class="subscribe" id="subscribe">
           <h2>Abonament i Telegram</h2>
@@ -148,6 +174,7 @@
         </section>
         <section class="plan-changes" id="plan-changes"></section>
         <section class="tenders" id="tenders"></section>
+        </div>
       </aside>
       <div class="stage">
         <div id="map"></div>
@@ -184,6 +211,20 @@
       <a href="/kontakt">Dane firmy i kontakt</a>
       <a href="mailto:{{LEGAL_EMAIL}}">{{LEGAL_EMAIL}}</a>
     </footer>
+    <nav class="mobile-tabs" aria-label="Widok mobilny">
+      <button type="button" class="mobile-tab" data-mobile-tab="mapa" aria-current="page">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2z"></path><path d="M9 4v14"></path><path d="M15 6v14"></path></svg>
+        <span>Mapa</span>
+      </button>
+      <button type="button" class="mobile-tab" data-mobile-tab="dzialki">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M8 9h8"></path><path d="M8 13h8"></path><path d="M8 17h5"></path></svg>
+        <span>Działki</span>
+      </button>
+      <button type="button" class="mobile-tab" data-mobile-tab="menu" aria-expanded="false" aria-controls="site-nav">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16"></path><path d="M4 12h16"></path><path d="M4 17h16"></path></svg>
+        <span>Menu</span>
+      </button>
+    </nav>
     <div id="plans-modal" class="plans-modal" hidden>
       <div class="plans-dialog" role="dialog" aria-modal="true" aria-labelledby="plans-title">
         <div class="plans-dialog-head">

@@ -89,11 +89,13 @@ map.on("moveend", () => {
 });
 
 map.on("click", (event) => {
+  revealMobileMap();
   runAnalyze({ lon: event.lngLat.lng, lat: event.lngLat.lat });
 });
 
 document.getElementById("search-form").addEventListener("submit", (event) => {
   event.preventDefault();
+  revealMobileMap();
   runAnalyze({ query: queryEl.value.trim() });
 });
 
@@ -135,6 +137,7 @@ syncSearchClear();
 document.getElementById("filters").addEventListener("submit", (event) => {
   event.preventDefault();
   loadList();
+  closeFiltersSheet();
 });
 
 document.getElementById("subscribe-form").addEventListener("submit", submitSubscriber);
@@ -321,10 +324,12 @@ async function runAnalyze(body) {
 }
 
 function showCandidates(candidates) {
+  revealMobileMap();
   cardEl.hidden = false;
   hideSearchHint(true);
   cardEl.scrollTop = 0;
   cardEl.innerHTML = `<h2>Wybierz działkę</h2><div class="candidates"></div>`;
+  addMobileCardClose();
   const box = cardEl.querySelector(".candidates");
   candidates.forEach((item) => {
     const button = document.createElement("button");
@@ -332,18 +337,30 @@ function showCandidates(candidates) {
     button.innerHTML = `<strong>${escapeHtml(item.teryt)}</strong><br>${escapeHtml(item.precinct || "")}, ${escapeHtml(item.commune || "")}, nr ${escapeHtml(item.parcel_number || "")}`;
     button.addEventListener("click", () => {
       queryEl.value = item.teryt;
+      revealMobileMap();
       runAnalyze({ query: item.teryt });
     });
     box.appendChild(button);
   });
 }
 
+function parcelFitPadding() {
+  if (isMobileLayout()) {
+    const cardOpen = cardEl && !cardEl.hidden;
+    const bottom = cardOpen ? Math.round(Math.min(window.innerHeight * 0.42, 280)) : 36;
+    return { top: 56, bottom, left: 28, right: 28 };
+  }
+  return { top: 48, bottom: 72, left: 64, right: 460 };
+}
+
 function showReport(report) {
+  revealMobileMap();
   cardEl.hidden = false;
   hideSearchHint(true);
   cardEl.scrollTop = 0;
   if (report.teryt) queryEl.value = report.teryt;
   cardEl.innerHTML = renderCard(report);
+  addMobileCardClose();
   bindOffer(report);
   bindPlanWatch(report);
   bindParcelPdf(report);
@@ -352,11 +369,11 @@ function showReport(report) {
     map.getSource("parcel").setData(report.geojson);
     const bounds = bbox(report.geojson);
     if (bounds) {
-      map.fitBounds(bounds, { padding: { top: 48, bottom: 72, left: 64, right: 460 }, maxZoom: 17, duration: 700 });
+      map.fitBounds(bounds, { padding: parcelFitPadding(), maxZoom: 17, duration: 700 });
     }
   }
   showParcelZones(report);
-  if (window.matchMedia("(max-width: 960px)").matches) {
+  if (!isMobileLayout() && window.matchMedia("(max-width: 960px)").matches) {
     cardEl.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
@@ -1897,7 +1914,10 @@ async function loadList(activeTeryt) {
       : `<span class="price muted">bez mediany RCN</span>`;
     const area = item.area_m2 != null ? `${areaFmt.format(item.area_m2)} m²` : "brak powierzchni";
     button.innerHTML = `<strong>${escapeHtml(item.precinct || item.teryt)} ${escapeHtml(item.parcel_number || "")}</strong><span class="meta">${escapeHtml(item.commune || "")} · ${area}</span>${price}`;
-    button.addEventListener("click", () => openSaved(item.teryt));
+    button.addEventListener("click", () => {
+      revealMobileMap();
+      openSaved(item.teryt);
+    });
     li.appendChild(button);
     listEl.appendChild(li);
   });
@@ -2088,6 +2108,7 @@ function renderTenders() {
       const teryt = button.getAttribute("data-tender-teryt");
       if (!teryt) return;
       queryEl.value = teryt;
+      revealMobileMap();
       runAnalyze({ query: teryt });
     });
   });
@@ -2099,7 +2120,11 @@ function emptyCollection() {
 
 function bbox(feature) {
   const coords = [];
-  walk(feature.geometry && feature.geometry.coordinates, coords);
+  if (feature && feature.type === "FeatureCollection") {
+    (feature.features || []).forEach((item) => walk(item.geometry && item.geometry.coordinates, coords));
+  } else {
+    walk(feature && feature.geometry && feature.geometry.coordinates, coords);
+  }
   if (!coords.length) return null;
   let minLon = 180, minLat = 90, maxLon = -180, maxLat = -90;
   coords.forEach(([lon, lat]) => {
@@ -2132,10 +2157,13 @@ function bindLayerSwitcher() {
   const toggle = document.getElementById("layer-toggle");
   const opacity = document.getElementById("planning-opacity");
   if (!panel || !toggle) return;
+  if (isMobileLayout()) {
+    panel.classList.add("is-collapsed");
+  }
+  syncLayerToggleLabel();
   toggle.addEventListener("click", () => {
-    const collapsed = panel.classList.toggle("is-collapsed");
-    toggle.textContent = collapsed ? "Pokaż" : "Ukryj";
-    toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    panel.classList.toggle("is-collapsed");
+    syncLayerToggleLabel();
   });
   panel.querySelectorAll("input[data-layer]").forEach((input) => {
     input.addEventListener("change", () => applyLayerVisibility());
@@ -2559,10 +2587,12 @@ async function applyCurrentListing() {
       return;
     }
     if (body.report) {
+      revealMobileMap();
       showReport(body.report);
       loadList(body.report.teryt);
     } else {
       finishParcelFetch(seq);
+      revealMobileMap();
       await openSaved(teryt);
       document.getElementById("listings-drawer").hidden = true;
       return;
@@ -3253,6 +3283,275 @@ async function loadParcelPlanContext(report) {
     box.innerHTML = `<p class="note">${escapeHtml(error.message)}</p>`;
   }
 }
+
+function isMobileLayout() {
+  return window.matchMedia("(max-width: 768px)").matches;
+}
+
+let mobileTab = "mapa";
+let mobileNavReturnTab = "mapa";
+
+function revealMobileMap() {
+  if (!isMobileLayout()) return;
+  setMobileTab("mapa");
+}
+
+function syncLayerToggleLabel() {
+  const panel = document.getElementById("layer-switcher");
+  const toggle = document.getElementById("layer-toggle");
+  if (!panel || !toggle) return;
+  const collapsed = panel.classList.contains("is-collapsed");
+  toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  if (isMobileLayout()) {
+    toggle.textContent = collapsed ? "Warstwy" : "Ukryj";
+    toggle.setAttribute("aria-label", collapsed ? "Pokaż warstwy mapy" : "Ukryj warstwy mapy");
+  } else {
+    toggle.textContent = collapsed ? "Pokaż" : "Ukryj";
+    toggle.removeAttribute("aria-label");
+  }
+}
+
+function addMobileCardClose() {
+  if (!isMobileLayout() || !cardEl || cardEl.hidden) return;
+  if (cardEl.querySelector(".card-close")) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "card-close";
+  button.textContent = "Zamknij kartę";
+  button.addEventListener("click", () => hideCard());
+  cardEl.insertBefore(button, cardEl.firstChild);
+}
+
+function syncMobileHeaderHeight() {
+  const top = document.querySelector(".top");
+  if (!top) return;
+  document.documentElement.style.setProperty("--mobile-header-h", `${top.offsetHeight}px`);
+}
+
+function setMobileTab(tab) {
+  if (tab === "menu") {
+    openMobileNav();
+    return;
+  }
+  mobileTab = tab === "dzialki" ? "dzialki" : "mapa";
+  document.body.classList.toggle("mobile-tab-mapa", mobileTab === "mapa");
+  document.body.classList.toggle("mobile-tab-dzialki", mobileTab === "dzialki");
+  document.querySelectorAll(".mobile-tab").forEach((button) => {
+    const current = button.getAttribute("data-mobile-tab") === mobileTab;
+    if (button.getAttribute("data-mobile-tab") === "menu") {
+      button.classList.remove("is-active");
+      button.removeAttribute("aria-current");
+      return;
+    }
+    button.classList.toggle("is-active", current);
+    if (current) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  closeMobileNav(false);
+  if (mobileTab === "mapa") {
+    requestAnimationFrame(() => {
+      map.resize();
+    });
+  }
+}
+
+function openMobileNav() {
+  if (!isMobileLayout()) return;
+  mobileNavReturnTab = mobileTab;
+  document.body.classList.add("mobile-nav-open");
+  const backdrop = document.getElementById("nav-backdrop");
+  const toggle = document.getElementById("nav-toggle");
+  const menuTab = document.querySelector('.mobile-tab[data-mobile-tab="menu"]');
+  if (backdrop) backdrop.hidden = false;
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.setAttribute("aria-label", "Zamknij menu");
+  }
+  if (menuTab) {
+    menuTab.classList.add("is-active");
+    menuTab.setAttribute("aria-expanded", "true");
+  }
+  const nav = document.getElementById("site-nav");
+  const first = nav && nav.querySelector("button, a");
+  if (first) first.focus();
+}
+
+function closeMobileNav(restoreFocus) {
+  const wasOpen = document.body.classList.contains("mobile-nav-open");
+  document.body.classList.remove("mobile-nav-open");
+  const backdrop = document.getElementById("nav-backdrop");
+  const toggle = document.getElementById("nav-toggle");
+  const menuTab = document.querySelector('.mobile-tab[data-mobile-tab="menu"]');
+  if (backdrop) backdrop.hidden = true;
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", "Otwórz menu");
+  }
+  if (menuTab) {
+    menuTab.classList.remove("is-active");
+    menuTab.setAttribute("aria-expanded", "false");
+  }
+  if (wasOpen && restoreFocus && toggle && isMobileLayout()) toggle.focus();
+}
+
+function countActiveFilters() {
+  const form = document.getElementById("filters");
+  if (!form) return 0;
+  let count = 0;
+  ["min_area", "max_area", "max_price_m2", "min_neighbors"].forEach((name) => {
+    const field = form.elements[name];
+    if (field && String(field.value || "").trim() !== "") count += 1;
+  });
+  ["only_no_mpzp", "exclude_soil_1_3", "require_road"].forEach((name) => {
+    const field = form.elements[name];
+    if (field && field.checked) count += 1;
+  });
+  return count;
+}
+
+function syncFilterCount() {
+  const badge = document.getElementById("filters-count");
+  if (!badge) return;
+  const count = countActiveFilters();
+  badge.textContent = String(count);
+  badge.hidden = count === 0;
+  const openBtn = document.getElementById("filters-open");
+  if (openBtn) {
+    openBtn.setAttribute("aria-label", count ? `Filtry, aktywne: ${count}` : "Filtry");
+  }
+}
+
+function openFiltersSheet() {
+  if (!isMobileLayout()) return;
+  document.body.classList.add("filters-sheet-open");
+  const backdrop = document.getElementById("filters-backdrop");
+  const openBtn = document.getElementById("filters-open");
+  const sheet = document.getElementById("filters-sheet");
+  if (backdrop) backdrop.hidden = false;
+  if (openBtn) openBtn.setAttribute("aria-expanded", "true");
+  if (sheet) sheet.setAttribute("role", "dialog");
+  if (sheet) sheet.setAttribute("aria-modal", "true");
+  if (sheet) sheet.setAttribute("aria-labelledby", "filters-sheet-title");
+  const first = document.querySelector("#filters input");
+  if (first) first.focus();
+}
+
+function closeFiltersSheet() {
+  const wasOpen = document.body.classList.contains("filters-sheet-open");
+  document.body.classList.remove("filters-sheet-open");
+  const backdrop = document.getElementById("filters-backdrop");
+  const openBtn = document.getElementById("filters-open");
+  const sheet = document.getElementById("filters-sheet");
+  if (backdrop) backdrop.hidden = true;
+  if (openBtn) openBtn.setAttribute("aria-expanded", "false");
+  if (sheet) {
+    sheet.removeAttribute("role");
+    sheet.removeAttribute("aria-modal");
+    sheet.removeAttribute("aria-labelledby");
+  }
+  syncFilterCount();
+  if (wasOpen && openBtn && isMobileLayout()) openBtn.focus();
+}
+
+function setSideMoreOpen(open) {
+  document.body.classList.toggle("side-more-open", Boolean(open));
+  const toggle = document.getElementById("side-more-toggle");
+  if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+function bindMobileLayout() {
+  document.body.classList.add("mobile-tab-mapa");
+  const navToggle = document.getElementById("nav-toggle");
+  const backdrop = document.getElementById("nav-backdrop");
+  const filtersOpen = document.getElementById("filters-open");
+  const filtersClose = document.getElementById("filters-close");
+  const filtersApply = document.getElementById("filters-apply");
+  const filtersBackdrop = document.getElementById("filters-backdrop");
+  const filtersForm = document.getElementById("filters");
+  const sideMoreToggle = document.getElementById("side-more-toggle");
+  const accountOpen = document.getElementById("account-panel-open");
+  if (navToggle) {
+    navToggle.addEventListener("click", () => {
+      if (document.body.classList.contains("mobile-nav-open")) closeMobileNav(true);
+      else openMobileNav();
+    });
+  }
+  if (backdrop) backdrop.addEventListener("click", () => closeMobileNav(true));
+  document.querySelectorAll(".mobile-tab").forEach((button) => {
+    button.addEventListener("click", () => {
+      const tab = button.getAttribute("data-mobile-tab");
+      if (tab === "menu") {
+        if (document.body.classList.contains("mobile-nav-open")) closeMobileNav(true);
+        else openMobileNav();
+        return;
+      }
+      setMobileTab(tab);
+    });
+  });
+  if (filtersOpen) filtersOpen.addEventListener("click", openFiltersSheet);
+  if (filtersClose) filtersClose.addEventListener("click", closeFiltersSheet);
+  if (filtersBackdrop) filtersBackdrop.addEventListener("click", closeFiltersSheet);
+  if (filtersApply) {
+    filtersApply.addEventListener("click", () => {
+      loadList();
+      closeFiltersSheet();
+    });
+  }
+  if (filtersForm) {
+    filtersForm.addEventListener("input", syncFilterCount);
+    filtersForm.addEventListener("change", syncFilterCount);
+  }
+  if (sideMoreToggle) {
+    sideMoreToggle.addEventListener("click", () => {
+      setSideMoreOpen(!document.body.classList.contains("side-more-open"));
+    });
+  }
+  if (accountOpen) {
+    accountOpen.addEventListener("click", () => {
+      closeMobileNav(false);
+      setMobileTab("dzialki");
+      setSideMoreOpen(true);
+      const subscribe = document.getElementById("subscribe");
+      if (subscribe) subscribe.scrollIntoView({ block: "start" });
+    });
+  }
+  document.querySelectorAll("#site-nav .listings-open, #site-nav .auth-link, #site-nav a").forEach((node) => {
+    node.addEventListener("click", () => {
+      if (node.id === "account-panel-open") return;
+      closeMobileNav(false);
+    });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (document.body.classList.contains("filters-sheet-open")) {
+      closeFiltersSheet();
+      return;
+    }
+    if (document.body.classList.contains("mobile-nav-open")) closeMobileNav(true);
+  });
+  window.addEventListener("resize", () => {
+    syncMobileHeaderHeight();
+    if (!isMobileLayout()) {
+      closeMobileNav(false);
+      closeFiltersSheet();
+      document.body.classList.remove("mobile-tab-dzialki");
+      document.body.classList.add("mobile-tab-mapa");
+      const panel = document.getElementById("layer-switcher");
+      if (panel && panel.classList.contains("is-collapsed") && document.getElementById("layer-toggle")?.textContent === "Warstwy") {
+        panel.classList.remove("is-collapsed");
+      }
+      syncLayerToggleLabel();
+      map.resize();
+    } else {
+      syncLayerToggleLabel();
+    }
+  });
+  syncFilterCount();
+  syncMobileHeaderHeight();
+  if (isMobileLayout()) setMobileTab("mapa");
+}
+
+bindMobileLayout();
 
 function optionalNumber(value) {
   const text = String(value || "").trim().replace(",", ".");
