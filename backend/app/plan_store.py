@@ -392,7 +392,7 @@ def alert_subscribers_for_event(event: dict) -> list[dict]:
                   AND s.trial_ends_at > NOW()
                 )
                 OR (
-                  s.plan_code IN ('promo', 'regular')
+                  s.plan_code IN ('start', 'inwestor', 'pro', 'comp', 'promo', 'regular')
                   AND s.paid_ends_at IS NOT NULL
                   AND s.paid_ends_at > NOW()
                 )

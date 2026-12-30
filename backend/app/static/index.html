@@ -96,9 +96,9 @@
         <p class="hint">Filtr ceny używa mediany z RCN dopiero wtedy, gdy są co najmniej 3 porównywalne transakcje. Działka bez rozstrzygnięcia MPZP nie wpada w filtr „bez MPZP”.</p>
         <section class="subscribe" id="subscribe">
           <h2>Abonament i Telegram</h2>
-          <p class="note">Zapis adresu albo założenie konta uruchamia 7-dniowy trial za 0 zł. Potem pierwszy miesiąc kosztuje 199 zł (rabat 100 zł od 299 zł), a kolejne miesiące 299 zł. Po zalogowaniu adres, trial, Telegram i alerty są powiązane z kontem. Płatności online obsługuje Paynow (mBank).</p>
+          <p class="note">Zapis adresu albo założenie konta uruchamia 7-dniowy trial z funkcjami planu Inwestor. Potem konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start (49 zł / 30 dni), Inwestor (99 zł / 30 dni) albo Pro (199 zł / 30 dni). Ceny są brutto. Po zalogowaniu adres, trial, Telegram i alerty są powiązane z kontem. Płatności online obsługuje Paynow (mBank).</p>
           <div id="payment-banner" class="payment-banner" hidden></div>
-          <button type="button" id="plans-open-panel" class="filterbtn">Zobacz 3 etapy abonamentu</button>
+          <button type="button" id="plans-open-panel" class="filterbtn">Zobacz cennik planów</button>
           <form id="subscribe-form">
             <label class="field">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>
             <label class="field">Obszar (opcjonalnie)<input name="area" maxlength="200" placeholder="np. powiat grójecki" /></label>
@@ -111,7 +111,7 @@
           <div id="telegram-panel" class="telegram-panel"></div>
           <div id="plan-watch-settings" class="plan-watch-settings">
             <h2>Obserwowane gminy i działki</h2>
-            <p class="note">Alerty o zmianach MPZP i planu ogólnego wymagają aktywnego trialu albo abonamentu. Obserwowana działka dopisuje też gminę.</p>
+            <p class="note">Alerty o zmianach MPZP i planu ogólnego wymagają planu Start albo wyższego albo trialu. Plan Start obejmuje maksymalnie 2 gminy. Obserwowana działka dopisuje też gminę.</p>
             <form id="plan-watch-gmina-form">
               <label class="field">Gmina
                 <select name="gmina_teryt" id="plan-watch-gmina"></select>
@@ -191,17 +191,29 @@
       <div class="plans-dialog" role="dialog" aria-modal="true" aria-labelledby="plans-title">
         <div class="plans-dialog-head">
           <div>
-            <h2 id="plans-title">Cennik abonamentu</h2>
-            <p class="note">Ścieżka: <strong>0 zł → 199 zł → 299 zł/mies.</strong> Trial daje pełny dostęp i alerty Telegram. Pierwszy płatny miesiąc ma rabat 100 zł.</p>
+            <h2 id="plans-title">Cennik</h2>
+            <p class="note">Ceny brutto. Trial 7 dni daje funkcje planu Inwestor. Potem plan Darmowy albo płatny okres. Płatność nie odnawia się automatycznie.</p>
+            <div class="plan-period-toggle" id="plan-period-toggle">
+              <button type="button" class="auth-tab active" data-period="month">30 dni</button>
+              <button type="button" class="auth-tab" data-period="year">Rok</button>
+            </div>
           </div>
           <button type="button" id="plans-close" class="layer-toggle">Zamknij</button>
         </div>
         <p class="trial-flag wait" id="plans-test-note">Płatności online Paynow są w trakcie aktywacji.</p>
         <div id="plans-cards" class="plans-cards"></div>
+        <form id="invoice-form" class="invoice-form">
+          <h3>Dane do faktury</h3>
+          <label class="toggle"><input type="checkbox" id="invoice-company" /> Faktura na firmę</label>
+          <label class="field" id="invoice-name-wrap">Imię i nazwisko<input id="invoice-name" maxlength="200" autocomplete="name" /></label>
+          <label class="field" id="invoice-company-wrap" hidden>Nazwa firmy<input id="invoice-company-name" maxlength="200" /></label>
+          <label class="field" id="invoice-nip-wrap" hidden>NIP<input id="invoice-nip" maxlength="13" inputmode="numeric" /></label>
+          <label class="field">Adres<input id="invoice-address" maxlength="300" autocomplete="street-address" /></label>
+        </form>
         <div class="plan-actions" id="plans-pay-actions">
-          <button type="button" id="plans-pay-btn" class="filterbtn accent">Opłać 30 dni — 199 zł (BLIK / przelew / karta)</button>
           <p class="note" id="plans-pay-note">Paynow (mBank): BLIK, szybki przelew, karta, Apple Pay, Google Pay.</p>
         </div>
+        <div id="reports-panel" class="payment-history" hidden></div>
       </div>
     </div>
     <div id="auth-modal" class="plans-modal" hidden>
@@ -298,7 +310,7 @@
       <p class="note listings-help">Na OLX albo Otodom ustawia się alert e-mail. Treść można wkleić poniżej albo przekazać automatycznie na osobny adres odbiorczy w Ar.</p>
       <section id="inbound-mailbox" class="inbound-mailbox">
         <h3>Alerty z portali na adres w Ar</h3>
-        <p class="note">Każde konto z aktywnym trialem albo abonamentem dostaje własny, trudny do odgadnięcia adres. Przekazane alerty są oceniane automatycznie. Alert wychodzi tylko wtedy, gdy cena spełnia zapisany próg rabatu.</p>
+        <p class="note">Adres do przekazywania alertów jest w planie Inwestor, Pro albo w trialu. Przekazane alerty są oceniane automatycznie. Alert wychodzi tylko wtedy, gdy cena spełnia zapisany próg rabatu.</p>
         <p id="inbound-gate" class="note" hidden></p>
         <div id="inbound-mailbox-body" hidden>
           <p class="note">Adres odbiorczy</p>

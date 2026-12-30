@@ -31,9 +31,12 @@ def test_regulamin_renders_provider_details_and_required_sections(monkeypatch):
     assert "symulator podziału" in html
     assert "Telegram" in html
     assert "7-dniowy bezpłatny okres próbny" in html
+    assert "49 zł" in html
+    assert "99 zł" in html
     assert "199 zł" in html
-    assert "299 zł" in html
+    assert "39 zł" in html
     assert "0 zł" in html
+    assert "brutto" in html.lower()
     assert "Paynow" in html
     assert "mElements S.A." in html
     assert "BLIK" in html

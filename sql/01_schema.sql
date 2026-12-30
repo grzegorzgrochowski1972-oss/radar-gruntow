@@ -85,7 +85,7 @@ ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_display_name TEXT;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_profile_fetched_at TIMESTAMPTZ;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_test_sent_at TIMESTAMPTZ;
 
--- Istniejący zapis bez etapu zostaje na trialu. Promocja 199 zł jest jeszcze dostępna.
+-- Istniejący zapis bez etapu zostaje na trialu.
 UPDATE subscribers
 SET plan_code = 'trial'
 WHERE plan_code IS NULL OR BTRIM(plan_code) = '';
@@ -492,3 +492,115 @@ CREATE TABLE IF NOT EXISTS tender_alert_deliveries (
 
 CREATE INDEX IF NOT EXISTS idx_tender_alert_deliveries_subscriber
     ON tender_alert_deliveries (subscriber_id, created_at DESC);
+
+-- Nowy cennik: okres rozliczeniowy, promocja Inwestor 49 zł, przypomnienie przed końcem.
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS billing_period TEXT;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS inwestor_promo_used BOOLEAN;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS renewal_reminded_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS inwestor_promo_used BOOLEAN;
+
+UPDATE subscribers
+SET inwestor_promo_used = COALESCE(inwestor_promo_used, promo_used, FALSE)
+WHERE inwestor_promo_used IS NULL;
+
+UPDATE users
+SET inwestor_promo_used = COALESCE(inwestor_promo_used, has_used_first_month_promo, FALSE)
+WHERE inwestor_promo_used IS NULL;
+
+ALTER TABLE subscribers ALTER COLUMN billing_period SET DEFAULT 'month';
+ALTER TABLE subscribers ALTER COLUMN inwestor_promo_used SET DEFAULT FALSE;
+ALTER TABLE users ALTER COLUMN inwestor_promo_used SET DEFAULT FALSE;
+
+-- Stare etapy 199/299 zł przechodzą na Inwestor z zachowaniem daty końca.
+UPDATE subscribers
+SET plan_code = 'inwestor',
+    billing_period = COALESCE(NULLIF(BTRIM(billing_period), ''), 'month'),
+    inwestor_promo_used = TRUE,
+    promo_used = TRUE
+WHERE plan_code IN ('promo', 'regular');
+
+UPDATE users u
+SET inwestor_promo_used = TRUE,
+    has_used_first_month_promo = TRUE
+WHERE COALESCE(u.has_used_first_month_promo, FALSE) = TRUE
+   OR EXISTS (
+        SELECT 1 FROM subscribers s
+        WHERE (s.user_id = u.id OR LOWER(s.email) = LOWER(u.email))
+          AND s.plan_code = 'inwestor'
+          AND s.paid_ends_at IS NOT NULL
+   );
+
+-- Długi trial przyznany administracyjnie (np. id 4 do 2027-12-31) zostaje pełnym dostępem Pro.
+UPDATE subscribers
+SET plan_code = 'comp',
+    paid_started_at = COALESCE(paid_started_at, trial_started_at, NOW()),
+    paid_ends_at = COALESCE(paid_ends_at, trial_ends_at),
+    billing_period = COALESCE(NULLIF(BTRIM(billing_period), ''), 'comp')
+WHERE COALESCE(NULLIF(BTRIM(plan_code), ''), 'trial') IN ('trial', 'free')
+  AND trial_ends_at IS NOT NULL
+  AND trial_ends_at > NOW() + INTERVAL '30 days';
+
+UPDATE subscribers
+SET plan_code = 'comp',
+    paid_started_at = COALESCE(paid_started_at, trial_started_at, NOW()),
+    paid_ends_at = TIMESTAMPTZ '2027-12-31 23:59:59+00',
+    trial_ends_at = TIMESTAMPTZ '2027-12-31 23:59:59+00',
+    billing_period = 'comp'
+WHERE id = 4;
+
+ALTER TABLE paynow_payments ADD COLUMN IF NOT EXISTS product_code TEXT;
+ALTER TABLE paynow_payments ADD COLUMN IF NOT EXISTS period_days INTEGER;
+ALTER TABLE paynow_payments ADD COLUMN IF NOT EXISTS teryt TEXT;
+ALTER TABLE paynow_payments ADD COLUMN IF NOT EXISTS invoice_company BOOLEAN;
+ALTER TABLE paynow_payments ADD COLUMN IF NOT EXISTS invoice_nip TEXT;
+ALTER TABLE paynow_payments ADD COLUMN IF NOT EXISTS invoice_company_name TEXT;
+ALTER TABLE paynow_payments ADD COLUMN IF NOT EXISTS invoice_name TEXT;
+ALTER TABLE paynow_payments ADD COLUMN IF NOT EXISTS invoice_address TEXT;
+ALTER TABLE paynow_payments ADD COLUMN IF NOT EXISTS invoice_email TEXT;
+ALTER TABLE paynow_payments ADD COLUMN IF NOT EXISTS invoiced_at TIMESTAMPTZ;
+ALTER TABLE paynow_payments ADD COLUMN IF NOT EXISTS invoice_hook_at TIMESTAMPTZ;
+
+UPDATE paynow_payments
+SET product_code = CASE
+        WHEN COALESCE(is_first_month_promo, FALSE) THEN 'inwestor_promo'
+        ELSE COALESCE(NULLIF(BTRIM(product_code), ''), 'inwestor_month')
+    END
+WHERE product_code IS NULL OR BTRIM(product_code) = '';
+
+UPDATE paynow_payments
+SET period_days = COALESCE(period_days, 30)
+WHERE period_days IS NULL;
+
+UPDATE paynow_payments
+SET invoice_company = COALESCE(invoice_company, FALSE)
+WHERE invoice_company IS NULL;
+
+-- Zużycie analiz działek: jeden TERYT liczy się raz w miesiącu kalendarzowym.
+CREATE TABLE IF NOT EXISTS parcel_analysis_usage (
+    id BIGSERIAL PRIMARY KEY,
+    subscriber_id BIGINT NOT NULL REFERENCES subscribers (id) ON DELETE CASCADE,
+    teryt TEXT NOT NULL,
+    year_month TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT parcel_analysis_usage_once UNIQUE (subscriber_id, teryt, year_month)
+);
+
+CREATE INDEX IF NOT EXISTS idx_parcel_analysis_usage_month
+    ON parcel_analysis_usage (subscriber_id, year_month);
+
+-- Kupiony albo wygenerowany raport PDF. Plik jest w bazie, bo dysk hostingu jest ulotny.
+CREATE TABLE IF NOT EXISTS parcel_reports (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    subscriber_id BIGINT REFERENCES subscribers (id) ON DELETE SET NULL,
+    teryt TEXT NOT NULL,
+    payment_external_id TEXT,
+    pdf BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_parcel_reports_user
+    ON parcel_reports (user_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS parcel_reports_payment_uidx
+    ON parcel_reports (payment_external_id)
+    WHERE payment_external_id IS NOT NULL;

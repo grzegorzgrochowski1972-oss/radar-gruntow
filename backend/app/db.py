@@ -208,6 +208,7 @@ _SUBSCRIBER_COLUMNS = """
     trial_started_at, trial_ends_at, telegram_chat_id,
     telegram_username, telegram_display_name, telegram_profile_fetched_at, telegram_test_sent_at,
     plan_code, paid_started_at, paid_ends_at, promo_used,
+    billing_period, inwestor_promo_used, renewal_reminded_at,
     user_id, created_at, updated_at
 """
 
@@ -354,8 +355,9 @@ def activate_subscriber_plan(
     paid_ends_at,
     *,
     promo_used: bool,
+    billing_period: str = "month",
 ) -> dict:
-    """Ustawia płatny etap w trybie testowym. Nie rusza trialu ani Telegrama."""
+    """Ustawia płatny plan w trybie testowym. Nie rusza trialu ani Telegrama."""
     ensure_db()
     with connect() as conn:
         row = conn.execute(
@@ -365,12 +367,23 @@ def activate_subscriber_plan(
                 paid_started_at = %s,
                 paid_ends_at = %s,
                 promo_used = %s,
+                inwestor_promo_used = CASE WHEN %s THEN TRUE ELSE COALESCE(inwestor_promo_used, FALSE) END,
+                billing_period = %s,
+                renewal_reminded_at = NULL,
                 updated_at = NOW()
             WHERE id = %s
             RETURNING
                 {_SUBSCRIBER_COLUMNS}
             """,
-            (plan_code, paid_started_at, paid_ends_at, promo_used, subscriber_id),
+            (
+                plan_code,
+                paid_started_at,
+                paid_ends_at,
+                promo_used,
+                promo_used,
+                billing_period,
+                subscriber_id,
+            ),
         ).fetchone()
         conn.commit()
     if not row:
@@ -516,26 +529,31 @@ def mark_telegram_test_sent(subscriber_id: int, sent_at) -> None:
         conn.commit()
 
 
-def list_notification_candidates() -> list[dict]:
-    """Abonenci z Telegramem i aktywnym trialem, miesiącem 199 zł albo planem 299 zł."""
-    ensure_db()
-    with connect() as conn:
-        rows = conn.execute(
-            """
-            SELECT id, discount_threshold_pct, telegram_chat_id, area_label
-            FROM subscribers
-            WHERE telegram_chat_id IS NOT NULL
-              AND (
+_ACTIVE_ALERT_SQL = """
                 (
                   COALESCE(NULLIF(BTRIM(plan_code), ''), 'trial') = 'trial'
                   AND trial_ends_at IS NOT NULL
                   AND trial_ends_at > NOW()
                 )
                 OR (
-                  plan_code IN ('promo', 'regular')
+                  plan_code IN ('start', 'inwestor', 'pro', 'comp', 'promo', 'regular')
                   AND paid_ends_at IS NOT NULL
                   AND paid_ends_at > NOW()
                 )
+"""
+
+
+def list_notification_candidates() -> list[dict]:
+    """Abonenci z Telegramem i planem, który pozwala na alerty."""
+    ensure_db()
+    with connect() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT id, discount_threshold_pct, telegram_chat_id, area_label
+            FROM subscribers
+            WHERE telegram_chat_id IS NOT NULL
+              AND (
+                {_ACTIVE_ALERT_SQL}
               )
             ORDER BY id
             """
@@ -823,7 +841,10 @@ def _subscriber_dict(row: dict, *, inserted: bool) -> dict:
         "plan_code": plan_code or "trial",
         "paid_started_at": row.get("paid_started_at"),
         "paid_ends_at": row.get("paid_ends_at"),
-        "promo_used": bool(row.get("promo_used")),
+        "promo_used": bool(row.get("promo_used") or row.get("inwestor_promo_used")),
+        "inwestor_promo_used": bool(row.get("inwestor_promo_used") or row.get("promo_used")),
+        "billing_period": (row.get("billing_period") or "month"),
+        "renewal_reminded_at": row.get("renewal_reminded_at"),
         "user_id": None if row.get("user_id") is None else int(row["user_id"]),
         "email": row.get("email"),
         "inserted": inserted,
@@ -832,7 +853,7 @@ def _subscriber_dict(row: dict, *, inserted: bool) -> dict:
 
 _USER_COLUMNS = """
     id, email, password_hash, created_at, accepted_terms_at, is_active,
-    billing_status, paid_until, has_used_first_month_promo
+    billing_status, paid_until, has_used_first_month_promo, inwestor_promo_used
 """
 
 
@@ -920,7 +941,8 @@ def get_session_user(token_hash: str) -> dict | None:
             """
             SELECT
                 u.id, u.email, u.password_hash, u.created_at, u.accepted_terms_at, u.is_active,
-                u.billing_status, u.paid_until, u.has_used_first_month_promo, s.expires_at
+                u.billing_status, u.paid_until, u.has_used_first_month_promo,
+                u.inwestor_promo_used, s.expires_at
             FROM user_sessions s
             JOIN users u ON u.id = s.user_id
             WHERE s.token_hash = %s
@@ -1022,7 +1044,10 @@ def _user_dict(row: dict, *, include_hash: bool = False) -> dict:
         "is_active": bool(row.get("is_active", True)),
         "billing_status": (row.get("billing_status") or "trial").strip() or "trial",
         "paid_until": paid_until,
-        "has_used_first_month_promo": bool(row.get("has_used_first_month_promo")),
+        "has_used_first_month_promo": bool(
+            row.get("has_used_first_month_promo") or row.get("inwestor_promo_used")
+        ),
+        "inwestor_promo_used": bool(row.get("inwestor_promo_used") or row.get("has_used_first_month_promo")),
     }
     if include_hash:
         item["password_hash"] = row.get("password_hash")
@@ -1031,7 +1056,10 @@ def _user_dict(row: dict, *, include_hash: bool = False) -> dict:
 
 _PAYMENT_COLUMNS = """
     external_id, user_id, paynow_payment_id, amount_grosze, currency,
-    is_first_month_promo, status, credited_at, created_at, updated_at
+    is_first_month_promo, status, credited_at, created_at, updated_at,
+    product_code, period_days, teryt, invoice_company, invoice_nip,
+    invoice_company_name, invoice_name, invoice_address, invoice_email,
+    invoiced_at, invoice_hook_at
 """
 
 
@@ -1042,19 +1070,41 @@ def insert_paynow_payment(
     amount_grosze: int,
     is_first_month_promo: bool,
     status: str = "NEW",
+    product_code: str | None = None,
+    period_days: int | None = None,
+    teryt: str | None = None,
+    invoice: dict | None = None,
 ) -> dict:
     ensure_db()
+    invoice = invoice or {}
     with connect() as conn:
         row = conn.execute(
             f"""
             INSERT INTO paynow_payments (
                 external_id, user_id, amount_grosze, currency,
-                is_first_month_promo, status
+                is_first_month_promo, status, product_code, period_days, teryt,
+                invoice_company, invoice_nip, invoice_company_name,
+                invoice_name, invoice_address, invoice_email
             )
-            VALUES (%s, %s, %s, 'PLN', %s, %s)
+            VALUES (%s, %s, %s, 'PLN', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING {_PAYMENT_COLUMNS}
             """,
-            (external_id, user_id, amount_grosze, is_first_month_promo, status),
+            (
+                external_id,
+                user_id,
+                amount_grosze,
+                is_first_month_promo,
+                status,
+                product_code,
+                period_days,
+                teryt,
+                bool(invoice.get("company")),
+                invoice.get("nip"),
+                invoice.get("company_name"),
+                invoice.get("name"),
+                invoice.get("address"),
+                invoice.get("email"),
+            ),
         ).fetchone()
         conn.commit()
     return _payment_dict(row)
@@ -1185,6 +1235,8 @@ def update_paynow_payment_status(
 
 def credit_confirmed_paynow_payment(external_id: str, period_days: int = 30) -> dict | None:
     """Atomowo księguje CONFIRMED. None, gdy płatność już została zaksięgowana."""
+    from app.plans import product_by_code
+
     ensure_db()
     with connect() as conn:
         payment = conn.execute(
@@ -1223,21 +1275,33 @@ def credit_confirmed_paynow_payment(external_id: str, period_days: int = 30) -> 
         if not user:
             conn.rollback()
             return None
-        promo = bool(payment.get("is_first_month_promo"))
-        updated_user = conn.execute(
-            f"""
-            UPDATE users
-            SET paid_until = GREATEST(NOW(), COALESCE(paid_until, NOW())) + (%s * INTERVAL '1 day'),
-                billing_status = 'active',
-                has_used_first_month_promo = CASE
-                    WHEN %s THEN TRUE
-                    ELSE COALESCE(has_used_first_month_promo, FALSE)
-                END
-            WHERE id = %s
-            RETURNING {_USER_COLUMNS}
-            """,
-            (period_days, promo, payment["user_id"]),
-        ).fetchone()
+        product = product_by_code(payment.get("product_code")) or {}
+        kind = product.get("kind") or "subscription"
+        promo = bool(payment.get("is_first_month_promo") or product.get("promo"))
+        days = int(payment.get("period_days") or product.get("period_days") or period_days or 30)
+        plan_code = product.get("plan_code") or "inwestor"
+        billing_period = "year" if days >= 360 else "month"
+        if kind == "report":
+            updated_user = user
+        else:
+            updated_user = conn.execute(
+                f"""
+                UPDATE users
+                SET paid_until = GREATEST(NOW(), COALESCE(paid_until, NOW())) + (%s * INTERVAL '1 day'),
+                    billing_status = 'active',
+                    has_used_first_month_promo = CASE
+                        WHEN %s THEN TRUE
+                        ELSE COALESCE(has_used_first_month_promo, FALSE)
+                    END,
+                    inwestor_promo_used = CASE
+                        WHEN %s THEN TRUE
+                        ELSE COALESCE(inwestor_promo_used, FALSE)
+                    END
+                WHERE id = %s
+                RETURNING {_USER_COLUMNS}
+                """,
+                (days, promo, promo, payment["user_id"]),
+            ).fetchone()
         credited = conn.execute(
             f"""
             UPDATE paynow_payments
@@ -1249,7 +1313,6 @@ def credit_confirmed_paynow_payment(external_id: str, period_days: int = 30) -> 
             """,
             (external_id,),
         ).fetchone()
-        plan_code = "promo" if promo else "regular"
         subscriber = conn.execute(
             """
             SELECT id, paid_started_at
@@ -1261,7 +1324,7 @@ def credit_confirmed_paynow_payment(external_id: str, period_days: int = 30) -> 
             """,
             (payment["user_id"], user["email"], payment["user_id"]),
         ).fetchone()
-        if subscriber:
+        if subscriber and kind != "report":
             conn.execute(
                 """
                 UPDATE subscribers
@@ -1269,6 +1332,9 @@ def credit_confirmed_paynow_payment(external_id: str, period_days: int = 30) -> 
                     paid_started_at = COALESCE(paid_started_at, NOW()),
                     paid_ends_at = %s,
                     promo_used = CASE WHEN %s THEN TRUE ELSE COALESCE(promo_used, FALSE) END,
+                    inwestor_promo_used = CASE WHEN %s THEN TRUE ELSE COALESCE(inwestor_promo_used, FALSE) END,
+                    billing_period = %s,
+                    renewal_reminded_at = NULL,
                     user_id = COALESCE(user_id, %s),
                     updated_at = NOW()
                 WHERE id = %s
@@ -1277,6 +1343,8 @@ def credit_confirmed_paynow_payment(external_id: str, period_days: int = 30) -> 
                     plan_code,
                     updated_user["paid_until"],
                     promo or bool(updated_user.get("has_used_first_month_promo")),
+                    promo or bool(updated_user.get("inwestor_promo_used")),
+                    billing_period,
                     payment["user_id"],
                     subscriber["id"],
                 ),
@@ -1292,6 +1360,8 @@ def credit_confirmed_paynow_payment(external_id: str, period_days: int = 30) -> 
         "credited": True,
         "payment": _payment_dict(credited),
         "user": _user_dict(updated_user),
+        "subscriber_id": None if not subscriber else int(subscriber["id"]),
+        "kind": kind,
     }
 
 
@@ -1641,7 +1711,7 @@ def list_market_alert_candidates() -> list[dict]:
             SELECT
                 s.id, s.email, s.discount_threshold_pct, s.telegram_chat_id, s.area_label,
                 s.plan_code, s.trial_started_at, s.trial_ends_at, s.paid_started_at, s.paid_ends_at,
-                s.promo_used,
+                s.promo_used, s.inwestor_promo_used, s.billing_period,
                 w.auto_alerts, w.tender_alerts, w.areas, w.min_price_pln, w.max_price_pln, w.min_area_m2, w.max_area_m2
             FROM subscribers s
             LEFT JOIN market_watch w ON w.subscriber_id = s.id
@@ -1652,7 +1722,7 @@ def list_market_alert_candidates() -> list[dict]:
                   AND s.trial_ends_at > NOW()
                 )
                 OR (
-                  s.plan_code IN ('promo', 'regular')
+                  s.plan_code IN ('start', 'inwestor', 'pro', 'comp', 'promo', 'regular')
                   AND s.paid_ends_at IS NOT NULL
                   AND s.paid_ends_at > NOW()
                 )
@@ -1681,7 +1751,9 @@ def list_market_alert_candidates() -> list[dict]:
                 "trial_ends_at": row.get("trial_ends_at"),
                 "paid_started_at": row.get("paid_started_at"),
                 "paid_ends_at": row.get("paid_ends_at"),
-                "promo_used": bool(row.get("promo_used")),
+                "promo_used": bool(row.get("promo_used") or row.get("inwestor_promo_used")),
+                "inwestor_promo_used": bool(row.get("inwestor_promo_used") or row.get("promo_used")),
+                "billing_period": row.get("billing_period") or "month",
                 "auto_alerts": auto_alerts,
                 "tender_alerts": tender_alerts,
                 "watch": {
@@ -1879,4 +1951,238 @@ def _payment_dict(row: dict) -> dict:
         "credited_at": credited.isoformat() if credited is not None else None,
         "created_at": created.isoformat() if created is not None else None,
         "updated_at": updated.isoformat() if updated is not None else None,
+        "product_code": row.get("product_code"),
+        "period_days": None if row.get("period_days") is None else int(row["period_days"]),
+        "teryt": row.get("teryt"),
+        "invoice_company": bool(row.get("invoice_company")),
+        "invoice_nip": row.get("invoice_nip"),
+        "invoice_company_name": row.get("invoice_company_name"),
+        "invoice_name": row.get("invoice_name"),
+        "invoice_address": row.get("invoice_address"),
+        "invoice_email": row.get("invoice_email"),
+        "invoiced_at": row["invoiced_at"].isoformat() if row.get("invoiced_at") is not None else None,
+        "invoice_hook_at": (
+            row["invoice_hook_at"].isoformat() if row.get("invoice_hook_at") is not None else None
+        ),
+    }
+
+
+def analysis_year_month(now=None) -> str:
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    current = now or datetime.now(timezone.utc)
+    if getattr(current, "tzinfo", None) is None:
+        current = current.replace(tzinfo=timezone.utc)
+    local = current.astimezone(ZoneInfo("Europe/Warsaw"))
+    return f"{local.year:04d}-{local.month:02d}"
+
+
+def count_parcel_analyses(subscriber_id: int, year_month: str | None = None) -> int:
+    ensure_db()
+    month = year_month or analysis_year_month()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM parcel_analysis_usage
+            WHERE subscriber_id = %s AND year_month = %s
+            """,
+            (subscriber_id, month),
+        ).fetchone()
+    return int(row["n"] if row else 0)
+
+
+def parcel_analysis_already_counted(subscriber_id: int, teryt: str, year_month: str | None = None) -> bool:
+    ensure_db()
+    month = year_month or analysis_year_month()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT 1
+            FROM parcel_analysis_usage
+            WHERE subscriber_id = %s AND teryt = %s AND year_month = %s
+            """,
+            (subscriber_id, teryt, month),
+        ).fetchone()
+    return bool(row)
+
+
+def record_parcel_analysis(subscriber_id: int, teryt: str, year_month: str | None = None) -> None:
+    ensure_db()
+    month = year_month or analysis_year_month()
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO parcel_analysis_usage (subscriber_id, teryt, year_month)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (subscriber_id, teryt, year_month) DO NOTHING
+            """,
+            (subscriber_id, teryt, month),
+        )
+        conn.commit()
+
+
+def list_watched_gminy(subscriber_id: int) -> list[str]:
+    ensure_db()
+    names: list[str] = []
+    with connect() as conn:
+        watches = conn.execute(
+            """
+            SELECT DISTINCT gmina_teryt
+            FROM plan_watches
+            WHERE subscriber_id = %s AND gmina_teryt IS NOT NULL AND BTRIM(gmina_teryt) <> ''
+            """,
+            (subscriber_id,),
+        ).fetchall()
+        market = conn.execute(
+            "SELECT areas FROM market_watch WHERE subscriber_id = %s",
+            (subscriber_id,),
+        ).fetchone()
+    for row in watches:
+        names.append(str(row["gmina_teryt"]))
+    areas = (market or {}).get("areas") or []
+    if isinstance(areas, str):
+        import json
+        areas = json.loads(areas)
+    for area in areas:
+        text = str(area or "").strip()
+        if text:
+            names.append(text.lower())
+    unique = []
+    seen = set()
+    for item in names:
+        key = item.strip().lower()
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return unique
+
+
+def save_parcel_report(
+    *,
+    user_id: int,
+    subscriber_id: int | None,
+    teryt: str,
+    pdf: bytes,
+    payment_external_id: str | None = None,
+) -> dict:
+    ensure_db()
+    with connect() as conn:
+        if payment_external_id:
+            existing = conn.execute(
+                """
+                SELECT id, user_id, subscriber_id, teryt, payment_external_id, created_at
+                FROM parcel_reports
+                WHERE payment_external_id = %s
+                """,
+                (payment_external_id,),
+            ).fetchone()
+            if existing:
+                conn.commit()
+                return _report_dict(existing)
+        row = conn.execute(
+            """
+            INSERT INTO parcel_reports (user_id, subscriber_id, teryt, payment_external_id, pdf)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id, user_id, subscriber_id, teryt, payment_external_id, created_at
+            """,
+            (user_id, subscriber_id, teryt, payment_external_id, pdf),
+        ).fetchone()
+        conn.commit()
+    return _report_dict(row)
+
+
+def list_parcel_reports(user_id: int) -> list[dict]:
+    ensure_db()
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, user_id, subscriber_id, teryt, payment_external_id, created_at
+            FROM parcel_reports
+            WHERE user_id = %s
+            ORDER BY created_at DESC, id DESC
+            """,
+            (user_id,),
+        ).fetchall()
+    return [_report_dict(row) for row in rows]
+
+
+def get_parcel_report(report_id: int, user_id: int) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT id, user_id, subscriber_id, teryt, payment_external_id, pdf, created_at
+            FROM parcel_reports
+            WHERE id = %s AND user_id = %s
+            """,
+            (report_id, user_id),
+        ).fetchone()
+    if not row:
+        return None
+    item = _report_dict(row)
+    item["pdf"] = bytes(row["pdf"]) if row.get("pdf") is not None else b""
+    return item
+
+
+def mark_invoice_hook_called(external_id: str) -> bool:
+    """True, gdy hak faktury został zapisany po raz pierwszy."""
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            UPDATE paynow_payments
+            SET invoice_hook_at = NOW(), updated_at = NOW()
+            WHERE external_id = %s AND invoice_hook_at IS NULL AND credited_at IS NOT NULL
+            RETURNING external_id
+            """,
+            (external_id,),
+        ).fetchone()
+        conn.commit()
+    return bool(row)
+
+
+def list_renewal_candidates(within_days: int = 3) -> list[dict]:
+    ensure_db()
+    with connect() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT {_SUBSCRIBER_COLUMNS}
+            FROM subscribers
+            WHERE paid_ends_at IS NOT NULL
+              AND paid_ends_at > NOW()
+              AND paid_ends_at <= NOW() + (%s * INTERVAL '1 day')
+              AND renewal_reminded_at IS NULL
+              AND plan_code IN ('start', 'inwestor', 'pro')
+            ORDER BY paid_ends_at, id
+            """,
+            (within_days,),
+        ).fetchall()
+    return [_subscriber_dict(row, inserted=False) for row in rows]
+
+
+def mark_renewal_reminded(subscriber_id: int) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE subscribers
+            SET renewal_reminded_at = NOW(), updated_at = NOW()
+            WHERE id = %s
+            """,
+            (subscriber_id,),
+        )
+        conn.commit()
+
+
+def _report_dict(row: dict) -> dict:
+    created = row.get("created_at")
+    return {
+        "id": int(row["id"]),
+        "user_id": int(row["user_id"]),
+        "subscriber_id": None if row.get("subscriber_id") is None else int(row["subscriber_id"]),
+        "teryt": row["teryt"],
+        "payment_external_id": row.get("payment_external_id"),
+        "created_at": created.isoformat() if created is not None else None,
     }

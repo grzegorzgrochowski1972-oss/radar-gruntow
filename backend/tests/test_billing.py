@@ -57,8 +57,10 @@ def test_billing_config_unconfigured_and_configured(client, monkeypatch):
     body = guest.json()
     assert body["paynow_enabled"] is False
     assert body["currency"] == "PLN"
-    assert body["first_month_price_pln"] == 199
-    assert body["regular_price_pln"] == 299
+    assert body["first_month_price_pln"] == 49
+    assert body["regular_price_pln"] == 99
+    assert body["inwestor_promo_price_pln"] == 49
+    assert body["report_pdf_price_pln"] == 39
     assert body["period_days"] == 30
     assert "billing_status" not in body
 
@@ -74,6 +76,7 @@ def test_billing_config_unconfigured_and_configured(client, monkeypatch):
     payload = mine.json()
     assert payload["billing_status"] == "trial"
     assert payload["eligible_for_first_month_promo"] is True
+    assert payload["eligible_for_inwestor_promo"] is True
     assert payload["payments"] == []
 
 
@@ -105,15 +108,16 @@ def test_checkout_requires_login_and_creates_promo_then_regular_payment(client, 
     assert promo.status_code == 200, promo.text
     promo_body = promo.json()
     assert promo_body["redirect_url"].startswith("https://paywall.sandbox.paynow.pl/")
-    assert promo_body["amount_pln"] == 199
-    assert captured["amount_grosze"] == 19900
-    assert "1. miesiąc promocyjny" in captured["description"]
+    assert promo_body["amount_pln"] == 49
+    assert captured["amount_grosze"] == 4900
+    assert "Inwestor" in captured["description"]
     with connect() as conn:
         row = conn.execute(
-            "SELECT amount_grosze, status, paynow_payment_id, is_first_month_promo FROM paynow_payments WHERE external_id = %s",
+            "SELECT amount_grosze, status, paynow_payment_id, is_first_month_promo, product_code FROM paynow_payments WHERE external_id = %s",
             (promo_body["order_id"],),
         ).fetchone()
-    assert row["amount_grosze"] == 19900
+    assert row["amount_grosze"] == 4900
+    assert row["product_code"] == "inwestor_promo"
     assert row["status"] == "NEW"
     assert row["paynow_payment_id"] == "NOLV-8F9-08K-WGD"
     assert row["is_first_month_promo"] is True
@@ -122,9 +126,9 @@ def test_checkout_requires_login_and_creates_promo_then_regular_payment(client, 
     captured.clear()
     regular = client.post("/api/billing/checkout")
     assert regular.status_code == 200, regular.text
-    assert regular.json()["amount_pln"] == 299
-    assert captured["amount_grosze"] == 29900
-    assert captured["description"] == "Ar - Radar gruntów: dostęp na 30 dni"
+    assert regular.json()["amount_pln"] == 99
+    assert captured["amount_grosze"] == 9900
+    assert "Inwestor" in captured["description"]
 
 
 def test_webhook_confirms_access_is_idempotent_and_guards_status_order(client, monkeypatch):
@@ -133,7 +137,7 @@ def test_webhook_confirms_access_is_idempotent_and_guards_status_order(client, m
     sent = []
     monkeypatch.setattr(
         "app.billing.send_payment_confirmation_email",
-        lambda to, amount_pln, paid_until: sent.append((to, amount_pln, paid_until)) or {"ok": True},
+        lambda to, amount_pln, paid_until, product_code=None: sent.append((to, amount_pln, paid_until)) or {"ok": True},
     )
     monkeypatch.setattr(
         "app.billing.create_payment",
@@ -173,21 +177,22 @@ def test_webhook_confirms_access_is_idempotent_and_guards_status_order(client, m
             ("test-bill-webhook@example.com",),
         ).fetchone()
         payment = conn.execute(
-            "SELECT status, credited_at FROM paynow_payments WHERE external_id = %s",
+            "SELECT status, credited_at, invoice_hook_at FROM paynow_payments WHERE external_id = %s",
             (order_id,),
         ).fetchone()
     assert user["billing_status"] == "active"
     assert user["has_used_first_month_promo"] is True
     assert user["paid_until"] is not None
     first_until = user["paid_until"]
-    assert subscriber["plan_code"] == "promo"
+    assert subscriber["plan_code"] == "inwestor"
     assert subscriber["promo_used"] is True
     assert subscriber["paid_ends_at"] is not None
     assert payment["status"] == "CONFIRMED"
     assert payment["credited_at"] is not None
+    assert payment["invoice_hook_at"] is not None
     assert len(sent) == 1
     assert sent[0][0] == "test-bill-webhook@example.com"
-    assert sent[0][1] == 199
+    assert sent[0][1] == 49
 
     duplicate = _webhook(
         client,

@@ -6,4 +6,5 @@ shapely==2.0.6
 pyproj==3.7.0
 pillow==11.1.0
 pypdf==5.1.0
+reportlab==4.2.5
 pytest==8.3.4

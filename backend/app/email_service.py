@@ -85,8 +85,9 @@ def send_welcome_email(to: str) -> dict[str, Any]:
         "Uruchomiono 7-dniowy bezpłatny okres próbny (0 zł, bez podawania karty). "
         "W tym czasie dostępne są prześwietlenia działek i alerty Telegram.\n\n"
         f"Serwis: {base}/\n"
-        "Po okresie próbnym pierwszy miesiąc kosztuje 199 zł, a kolejne 299 zł/mies. "
-        "Z płatnego planu można zrezygnować w dowolnym momencie przed kolejnym okresem rozliczeniowym.\n"
+        "Po okresie próbnym konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start, Inwestor albo Pro. "
+        "Ceny brutto: Start 49 zł / 30 dni, Inwestor 99 zł / 30 dni, Pro 199 zł / 30 dni. "
+        "Każdy okres jest opłacany osobno.\n"
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
@@ -95,14 +96,17 @@ def send_welcome_email(to: str) -> dict[str, Any]:
       <p>Uruchomiono 7-dniowy bezpłatny okres próbny (0 zł, bez podawania karty).
       W tym czasie dostępne są prześwietlenia działek i alerty Telegram.</p>
       <p><a href="{base}/" style="color:#0D5C5C">Otwórz serwis</a></p>
-      <p>Po okresie próbnym pierwszy miesiąc kosztuje 199 zł, a kolejne 299 zł/mies.
-      Z płatnego planu można zrezygnować w dowolnym momencie przed kolejnym okresem rozliczeniowym.</p>
+      <p>Po okresie próbnym konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start, Inwestor albo Pro.
+      Ceny brutto: Start 49 zł / 30 dni, Inwestor 99 zł / 30 dni, Pro 199 zł / 30 dni.
+      Każdy okres jest opłacany osobno.</p>
     </div>
     """
     return send_email(to=to, subject=subject, html=html, text=text)
 
 
-def send_payment_confirmation_email(to: str, *, amount_pln: int, paid_until) -> dict[str, Any]:
+def send_payment_confirmation_email(
+    to: str, *, amount_pln: int, paid_until, product_code: str | None = None
+) -> dict[str, Any]:
     from app.trial import pl_date
 
     base = public_base_url()
@@ -114,14 +118,21 @@ def send_payment_confirmation_email(to: str, *, amount_pln: int, paid_until) -> 
         except Exception:
             until_label = str(paid_until)
     subject = "Płatność za dostęp do serwisu Ar — Radar gruntów została potwierdzona"
+    if product_code == "report_pdf":
+        access_line = "Raport PDF działki jest dostępny w koncie.\n\n"
+    else:
+        access_line = (
+            "Dostęp został przedłużony"
+            + (f" (do {until_label})" if until_label else "")
+            + ".\n\n"
+        )
     text = (
         "Płatność została potwierdzona.\n\n"
         f"Kwota: {amount_pln} zł.\n"
-        f"Dostęp został przedłużony o 30 dni"
-        + (f" (do {until_label})" if until_label else "")
-        + ".\n\n"
-        "Usługa cyfrowa jest aktywowana automatycznie po potwierdzeniu płatności.\n"
-        "Fakturę można zamówić, pisząc na kontakt@radargruntow.pl.\n\n"
+        + access_line
+        + "Usługa cyfrowa jest aktywowana automatycznie po potwierdzeniu płatności.\n"
+        "Faktura zostanie wystawiona na dane podane przy płatności. "
+        "W razie potrzeby można napisać na kontakt@radargruntow.pl.\n\n"
         f"Serwis: {base}/\n"
     )
     html = f"""
@@ -129,9 +140,10 @@ def send_payment_confirmation_email(to: str, *, amount_pln: int, paid_until) -> 
       <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
       <h1 style="font-size:20px;margin:0 0 12px">Płatność została potwierdzona</h1>
       <p>Kwota: <strong>{amount_pln} zł</strong>.</p>
-      <p>Dostęp został przedłużony o 30 dni{f" (do {until_label})" if until_label else ""}.</p>
+      <p>{"Raport PDF działki jest dostępny w koncie." if product_code == "report_pdf" else f"Dostęp został przedłużony{f' (do {until_label})' if until_label else ''}."}</p>
       <p>Usługa cyfrowa jest aktywowana automatycznie po potwierdzeniu płatności.</p>
-      <p>Fakturę można zamówić, pisząc na <a href="mailto:kontakt@radargruntow.pl">kontakt@radargruntow.pl</a>.</p>
+      <p>Faktura zostanie wystawiona na dane podane przy płatności.
+      W razie potrzeby można napisać na <a href="mailto:kontakt@radargruntow.pl">kontakt@radargruntow.pl</a>.</p>
       <p><a href="{base}/" style="color:#0D5C5C">Otwórz serwis</a></p>
     </div>
     """
@@ -298,6 +310,39 @@ def send_inbound_listing_email(to: str, item: dict[str, Any]) -> dict[str, Any]:
       <a href="{_escape(source)}" style="color:#0D5C5C">Otwórz ogłoszenie</a><br/>
       <a href="{base}/" style="color:#0D5C5C">Otwórz serwis</a></p>
       <p>To jest orientacja z Rejestru Cen Nieruchomości, a nie operat szacunkowy.</p>
+    </div>
+    """
+    return send_email(to=to, subject=subject, html=html, text=text)
+
+
+def send_renewal_reminder_email(
+    to: str, *, plan_name: str, ends_at, pay_label: str, pay_url: str
+) -> dict[str, Any]:
+    from app.trial import pl_date
+
+    until_label = ""
+    if ends_at is not None:
+        try:
+            until_label = pl_date(ends_at) if not isinstance(ends_at, str) else ends_at
+        except Exception:
+            until_label = str(ends_at)
+    subject = "Opłacony okres w serwisie Ar — Radar gruntów wkrótce się kończy"
+    text = (
+        f"Opłacony okres planu {plan_name} wkrótce się kończy"
+        + (f" ({until_label})" if until_label else "")
+        + ".\n\n"
+        "Płatność nie odnawia się automatycznie. Kolejny okres można opłacić tutaj:\n"
+        f"{pay_url}\n\n"
+        f"{pay_label}\n"
+    )
+    html = f"""
+    <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <h1 style="font-size:20px;margin:0 0 12px">Opłacony okres wkrótce się kończy</h1>
+      <p>Opłacony okres planu {plan_name} wkrótce się kończy{f" ({until_label})" if until_label else ""}.</p>
+      <p>Płatność nie odnawia się automatycznie.</p>
+      <p><a href="{pay_url}" style="color:#0D5C5C">Opłać kolejny okres</a></p>
+      <p>{pay_label}</p>
     </div>
     """
     return send_email(to=to, subject=subject, html=html, text=text)
