@@ -314,23 +314,122 @@ def compare_asking_price(
     return result
 
 
-def zone_valuation(deals: list[dict], *, area_m2: float | None, today: date, months: int = 36) -> dict:
-    """Mediana z już odfiltrowanych transakcji danej strefy. Bez 3 stawek nie ma mediany."""
+MIN_ZONE_COMPS = 5
+_ZONE_FALLBACKS = (
+    ("strefa 0,3–3×", "zone", 0.3, 3.0),
+    ("strefa 0,2–5×", "zone", 0.2, 5.0),
+    ("powierzchnia całej działki 0,3–3×", "parcel", 0.3, 3.0),
+    ("bez filtra powierzchni", "none", None, None),
+)
+
+
+def built_up_or_urban(deal: dict) -> bool:
+    """Grunt zabudowany albo zurbanizowany nie jest porównaniem dla działki niezabudowanej."""
+    kind = (deal.get("kind") or "").lower()
+    use = (deal.get("use") or "").lower()
+    if kind and kind != "nieruchomoscgruntowaniezabudowana":
+        return True
+    return any(token in use for token in ("zabudow", "zurbaniz", "budyn"))
+
+
+def zone_valuation(
+    deals: list[dict],
+    *,
+    area_m2: float | None,
+    today: date,
+    months: int = 36,
+    parcel_area_m2: float | None = None,
+) -> dict:
+    """Mediana strefy z filtrów powierzchni i bez gruntów zabudowanych. Bez 5 stawek nie ma mediany."""
     cutoff = add_months(today, -months)
     comparable = []
     for deal in deals:
-        if _reject_reason(deal, cutoff) is None and deal.get("price_per_m2") is not None:
+        if _reject_reason(deal, cutoff) is None and deal.get("price_per_m2") is not None and not built_up_or_urban(deal):
             comparable.append(deal)
-    summary = _range_from(comparable, area_m2)
-    summary["n"] = len(comparable)
-    summary["ready"] = len(comparable) >= 3 and summary.get("median_per_m2") is not None
+    comparable.sort(key=lambda item: (item.get("distance_m") is None, item.get("distance_m") or 10**9))
+
+    chosen: list[dict] = []
+    fallback = None
+    for label, kind, low, high in _ZONE_FALLBACKS:
+        if kind == "zone":
+            ref = area_m2
+        elif kind == "parcel":
+            ref = parcel_area_m2
+        else:
+            ref = None
+        if kind != "none" and not ref:
+            continue
+        if kind == "none":
+            subset = list(comparable)
+        else:
+            subset = [
+                item
+                for item in comparable
+                if item.get("area_m2") is not None and ref * low <= item["area_m2"] <= ref * high
+            ]
+        if len(subset) >= MIN_ZONE_COMPS:
+            chosen = subset
+            fallback = label
+            break
+    summary = _range_from(chosen, area_m2)
+    summary["n"] = len(chosen)
+    summary["fallback"] = fallback
+    summary["ready"] = len(chosen) >= MIN_ZONE_COMPS and summary.get("median_per_m2") is not None
+    summary["comps"] = [
+        {k: v for k, v in item.items() if k != "geom"}
+        for item in chosen[:12]
+    ]
     if not summary["ready"]:
         summary["median_per_m2"] = None
+        summary["p25_per_m2"] = None
+        summary["p75_per_m2"] = None
+        summary["value_low"] = None
+        summary["value_median"] = None
+        summary["value_high"] = None
         summary["empty_note"] = (
-            "Za mało porównywalnych transakcji w tej strefie (potrzeba co najmniej 3), "
+            "Za mało porównywalnych transakcji w tej strefie (potrzeba co najmniej 5), "
             "więc mediana nie jest podawana. Stawka nie jest wymyślana."
         )
     return summary
+
+
+def zone_weighted_estimate(zoning: dict, zone_rcn: dict) -> dict | None:
+    """Wartość działki jako suma stref: P25, mediana i P75 każdej strefy razy jej powierzchnia."""
+    parts = []
+    for key, area_key in (("building", "building_m2"), ("agricultural", "agricultural_m2")):
+        zone = zone_rcn.get(key) or {}
+        area = zoning.get(area_key)
+        if not zone.get("ready") or area is None:
+            return None
+        if zone.get("p25_per_m2") is None or zone.get("median_per_m2") is None or zone.get("p75_per_m2") is None:
+            return None
+        parts.append(
+            {
+                "key": key,
+                "area_m2": float(area),
+                "p25_per_m2": float(zone["p25_per_m2"]),
+                "median_per_m2": float(zone["median_per_m2"]),
+                "p75_per_m2": float(zone["p75_per_m2"]),
+                "n": zone.get("n"),
+                "fallback": zone.get("fallback"),
+            }
+        )
+    if not parts:
+        return None
+    low = round(sum(item["p25_per_m2"] * item["area_m2"] for item in parts))
+    mid = round(sum(item["median_per_m2"] * item["area_m2"] for item in parts))
+    high = round(sum(item["p75_per_m2"] * item["area_m2"] for item in parts))
+    if mid < low:
+        low = mid
+    if mid > high:
+        high = mid
+    return {
+        "value_low": low,
+        "value_median": mid,
+        "value_high": high,
+        "parts": parts,
+        "road_m2": zoning.get("road_m2"),
+    }
 
 
 def _range_from(deals: list[dict], area_m2: float | None) -> dict:

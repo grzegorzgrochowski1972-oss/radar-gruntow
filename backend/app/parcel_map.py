@@ -229,6 +229,7 @@ def _draw_parcel_label(draw, geom, bounds, size, report: dict) -> None:
 def _draw_north(image: Image.Image) -> None:
     draw = ImageDraw.Draw(image)
     x, y = image.size[0] - 42, 28
+    draw.ellipse((x - 18, y - 24, x + 18, y + 34), fill=(255, 255, 255))
     draw.polygon([(x, y - 16), (x - 9, y + 12), (x + 9, y + 12)], fill=(30, 30, 30))
     draw.polygon([(x, y - 16), (x - 9, y + 12), (x, y + 4)], fill=(180, 32, 32))
     font = _font(16, bold=True)

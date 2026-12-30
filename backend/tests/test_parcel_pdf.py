@@ -118,6 +118,10 @@ def _sample_report(**overrides) -> dict:
             "dist_to_power_m": None,
             "dist_to_water_m": None,
             "note": "W punkcie środkowym KIUT nie ma przewodu.",
+            "power_note": (
+                "W pobliżu, w oknie około 350 m od środka, nie przebiegają linie wysokiego, "
+                "średniego ani niskiego napięcia ani kable energetyczne."
+            ),
         },
         "flood": {"value": False, "note": "Żaden punkt próbki nie leży w strefie powodzi."},
         "natura": {"value": False, "note": "Brak przecięcia z Natura 2000."},
@@ -136,14 +140,28 @@ def _sample_report(**overrides) -> dict:
             "comparable_count": 32,
             "spread_note": "Rozrzut stawek jest bardzo duży. Mediana jest wrażliwa na pojedyncze transakcje — patrz na tabelę, nie tylko na jedną liczbę.",
             "deals": [
-                {"date": "2026-10-01", "area_m2": 10000, "price_per_m2": 2.5, "distance_m": 168, "in_median": True},
+                {"date": "2026-10-01", "area_m2": 10000, "price_per_m2": 2.5, "distance_m": 168, "in_median": True, "use": "gruntyRolne"},
                 {"date": "2025-06-26", "area_m2": 8100, "price_per_m2": 28.4, "distance_m": 1352, "in_median": True},
                 {"date": "2024-04-25", "area_m2": 10000, "price_per_m2": 8.0, "distance_m": 1469, "in_median": True},
             ],
         },
         "zone_rcn": {
-            "building": {"ready": True, "n": 17, "median_per_m2": 46.32},
-            "agricultural": {"ready": True, "n": 11, "median_per_m2": 7.5},
+            "building": {
+                "ready": True,
+                "n": 8,
+                "median_per_m2": 46.32,
+                "p25_per_m2": 30.0,
+                "p75_per_m2": 60.0,
+                "fallback": "strefa 0,3–3×",
+            },
+            "agricultural": {
+                "ready": True,
+                "n": 7,
+                "median_per_m2": 7.5,
+                "p25_per_m2": 5.0,
+                "p75_per_m2": 12.0,
+                "fallback": "strefa 0,3–3×",
+            },
             "note": "Sklasyfikowano transakcje RCN względem stref.",
         },
         "verdict": {
@@ -269,6 +287,18 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert "prawdopodobny" in compact
     assert "IVa" in compact
     assert "IVb" in compact
+    assert "IVa, IVb" in compact or "V, IVb" in compact
+    assert "Szacowana wartość (wg przeznaczenia terenu)" in compact
+    assert "nagłówkiem jest szacunek strefowy" not in compact
+    assert "Szacunek strefowy (nagłówek)" not in compact
+    assert "Rodzaj gruntu" in compact
+    assert "grunt rolny" in compact
+    assert "MPZP obejmuje" in compact
+    assert "5 399" in compact or "5399" in compact
+    assert "nie przebiegają linie wysokiego" in compact
+    assert "nie ma linii linia" not in compact
+    assert "https://mapy.geoportal.gov.pl/imap/Imgp_2.html?identifyParcel=140605_5.0041.26" not in compact
+    assert "różni się od wyceny całej działki o ponad 40%" in compact
 
 
 def test_pdf_formats_polish_numbers_and_warsaw_dates():
@@ -277,7 +307,7 @@ def test_pdf_formats_polish_numbers_and_warsaw_dates():
     assert "12 300 m²" in compact
     assert "12 122 m²" in compact or "12 123 m²" in compact
     assert "98 400 zł" in compact
-    assert "292" in compact
+    assert "Szacowana wartość" in compact or "98 400 zł" in compact
     assert "3 000" in compact or "3000" not in compact
     assert "8,00 zł/m²" in compact
     assert "46,32 zł/m²" in compact

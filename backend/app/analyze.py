@@ -33,7 +33,7 @@ from app.services import (
 )
 from app.eziudp import discover_gmina_services, gmina_teryt_from_parcel
 from app.flip import estimate_subdivision_for_zoning, flip_account, parcel_verdict
-from app.valuation import build_valuation, group_transactions, zone_valuation
+from app.valuation import build_valuation, group_transactions, zone_valuation, zone_weighted_estimate
 from app.zoning import (
     analyze_zoning,
     classify_point_against_zoning,
@@ -389,26 +389,48 @@ def _zone_rcn(http, geom, rcn_result: dict, zoning: dict, teryt: str) -> dict:
             agricultural.append(deal)
     from datetime import date
 
-    building_val = zone_valuation(building, area_m2=zoning.get("building_m2"), today=date.today(), months=RCN_MONTHS)
-    farm_val = zone_valuation(agricultural, area_m2=zoning.get("agricultural_m2"), today=date.today(), months=RCN_MONTHS)
-    return {
-        "building": {
-            "ready": bool(building_val.get("ready")),
-            "n": building_val.get("n") or 0,
-            "median_per_m2": building_val.get("median_per_m2") if building_val.get("ready") else None,
-            "empty_note": building_val.get("empty_note"),
-        },
-        "agricultural": {
-            "ready": bool(farm_val.get("ready")),
-            "n": farm_val.get("n") or 0,
-            "median_per_m2": farm_val.get("median_per_m2") if farm_val.get("ready") else None,
-            "empty_note": farm_val.get("empty_note"),
-        },
+    parcel_area = zoning.get("parcel_area_m2")
+    building_val = zone_valuation(
+        building,
+        area_m2=zoning.get("building_m2"),
+        parcel_area_m2=parcel_area,
+        today=date.today(),
+        months=RCN_MONTHS,
+    )
+    farm_val = zone_valuation(
+        agricultural,
+        area_m2=zoning.get("agricultural_m2"),
+        parcel_area_m2=parcel_area,
+        today=date.today(),
+        months=RCN_MONTHS,
+    )
+    payload = {
+        "building": _zone_public(building_val),
+        "agricultural": _zone_public(farm_val),
         "classified": classified,
         "note": (
             f"Sklasyfikowano {classified} transakcji RCN względem stref POG/MPZP. "
-            "Mediana strefy jest gotowa dopiero przy co najmniej 3 porównywalnych sprzedażach."
+            "Mediana strefy jest gotowa dopiero przy co najmniej 5 porównywalnych sprzedażach "
+            "po odfiltrowaniu gruntów zabudowanych i zurbanizowanych."
         ),
+    }
+    estimate = zone_weighted_estimate(zoning, payload)
+    if estimate:
+        payload["estimate"] = estimate
+    return payload
+
+
+def _zone_public(summary: dict) -> dict:
+    ready = bool(summary.get("ready"))
+    return {
+        "ready": ready,
+        "n": summary.get("n") or 0,
+        "median_per_m2": summary.get("median_per_m2") if ready else None,
+        "p25_per_m2": summary.get("p25_per_m2") if ready else None,
+        "p75_per_m2": summary.get("p75_per_m2") if ready else None,
+        "fallback": summary.get("fallback"),
+        "empty_note": summary.get("empty_note"),
+        "comps": summary.get("comps") or [],
     }
 
 
@@ -575,7 +597,7 @@ def _osm(result: dict, geom) -> tuple[dict, dict, dict, dict]:
     }
     if access["dist_to_power_m"] is None:
         power_note = (
-            f"W oknie OSM (ok. {radius_m} m od środka) nie ma linii power=line, minor_line ani cable. "
+            f"W pobliżu, w oknie około {radius_m} m od środka, nie przebiegają linie wysokiego, średniego ani niskiego napięcia ani kable energetyczne. "
             "To nie jest pomiar do sieci GESUT — przyłącze niskiego napięcia często nie jest w OSM."
         )
     else:

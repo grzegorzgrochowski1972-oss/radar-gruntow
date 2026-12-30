@@ -425,7 +425,7 @@ function renderCard(report) {
       ${chipBool(report.kowr && report.kowr.value, "w zasobie KOWR", "poza zasobem KOWR", false)}
     </div>
     ${zoningSummary(report.zoning)}
-    ${valuationHero(valuation)}
+    ${valuationHero(valuation, report)}
     ${offerBlock(report)}
     ${renderFlip(report.flip)}
     ${renderSubdivision(report.subdivision)}
@@ -437,7 +437,7 @@ function renderCard(report) {
     ${section("Droga i sąsiedztwo", roadBlock(road, neighbors))}
     ${section("Media", `<p>${escapeHtml(utilities.power_note || "")}</p><p>Linia w OSM: <strong>${utilities.dist_to_power_m != null ? utilities.dist_to_power_m + " m" : "brak danych"}</strong></p><p>Wodociąg: <strong>brak danych</strong></p><p class="note">${escapeHtml(utilities.note || "")}</p>`)}
     ${section("Powódź i przyroda", `<p>${escapeHtml((report.flood && report.flood.note) || "brak danych")}</p><p>${escapeHtml((report.natura && report.natura.note) || "brak danych")}</p><p>${escapeHtml((report.kowr && report.kowr.note) || "")}</p>`)}
-    ${valuationDetails(valuation)}
+    ${valuationDetails(valuation, report)}
     ${section("Skąd są te dane", sourcesBlock(report.sources || []))}
     ${reportPdfBlock(report)}
   `;
@@ -591,10 +591,10 @@ function mixedRateFields(report) {
   const zoneRcn = report.zone_rcn || {};
     const buildingHint = zoneRcn.building && zoneRcn.building.ready
     ? `RCN budowlane: ${rateFmt.format(zoneRcn.building.median_per_m2)} zł/m² (${zoneRcn.building.n} ${plural(zoneRcn.building.n, "transakcja", "transakcje", "transakcji")})`
-    : "RCN budowlane: brak 3 porównywalnych transakcji";
+    : "RCN budowlane: brak 5 porównywalnych transakcji";
   const farmHint = zoneRcn.agricultural && zoneRcn.agricultural.ready
     ? `RCN rolne: ${rateFmt.format(zoneRcn.agricultural.median_per_m2)} zł/m² (${zoneRcn.agricultural.n} ${plural(zoneRcn.agricultural.n, "transakcja", "transakcje", "transakcji")})`
-    : "RCN rolne: brak 3 porównywalnych transakcji";
+    : "RCN rolne: brak 5 porównywalnych transakcji";
   return `
         <label class="field zone-field zone-building">${zoneDot("building")}Stawka części budowlanej, zł/m²
           <input name="building_rate_per_m2" inputmode="decimal" placeholder="puste = RCN, jeśli jest" maxlength="12" />
@@ -1844,7 +1844,15 @@ function currentListFilters() {
   return filters;
 }
 
-function valuationHero(valuation) {
+function valuationHero(valuation, report) {
+  const zone = report && report.zone_rcn && report.zone_rcn.estimate;
+  if (zone && zone.value_median != null) {
+    return `<div class="estimate">
+      <small>Szacowana wartość (wg przeznaczenia terenu)</small>
+      <strong>${money.format(zone.value_median)} zł</strong>
+      <div class="range">widełki ${money.format(zone.value_low)}–${money.format(zone.value_high)} zł · kontrola całej działki ${valuation && valuation.value_median != null ? money.format(valuation.value_median) + " zł" : "brak danych"}</div>
+    </div>`;
+  }
   if (valuation && valuation.ready) {
     return `<div class="estimate">
       <small>Orientacja z RCN · ${valuation.n ?? 0} ${plural(valuation.n ?? 0, "transakcja", "transakcje", "transakcji")}</small>
@@ -1858,9 +1866,16 @@ function valuationHero(valuation) {
   return `<div class="estimate is-empty"><small>Orientacja z RCN</small>${heading}<p>${escapeHtml(note)}</p></div>`;
 }
 
-function valuationDetails(valuation) {
+function valuationDetails(valuation, report) {
   const deals = (valuation && valuation.deals) || [];
   if (!valuation || (deals.length === 0 && !valuation.ready)) return "";
+  const zone = report && report.zone_rcn && report.zone_rcn.estimate;
+  const zoneGap = zone && valuation && valuation.value_median
+    ? Math.abs(zone.value_median - valuation.value_median) / valuation.value_median
+    : 0;
+  const zoneBand = zone
+    ? `<p>Szacowana wartość (wg przeznaczenia terenu): ${money.format(zone.value_median)} zł. Widełki tej wyceny: ${money.format(zone.value_low)}–${money.format(zone.value_high)} zł. Kontrola całej działki: ${valuation && valuation.value_median != null ? money.format(valuation.value_median) + " zł" : "brak danych"}.</p>${zoneGap > 0.4 ? "<p>Wycena według przeznaczenia terenu różni się od wyceny całej działki o ponad 40%. Działka łączy grunt budowlany i rolny, a te grunty sprzedają się po innych stawkach.</p>" : ""}`
+    : "";
   const rows = deals.slice(0, 12).map((deal) => `<tr>
       <td>${escapeHtml(deal.date || "")}</td>
       <td>${deal.price != null ? money.format(deal.price) : ""}</td>
@@ -1873,6 +1888,7 @@ function valuationDetails(valuation) {
     ? `<p>Stawki porównawcze ${rateFmt.format(valuation.p25_per_m2)}–${rateFmt.format(valuation.p75_per_m2)} zł/m², mediana ${rateFmt.format(valuation.median_per_m2)} zł/m². Środek widełek ${money.format(valuation.value_median)} zł.</p>`
     : "";
   return section("Cena — szacunek z RCN", `
+      ${zoneBand}
       ${band}
       <p class="note">${escapeHtml(valuation.disclaimer || "")} Podstawa: ${escapeHtml(valuation.basis || "")}. ${escapeHtml(valuation.area_source || "")}. Promień ${valuation.radius_m || "?"} m, okno ${valuation.months || "?"} mies. Transakcje porównawcze: ${valuation.n ?? 0}.</p>
       ${valuation.spread_note ? `<p>${escapeHtml(valuation.spread_note)}</p>` : ""}
