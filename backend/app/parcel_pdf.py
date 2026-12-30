@@ -371,6 +371,7 @@ def _story(report: dict, styles: dict, generated: datetime) -> list:
     story.extend(_planning_section(report, styles))
     story.extend(_verdict_section(report, styles))
     story.extend(_rcn_section(report, styles))
+    story.extend(_utilities_section(report, styles))
     story.extend(_risks_section(report, styles))
     story.extend(_asking_section(report, styles))
     story.extend(_sources_section(report, styles, generated))
@@ -580,6 +581,51 @@ def _rcn_section(report: dict, styles: dict) -> list:
             "warto zestawić ją z tabelą najbliższych sprzedaży, nie tylko z jedną liczbą.",
         )
         story.append(Paragraph(_humanize(note), styles["small"]))
+    return story
+
+
+def _utilities_section(report: dict, styles: dict) -> list:
+    utilities = report.get("utilities") or {}
+    gesut = utilities.get("gesut") or {}
+    story = [Paragraph("Uzbrojenie terenu", styles["h2"])]
+    if not gesut.get("available"):
+        story.append(
+            Paragraph(
+                escape(utilities.get("power_note") or gesut.get("note") or "Uzbrojenie terenu: brak danych."),
+                styles["body"],
+            )
+        )
+        story.append(Paragraph("Źródło zapasowe: OpenStreetMap. Dane GESUT były niedostępne.", styles["small"]))
+        return story
+    rows = [[
+        Paragraph("Sieć", styles["th"]),
+        Paragraph("Położenie", styles["th"]),
+        Paragraph("Odległość", styles["th"]),
+        Paragraph("Atrybut", styles["th"]),
+    ]]
+    labels = {
+        "crosses": "przecina działkę",
+        "boundary": "wzdłuż granicy, do 5 m",
+        "nearby": "w pobliżu, do 100 m",
+        "none": "nie znaleziono",
+        "unavailable": "dane niedostępne",
+    }
+    for item in (gesut.get("networks") or {}).values():
+        attr = ((item.get("attributes") or {}).get("summary") or (item.get("attributes") or {}).get("label") or "brak danych")
+        rows.append([
+            Paragraph(escape(str(item.get("label") or "")), styles["cell"]),
+            Paragraph(escape(labels.get(item.get("status"), item.get("status") or "")), styles["cell"]),
+            Paragraph(_nbsp(_meters(item.get("distance_m"))) if item.get("distance_m") is not None else "—", styles["cell"]),
+            Paragraph(escape(str(attr)), styles["cell"]),
+        ])
+    story.append(_data_table(rows, [42 * mm, 52 * mm, 32 * mm, 52 * mm]))
+    story.append(Paragraph(escape(utilities.get("power_note") or ""), styles["body"]))
+    story.append(
+        Paragraph(
+            "Źródło: KIUT / GESUT. Dane mają charakter informacyjny i nie są mapą do celów projektowych.",
+            styles["small"],
+        )
+    )
     return story
 
 

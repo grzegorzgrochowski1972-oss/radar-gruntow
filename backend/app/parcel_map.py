@@ -20,7 +20,7 @@ ORTO_WMS = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardRes
 TO_2180 = Transformer.from_crs(4326, 2180, always_xy=True)
 MAP_WIDTH = 980
 MAP_HEIGHT = 560
-LEGEND_HEIGHT = 118
+LEGEND_HEIGHT = 148
 PAD_RATIO = 0.28
 FONT_PATH = os.path.join(os.path.dirname(__file__), "fonts", "DejaVuSans.ttf")
 FONT_BOLD_PATH = os.path.join(os.path.dirname(__file__), "fonts", "DejaVuSans-Bold.ttf")
@@ -61,6 +61,8 @@ def render_parcel_map_with_meta(report: dict) -> tuple[bytes | None, bool]:
         overlay = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay, "RGBA")
         _draw_zones(draw, report, bounds, canvas.size)
+        if not skip_wms:
+            _draw_networks(overlay, bounds, canvas.size)
         _draw_polygon(draw, geom_2180, bounds, canvas.size, outline=(180, 32, 32, 255), width=4)
         _draw_parcel_label(draw, geom_2180, bounds, canvas.size, report)
         composed = Image.alpha_composite(canvas, overlay).convert("RGB")
@@ -108,6 +110,20 @@ def _padded_bounds(bounds: tuple[float, float, float, float]) -> tuple[float, fl
     else:
         half_h = half_w / target
     return (cx - half_w, cy - half_h, cx + half_w, cy + half_h)
+
+
+def _draw_networks(overlay: Image.Image, bounds, size) -> None:
+    try:
+        from app.gesut import fetch_network_overlay
+
+        timeout = min(max(HTTP_TIMEOUT, 6), 12)
+        headers = {"User-Agent": USER_AGENT, "Accept": "image/png"}
+        with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as http:
+            layer = fetch_network_overlay(http, bounds, size)
+        if layer is not None:
+            overlay.alpha_composite(layer)
+    except Exception as exc:
+        log.info("Sieci GESUT na mapie pominięte: %s", exc)
 
 
 def _fetch_basemap(bounds: tuple[float, float, float, float]) -> Image.Image | None:
@@ -271,6 +287,10 @@ def _with_legend(image: Image.Image, report: dict) -> Image.Image:
         (ZONE_FILL["non_building"][:3], ZONE_LABELS["non_building"]),
         (ZONE_FILL["road"][:3], ZONE_LABELS["road"]),
         (ZONE_FILL["ouz"][:3], ZONE_LABELS["ouz"]),
+        ((220, 0, 0), "prąd"),
+        ((0, 0, 220), "woda"),
+        ((191, 191, 0), "gaz"),
+        ((128, 51, 0), "kanalizacja"),
     ]
     x = 16
     y = image.size[1] + 38

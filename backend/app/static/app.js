@@ -435,7 +435,7 @@ function renderCard(report) {
     ${section("Planowanie", planBlock(report))}
     ${zoningBlock(report.zoning)}
     ${section("Droga i sąsiedztwo", roadBlock(road, neighbors))}
-    ${section("Media", `<p>${escapeHtml(utilities.power_note || "")}</p><p>Linia w OSM: <strong>${utilities.dist_to_power_m != null ? utilities.dist_to_power_m + " m" : "brak danych"}</strong></p><p>Wodociąg: <strong>brak danych</strong></p><p class="note">${escapeHtml(utilities.note || "")}</p>`)}
+    ${section("Uzbrojenie terenu", utilitiesBlock(utilities))}
     ${section("Powódź i przyroda", `<p>${escapeHtml((report.flood && report.flood.note) || "brak danych")}</p><p>${escapeHtml((report.natura && report.natura.note) || "brak danych")}</p><p>${escapeHtml((report.kowr && report.kowr.note) || "")}</p>`)}
     ${valuationDetails(valuation, report)}
     ${section("Skąd są te dane", sourcesBlock(report.sources || []))}
@@ -450,6 +450,31 @@ function reportPdfBlock(report) {
     <p class="note">Plan Pro zawiera raporty PDF bez dodatkowej opłaty. Po płatności raport zostaje na koncie.</p>
     <p id="parcel-pdf-status" class="note" hidden></p>
   </div>`;
+}
+
+function utilitiesBlock(utilities) {
+  const gesut = utilities.gesut || {};
+  const networks = gesut.networks || {};
+  const labels = {
+    crosses: "przecina działkę",
+    boundary: "wzdłuż granicy, do 5 m",
+    nearby: "w pobliżu, do 100 m",
+    none: "nie znaleziono w promieniu 100 m",
+    unavailable: "dane niedostępne",
+  };
+  if (!gesut.available) {
+    return `<p>${escapeHtml(utilities.power_note || gesut.note || "Uzbrojenie terenu: brak danych.")}</p>
+      <p class="note">Źródło zapasowe: OpenStreetMap. ${escapeHtml(gesut.disclaimer || utilities.note || "")}</p>`;
+  }
+  const rows = Object.keys(networks).map((key) => {
+    const item = networks[key] || {};
+    const dist = item.distance_m != null ? `${item.distance_m} m` : "—";
+    const attr = item.attributes && (item.attributes.summary || item.attributes.label) ? (item.attributes.summary || item.attributes.label) : "brak atrybutu";
+    return `<tr><td>${escapeHtml(item.label || key)}</td><td>${escapeHtml(labels[item.status] || item.status || "")}</td><td>${escapeHtml(dist)}</td><td>${escapeHtml(attr)}</td></tr>`;
+  }).join("");
+  return `<p>${escapeHtml(utilities.power_note || "")}</p>
+    <div class="table-wrap"><table><thead><tr><th>Sieć</th><th>Położenie</th><th>Odległość</th><th>Atrybut</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">Źródło: ${escapeHtml(gesut.source || "KIUT / GESUT")}. ${escapeHtml(gesut.disclaimer || "")}</p>`;
 }
 
 function soilBlock(soil, area) {

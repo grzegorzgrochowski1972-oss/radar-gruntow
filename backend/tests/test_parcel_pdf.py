@@ -309,6 +309,7 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert "ogólnej mediany" in compact
     assert "7 777" not in compact and "7777" not in compact
     assert "RV, RIVb, Br/RV" in compact
+    assert "Uzbrojenie terenu" in compact
     assert "nie przebiegają linie wysokiego" in compact
     assert "nie ma linii linia" not in compact
     assert "https://mapy.geoportal.gov.pl/imap/Imgp_2.html?identifyParcel=140605_5.0041.26" not in compact
