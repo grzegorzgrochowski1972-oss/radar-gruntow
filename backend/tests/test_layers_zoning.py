@@ -7,7 +7,7 @@ from shapely.geometry import box
 
 from app.eziudp import parse_eziudp_html, parse_eziudp_json
 from app.flip import estimate_subdivision_for_zoning, flip_account
-from app.valuation import zone_valuation
+from app.valuation import built_up_or_urban, zone_valuation, zone_weighted_estimate
 from app.wms_proxy import (
     make_white_transparent,
     reproject_bbox,
@@ -245,7 +245,7 @@ def test_mixed_flip_needs_both_rates_and_never_invents_them():
     assert rcn_ready["ready"] is True
 
 
-def test_zone_valuation_needs_three_comparable_sales():
+def test_zone_valuation_needs_five_comparable_sales():
     deals = [
         {
             "date": "2026-01-01",
@@ -267,20 +267,68 @@ def test_zone_valuation_needs_three_comparable_sales():
     thin = zone_valuation(deals, area_m2=5000, today=date(2026, 12, 16))
     assert thin["ready"] is False
     assert thin["median_per_m2"] is None
+    for index, rate in enumerate((14, 16, 18), start=3):
+        deals.append(
+            {
+                "date": f"2026-0{index}-01",
+                "market": "wolnyRynek",
+                "kind": "nieruchomoscGruntowaNiezabudowana",
+                "share": "1/1",
+                "price_per_m2": rate,
+                "area_m2": 900,
+                "use": "gruntyRolne",
+                "distance_m": 100 * index,
+            }
+        )
+    ready = zone_valuation(deals, area_m2=1200, parcel_area_m2=1200, today=date(2026, 12, 16))
+    assert ready["ready"] is True
+    assert ready["median_per_m2"] == 14
+    assert ready["n"] == 5
+    assert ready["fallback"] == "strefa 0,3–3×"
+
+
+def test_zone_valuation_skips_built_up_and_falls_back_when_area_is_thin():
+    deals = []
+    for index in range(6):
+        deals.append(
+            {
+                "date": "2026-01-01",
+                "market": "wolnyRynek",
+                "kind": "nieruchomoscGruntowaNiezabudowana",
+                "share": "1/1",
+                "price_per_m2": 20 + index,
+                "area_m2": 800,
+                "use": "gruntyRolne",
+                "distance_m": 200 + index,
+            }
+        )
     deals.append(
         {
-            "date": "2026-03-01",
+            "date": "2026-02-01",
             "market": "wolnyRynek",
-            "kind": "nieruchomoscGruntowaNiezabudowana",
+            "kind": "nieruchomoscGruntowaZabudowana",
             "share": "1/1",
-            "price_per_m2": 14,
-            "area_m2": 900,
+            "price_per_m2": 400,
+            "area_m2": 5000,
+            "use": "gruntyZabudowaneIZurbanizowane",
+            "distance_m": 50,
         }
     )
-    ready = zone_valuation(deals, area_m2=5000, today=date(2026, 12, 16))
-    assert ready["ready"] is True
-    assert ready["median_per_m2"] == 12
-    assert ready["n"] == 3
+    assert built_up_or_urban(deals[-1]) is True
+    # 800 m² is outside 0,3–3× of 5 000 m² and outside 0,2–5×, so the zone filter falls back.
+    summary = zone_valuation(deals, area_m2=5000, parcel_area_m2=12000, today=date(2026, 12, 16))
+    assert summary["ready"] is True
+    assert summary["n"] == 6
+    assert summary["fallback"] == "bez filtra powierzchni"
+    assert summary["median_per_m2"] == 22.5
+    estimate = zone_weighted_estimate(
+        {"building_m2": 5000, "agricultural_m2": 5000},
+        {
+            "building": summary,
+            "agricultural": summary,
+        },
+    )
+    assert estimate["value_low"] <= estimate["value_median"] <= estimate["value_high"]
 
 
 def test_single_zone_flip_behavior_stays_when_no_split():
