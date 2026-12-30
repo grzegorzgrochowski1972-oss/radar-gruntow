@@ -80,6 +80,10 @@ ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS plan_code TEXT;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS paid_started_at TIMESTAMPTZ;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS paid_ends_at TIMESTAMPTZ;
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS promo_used BOOLEAN;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_username TEXT;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_display_name TEXT;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_profile_fetched_at TIMESTAMPTZ;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS telegram_test_sent_at TIMESTAMPTZ;
 
 -- Istniejący zapis bez etapu zostaje na trialu.
 UPDATE subscribers
@@ -292,6 +296,8 @@ CREATE TABLE IF NOT EXISTS market_watch (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE market_watch ADD COLUMN IF NOT EXISTS tender_alerts BOOLEAN NOT NULL DEFAULT TRUE;
+
 -- Jedna wysyłka na abonenta i kanoniczne ogłoszenie (także gdy oferta wraca z innego źródła).
 CREATE TABLE IF NOT EXISTS market_listing_alerts (
     id BIGSERIAL PRIMARY KEY,
@@ -471,6 +477,21 @@ CREATE TABLE IF NOT EXISTS inbound_listing_alerts (
 
 CREATE INDEX IF NOT EXISTS idx_inbound_listing_alerts_subscriber
     ON inbound_listing_alerts (subscriber_id, created_at DESC);
+
+-- Jedna wysyłka alertu o okazji z przetargu na abonenta i ogłoszenie.
+-- Pierwsze odświeżenie po wdrożeniu wysyła też okazje, które już są na liście.
+CREATE TABLE IF NOT EXISTS tender_alert_deliveries (
+    id BIGSERIAL PRIMARY KEY,
+    subscriber_id BIGINT NOT NULL REFERENCES subscribers (id) ON DELETE CASCADE,
+    tender_key TEXT NOT NULL,
+    telegram_sent_at TIMESTAMPTZ,
+    email_sent_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT tender_alert_deliveries_once UNIQUE (subscriber_id, tender_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_tender_alert_deliveries_subscriber
+    ON tender_alert_deliveries (subscriber_id, created_at DESC);
 
 -- Nowy cennik: okres rozliczeniowy, promocja Inwestor 49 zł, przypomnienie przed końcem.
 ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS billing_period TEXT;

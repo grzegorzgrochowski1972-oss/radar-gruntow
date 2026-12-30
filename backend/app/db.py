@@ -206,6 +206,7 @@ def latest_asking_input(teryt: str) -> dict | None:
 _SUBSCRIBER_COLUMNS = """
     id, email, discount_threshold_pct, area_label, filters,
     trial_started_at, trial_ends_at, telegram_chat_id,
+    telegram_username, telegram_display_name, telegram_profile_fetched_at, telegram_test_sent_at,
     plan_code, paid_started_at, paid_ends_at, promo_used,
     billing_period, inwestor_promo_used, renewal_reminded_at,
     user_id, created_at, updated_at
@@ -413,8 +414,11 @@ def create_link_code(subscriber_id: int, code_hash: str, expires_at) -> None:
         conn.commit()
 
 
-def consume_link_code(code_hash: str, chat_id: int, now) -> dict:
+def consume_link_code(code_hash: str, chat_id: int, now, profile: dict | None = None) -> dict:
     ensure_db()
+    profile = profile or {}
+    username = (profile.get("username") or None)
+    display_name = (profile.get("display_name") or None)
     with connect() as conn:
         row = conn.execute(
             """
@@ -438,7 +442,12 @@ def consume_link_code(code_hash: str, chat_id: int, now) -> dict:
         conn.execute(
             """
             UPDATE subscribers
-            SET telegram_chat_id = NULL, telegram_linked_at = NULL
+            SET telegram_chat_id = NULL,
+                telegram_linked_at = NULL,
+                telegram_username = NULL,
+                telegram_display_name = NULL,
+                telegram_profile_fetched_at = NULL,
+                telegram_test_sent_at = NULL
             WHERE telegram_chat_id = %s AND id <> %s
             """,
             (chat_id, row["subscriber_id"]),
@@ -446,10 +455,16 @@ def consume_link_code(code_hash: str, chat_id: int, now) -> dict:
         conn.execute(
             """
             UPDATE subscribers
-            SET telegram_chat_id = %s, telegram_linked_at = %s, updated_at = NOW()
+            SET telegram_chat_id = %s,
+                telegram_linked_at = %s,
+                telegram_username = %s,
+                telegram_display_name = %s,
+                telegram_profile_fetched_at = %s,
+                telegram_test_sent_at = NULL,
+                updated_at = NOW()
             WHERE id = %s
             """,
-            (chat_id, now, row["subscriber_id"]),
+            (chat_id, now, username, display_name, now, row["subscriber_id"]),
         )
         conn.execute(
             """
@@ -461,6 +476,57 @@ def consume_link_code(code_hash: str, chat_id: int, now) -> dict:
         )
         conn.commit()
     return {"ok": True, "subscriber_id": row["subscriber_id"]}
+
+
+def save_telegram_profile(subscriber_id: int, *, username: str | None, display_name: str | None, fetched_at) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE subscribers
+            SET telegram_username = %s,
+                telegram_display_name = %s,
+                telegram_profile_fetched_at = %s,
+                updated_at = NOW()
+            WHERE id = %s
+            """,
+            (username, display_name, fetched_at, subscriber_id),
+        )
+        conn.commit()
+
+
+def unlink_telegram(subscriber_id: int) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE subscribers
+            SET telegram_chat_id = NULL,
+                telegram_linked_at = NULL,
+                telegram_username = NULL,
+                telegram_display_name = NULL,
+                telegram_profile_fetched_at = NULL,
+                telegram_test_sent_at = NULL,
+                updated_at = NOW()
+            WHERE id = %s
+            """,
+            (subscriber_id,),
+        )
+        conn.commit()
+
+
+def mark_telegram_test_sent(subscriber_id: int, sent_at) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE subscribers
+            SET telegram_test_sent_at = %s, updated_at = NOW()
+            WHERE id = %s
+            """,
+            (sent_at, subscriber_id),
+        )
+        conn.commit()
 
 
 _ACTIVE_ALERT_SQL = """
@@ -768,6 +834,10 @@ def _subscriber_dict(row: dict, *, inserted: bool) -> dict:
         "trial_started_at": row["trial_started_at"],
         "trial_ends_at": row["trial_ends_at"],
         "telegram_chat_id": None if row["telegram_chat_id"] is None else int(row["telegram_chat_id"]),
+        "telegram_username": row.get("telegram_username"),
+        "telegram_display_name": row.get("telegram_display_name"),
+        "telegram_profile_fetched_at": row.get("telegram_profile_fetched_at"),
+        "telegram_test_sent_at": row.get("telegram_test_sent_at"),
         "plan_code": plan_code or "trial",
         "paid_started_at": row.get("paid_started_at"),
         "paid_ends_at": row.get("paid_ends_at"),
@@ -1569,7 +1639,7 @@ def get_market_watch(subscriber_id: int) -> dict | None:
     with connect() as conn:
         row = conn.execute(
             """
-            SELECT subscriber_id, auto_alerts, areas, min_price_pln, max_price_pln,
+            SELECT subscriber_id, auto_alerts, tender_alerts, areas, min_price_pln, max_price_pln,
                    min_area_m2, max_area_m2, updated_at
             FROM market_watch
             WHERE subscriber_id = %s
@@ -1585,6 +1655,7 @@ def get_market_watch(subscriber_id: int) -> dict | None:
     return {
         "subscriber_id": row["subscriber_id"],
         "auto_alerts": bool(row["auto_alerts"]),
+        "tender_alerts": True if row.get("tender_alerts") is None else bool(row.get("tender_alerts")),
         "areas": list(areas or []),
         "min_price_pln": _num(row["min_price_pln"]),
         "max_price_pln": _num(row["max_price_pln"]),
@@ -1601,12 +1672,13 @@ def save_market_watch(subscriber_id: int, watch: dict) -> dict:
         conn.execute(
             """
             INSERT INTO market_watch (
-                subscriber_id, auto_alerts, areas, min_price_pln, max_price_pln,
+                subscriber_id, auto_alerts, tender_alerts, areas, min_price_pln, max_price_pln,
                 min_area_m2, max_area_m2, updated_at
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, NOW())
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())
             ON CONFLICT (subscriber_id) DO UPDATE SET
                 auto_alerts = EXCLUDED.auto_alerts,
+                tender_alerts = EXCLUDED.tender_alerts,
                 areas = EXCLUDED.areas,
                 min_price_pln = EXCLUDED.min_price_pln,
                 max_price_pln = EXCLUDED.max_price_pln,
@@ -1617,6 +1689,7 @@ def save_market_watch(subscriber_id: int, watch: dict) -> dict:
             (
                 subscriber_id,
                 bool(watch.get("auto_alerts", True)),
+                bool(watch.get("tender_alerts", True)),
                 Json(areas),
                 watch.get("min_price_pln"),
                 watch.get("max_price_pln"),
@@ -1639,7 +1712,7 @@ def list_market_alert_candidates() -> list[dict]:
                 s.id, s.email, s.discount_threshold_pct, s.telegram_chat_id, s.area_label,
                 s.plan_code, s.trial_started_at, s.trial_ends_at, s.paid_started_at, s.paid_ends_at,
                 s.promo_used, s.inwestor_promo_used, s.billing_period,
-                w.auto_alerts, w.areas, w.min_price_pln, w.max_price_pln, w.min_area_m2, w.max_area_m2
+                w.auto_alerts, w.tender_alerts, w.areas, w.min_price_pln, w.max_price_pln, w.min_area_m2, w.max_area_m2
             FROM subscribers s
             LEFT JOIN market_watch w ON w.subscriber_id = s.id
             WHERE (
@@ -1664,6 +1737,7 @@ def list_market_alert_candidates() -> list[dict]:
             import json
             areas = json.loads(areas)
         auto_alerts = True if row.get("auto_alerts") is None else bool(row.get("auto_alerts"))
+        tender_alerts = True if row.get("tender_alerts") is None else bool(row.get("tender_alerts"))
         result.append(
             {
                 "id": row["id"],
@@ -1681,8 +1755,10 @@ def list_market_alert_candidates() -> list[dict]:
                 "inwestor_promo_used": bool(row.get("inwestor_promo_used") or row.get("promo_used")),
                 "billing_period": row.get("billing_period") or "month",
                 "auto_alerts": auto_alerts,
+                "tender_alerts": tender_alerts,
                 "watch": {
                     "auto_alerts": auto_alerts,
+                    "tender_alerts": tender_alerts,
                     "areas": list(areas or []),
                     "min_price_pln": _num(row.get("min_price_pln")),
                     "max_price_pln": _num(row.get("max_price_pln")),
@@ -1729,6 +1805,52 @@ def release_market_alert(claim_id: int) -> None:
     with connect() as conn:
         conn.execute(
             "DELETE FROM market_listing_alerts WHERE id = %s AND sent_at IS NULL",
+            (claim_id,),
+        )
+        conn.commit()
+
+
+def claim_tender_alert(subscriber_id: int, tender_key: str) -> int | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO tender_alert_deliveries (subscriber_id, tender_key)
+            VALUES (%s, %s)
+            ON CONFLICT (subscriber_id, tender_key) DO NOTHING
+            RETURNING id
+            """,
+            (subscriber_id, tender_key),
+        ).fetchone()
+        conn.commit()
+    return None if row is None else int(row["id"])
+
+
+def mark_tender_alert_sent(claim_id: int, *, telegram: bool, email: bool) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE tender_alert_deliveries
+            SET telegram_sent_at = CASE WHEN %s THEN NOW() ELSE telegram_sent_at END,
+                email_sent_at = CASE WHEN %s THEN NOW() ELSE email_sent_at END
+            WHERE id = %s
+            """,
+            (telegram, email, claim_id),
+        )
+        conn.commit()
+
+
+def release_tender_alert(claim_id: int) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            DELETE FROM tender_alert_deliveries
+            WHERE id = %s
+              AND telegram_sent_at IS NULL
+              AND email_sent_at IS NULL
+            """,
             (claim_id,),
         )
         conn.commit()

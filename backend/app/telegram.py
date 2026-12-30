@@ -139,6 +139,10 @@ class TelegramClient:
     def get_me(self) -> dict:
         return self._call("getMe", timeout=5)
 
+    def get_chat(self, chat_id: int) -> dict:
+        result = self._call("getChat", json={"chat_id": chat_id}, timeout=8)
+        return result if isinstance(result, dict) else {}
+
     def send_message(self, chat_id: int, text: str) -> dict:
         return self._call("sendMessage", json={"chat_id": chat_id, "text": text})
 
@@ -216,7 +220,12 @@ def handle_update(update: dict, client: TelegramClient | None = None) -> None:
             "Aby powiązać ten czat, otwórz link z Ar — Radar gruntów i naciśnij Start. Kod jest jednorazowy.",
         )
         return
-    result = consume_link_code(hash_secret(payload), int(chat_id), datetime.now(timezone.utc))
+    result = consume_link_code(
+        hash_secret(payload),
+        int(chat_id),
+        datetime.now(timezone.utc),
+        profile=telegram_profile_from_message(message),
+    )
     if result.get("ok"):
         _reply(
             client,
@@ -283,6 +292,57 @@ def _reply(client: TelegramClient | None, chat_id: int, text: str) -> None:
         client.send_message(chat_id, text)
     except TelegramError:
         log.warning("Nie udało się wysłać odpowiedzi bota.")
+
+
+def telegram_profile_from_message(message: dict | None) -> dict:
+    payload = message or {}
+    person = payload.get("from") or payload.get("chat") or {}
+    return telegram_profile_from_chat(person)
+
+
+def telegram_profile_from_chat(chat: dict | None) -> dict:
+    person = chat or {}
+    first = str(person.get("first_name") or "").strip()
+    last = str(person.get("last_name") or "").strip()
+    username = _clean_username(str(person.get("username") or ""))
+    display = " ".join(part for part in (first, last) if part) or None
+    return {"username": username, "display_name": display}
+
+
+def telegram_account_label(display_name: str | None, username: str | None) -> str | None:
+    name = (display_name or "").strip()
+    user = _clean_username(username or "")
+    if name and user:
+        return f"{name} (@{user})"
+    if name:
+        return name
+    if user:
+        return f"@{user}"
+    return None
+
+
+def fetch_linked_chat_profile(chat_id: int, client: TelegramClient | None = None) -> dict:
+    """Jednorazowy odczyt profilu już powiązanego czatu. Nie woła getUpdates."""
+    if not telegram_configured() and client is None:
+        return {"username": None, "display_name": None}
+    owns_client = client is None
+    api = client or TelegramClient(bot_token())
+    try:
+        chat = api.get_chat(int(chat_id))
+        return telegram_profile_from_chat(chat)
+    except TelegramError:
+        log.warning("Nie udało się odczytać profilu powiązanego czatu Telegram.")
+        return {"username": None, "display_name": None}
+    finally:
+        if owns_client:
+            api.close()
+
+
+TEST_MESSAGE = (
+    "Wiadomość testowa z Ar — Radar gruntów. "
+    "Powiązanie Telegrama działa. Alerty o okazjach wychodzą na ten czat przy aktywnym abonamencie."
+)
+TEST_COOLDOWN_SECONDS = 60
 
 
 def _clean_username(value: str) -> str | None:

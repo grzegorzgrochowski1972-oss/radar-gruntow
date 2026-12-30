@@ -221,6 +221,12 @@ def refresh_tenders(*, wait: bool = True) -> dict:
         snapshot = _collect()
         with _lock:
             _snapshot = snapshot
+        try:
+            from app.tender_notify import notify_tender_opportunities
+
+            notify_tender_opportunities(snapshot.get("items") or [])
+        except Exception as exc:
+            log.warning("Alerty okazji z przetargów nie wyszły: %s", exc)
         return snapshot
     finally:
         with _lock:

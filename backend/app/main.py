@@ -91,6 +91,9 @@ from app.db import (
     init_db,
     latest_asking_input,
     link_subscriber_user,
+    mark_telegram_test_sent,
+    save_telegram_profile,
+    unlink_telegram,
     list_parcels,
     list_market_listings,
     list_parcel_reports,
@@ -120,14 +123,19 @@ from app.listings import (
 )
 from app.identity import hash_secret, new_access_token
 from datetime import datetime, timezone
-from app.notify import notify_saved_asking_price
+from app.notify import deliver, notify_saved_asking_price
 from app.telegram import (
+    TEST_COOLDOWN_SECONDS,
+    TEST_MESSAGE,
+    TelegramError,
     bot_username,
     deep_link,
+    fetch_linked_chat_profile,
     link_expiry,
     link_instruction,
     new_link_code,
     start_polling,
+    telegram_account_label,
     telegram_configured,
 )
 from app.plans import (
@@ -288,6 +296,7 @@ class ListingApplyIn(BaseModel):
 
 class MarketWatchIn(BaseModel):
     auto_alerts: bool = True
+    tender_alerts: bool = True
     areas: list[str] | None = None
     min_price_pln: float | None = Field(default=None, ge=0, le=1_000_000_000_000)
     max_price_pln: float | None = Field(default=None, ge=0, le=1_000_000_000_000)
@@ -832,6 +841,48 @@ def telegram_public_status():
     }
 
 
+@app.post("/api/telegram/test")
+def telegram_test(request: Request, authorization: str | None = Header(default=None)):
+    saved = _subscriber_from_request(request, authorization)
+    if not telegram_configured():
+        raise HTTPException(status_code=503, detail="Telegram nie jest jeszcze podłączony.")
+    chat_id = saved.get("telegram_chat_id")
+    if chat_id is None:
+        raise HTTPException(status_code=400, detail="Najpierw powiąż czat Telegram.")
+    last = saved.get("telegram_test_sent_at")
+    now = datetime.now(timezone.utc)
+    if last is not None:
+        stamp = last if getattr(last, "tzinfo", None) else last.replace(tzinfo=timezone.utc)
+        waited = (now - stamp).total_seconds()
+        if waited < TEST_COOLDOWN_SECONDS:
+            raise HTTPException(
+                status_code=429,
+                detail="Wiadomość testowa została już wysłana. Kolejną można wysłać za chwilę.",
+            )
+    try:
+        deliver(int(chat_id), TEST_MESSAGE)
+        mark_telegram_test_sent(saved["id"], now)
+    except TelegramError as exc:
+        raise HTTPException(status_code=502, detail="Nie udało się wysłać wiadomości testowej.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Nie udało się wysłać wiadomości testowej.") from exc
+    return {"ok": True, "message": "Wiadomość testowa została wysłana na powiązany czat."}
+
+
+@app.post("/api/telegram/unlink")
+def telegram_unlink(request: Request, authorization: str | None = Header(default=None)):
+    saved = _subscriber_from_request(request, authorization)
+    try:
+        unlink_telegram(saved["id"])
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return {
+        "ok": True,
+        "linked": False,
+        "message": "Telegram został odłączony od tego zapisu.",
+    }
+
+
 @app.post("/api/telegram/link")
 def telegram_link(request: Request, authorization: str | None = Header(default=None)):
     saved = _subscriber_from_request(request, authorization)
@@ -1174,6 +1225,7 @@ def market_watch_put(
     _enforce_gmina_limit(saved, extra_areas=areas)
     watch = {
         "auto_alerts": bool(body.auto_alerts),
+        "tender_alerts": bool(body.tender_alerts),
         "areas": areas,
         "min_price_pln": body.min_price_pln,
         "max_price_pln": body.max_price_pln,
@@ -1954,12 +2006,50 @@ def _hide_tender_okazje(payload: dict) -> dict:
     return hidden
 
 
+def _ensure_telegram_profile(saved: dict) -> dict:
+    if saved.get("telegram_chat_id") is None:
+        return saved
+    if saved.get("telegram_profile_fetched_at") is not None:
+        return saved
+    if not telegram_configured():
+        return saved
+    profile = fetch_linked_chat_profile(int(saved["telegram_chat_id"]))
+    now = datetime.now(timezone.utc)
+    try:
+        save_telegram_profile(
+            saved["id"],
+            username=profile.get("username"),
+            display_name=profile.get("display_name"),
+            fetched_at=now,
+        )
+    except Exception:
+        log.warning("Nie zapisano profilu powiązanego czatu Telegram.")
+        return saved
+    updated = dict(saved)
+    updated["telegram_username"] = profile.get("username")
+    updated["telegram_display_name"] = profile.get("display_name")
+    updated["telegram_profile_fetched_at"] = now
+    return updated
+
+
 def _telegram_view(saved: dict) -> dict:
     configured = telegram_configured()
+    saved = _ensure_telegram_profile(saved) if saved.get("telegram_chat_id") is not None else saved
     linked = saved.get("telegram_chat_id") is not None
-    view = {"configured": configured, "linked": linked}
+    username = saved.get("telegram_username")
+    display_name = saved.get("telegram_display_name")
+    account = telegram_account_label(display_name, username)
+    view = {
+        "configured": configured,
+        "linked": linked,
+        "username": username,
+        "display_name": display_name,
+        "account_label": account,
+    }
     if not configured:
         view["message"] = "Telegram nie jest jeszcze podłączony."
+    elif linked and account:
+        view["message"] = f"Powiązane konto Telegram: {account}"
     elif linked:
         view["message"] = "Telegram jest powiązany z tym zapisem."
     else:

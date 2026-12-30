@@ -125,6 +125,7 @@
           <form id="market-watch-form" class="market-watch-form">
             <h3>Alerty ogłoszeń z rynku</h3>
             <label class="toggle"><input type="checkbox" id="market-auto-alerts" checked /> Automatyczne alerty o nowych ogłoszeniach z rynku</label>
+            <label class="toggle"><input type="checkbox" id="market-tender-alerts" checked /> Alerty o okazjach z przetargów</label>
             <label class="field">Obserwowane gminy albo powiaty<input id="market-areas" maxlength="400" placeholder="np. Grójec, powiat piaseczyński" /></label>
             <div class="pair">
               <label class="field">Cena od<input id="market-min-price" inputmode="decimal" /></label>
@@ -134,7 +135,7 @@
               <label class="field">Powierzchnia od m²<input id="market-min-area" inputmode="decimal" /></label>
               <label class="field">Powierzchnia do m²<input id="market-max-area" inputmode="decimal" /></label>
             </div>
-            <p class="note">Próg rabatu jest ten sam co przy abonamencie. Pusty obszar bierze zapisany obszar konta. Alerty wychodzą na Telegram, gdy czat jest powiązany, oraz na e-mail konta.</p>
+            <p class="note">Próg rabatu jest ten sam co przy abonamencie. Pusty obszar bierze zapisany obszar konta. Alerty o ogłoszeniach z rynku i o okazjach z przetargów wychodzą na Telegram, gdy czat jest powiązany, oraz na e-mail konta. Pozycje ze strażnikiem „wymaga sprawdzenia” nie są wysyłane.</p>
             <button type="submit" class="filterbtn">Zapisz obserwację rynku</button>
             <p id="market-watch-status" class="note" hidden></p>
           </form>

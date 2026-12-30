@@ -12,3 +12,28 @@ os.environ["PLAN_MONITOR_BACKGROUND"] = "0"
 os.environ["RENEWAL_REMINDERS"] = "0"
 os.environ.pop("TELEGRAM_BOT_TOKEN", None)
 os.environ.pop("TELEGRAM_BOT_USERNAME", None)
+
+
+def pytest_sessionstart(session):
+    """Czyści powiązania Telegrama z poprzednich przebiegów testów."""
+    try:
+        from app.db import connect, init_db
+
+        init_db()
+        with connect() as conn:
+            conn.execute(
+                """
+                UPDATE subscribers
+                SET telegram_chat_id = NULL,
+                    telegram_linked_at = NULL,
+                    telegram_username = NULL,
+                    telegram_display_name = NULL,
+                    telegram_profile_fetched_at = NULL,
+                    telegram_test_sent_at = NULL
+                WHERE email LIKE %s
+                """,
+                ("%@example.com",),
+            )
+            conn.commit()
+    except Exception:
+        pass
