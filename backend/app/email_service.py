@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx
 
+from app.brand import email_brand_header
 from app.config import email_from, public_base_url, resend_api_key
 
 log = logging.getLogger(__name__)
@@ -177,7 +178,7 @@ def send_welcome_email(to: str) -> dict[str, Any]:
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
+      {email_brand_header()}
       <h1 style="font-size:20px;margin:0 0 12px">Konto zostało utworzone</h1>
       <p>Uruchomiono 7-dniowy bezpłatny okres próbny (0 zł, bez podawania karty).
       W tym czasie dostępne są prześwietlenia działek i alerty Telegram.</p>
@@ -223,7 +224,7 @@ def send_payment_confirmation_email(
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
+      {email_brand_header()}
       <h1 style="font-size:20px;margin:0 0 12px">Płatność została potwierdzona</h1>
       <p>Kwota: <strong>{amount_pln} zł</strong>.</p>
       <p>{"Raport PDF działki jest dostępny w koncie." if product_code == "report_pdf" else f"Dostęp został przedłużony{f' (do {until_label})' if until_label else ''}."}</p>
@@ -264,7 +265,7 @@ def send_market_listing_email(to: str, item: dict[str, Any]) -> dict[str, Any]:
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
+      {email_brand_header()}
       <h1 style="font-size:20px;margin:0 0 12px">Nowe ogłoszenie działki</h1>
       <p>Pojawiło się ogłoszenie, które spełnia zapisany próg rabatu.</p>
       <p><strong>{_escape(title)}</strong></p>
@@ -343,7 +344,7 @@ def send_tender_opportunity_email(to: str, item: dict[str, Any]) -> dict[str, An
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
+      {email_brand_header()}
       <h1 style="font-size:20px;margin:0 0 12px">Okazja z przetargu</h1>
       <p>Na liście przetargów jest pozycja, która spełnia zapisany próg rabatu.</p>
       <p><strong>{_escape(title)}</strong></p>
@@ -386,7 +387,7 @@ def send_inbound_listing_email(to: str, item: dict[str, Any]) -> dict[str, Any]:
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
+      {email_brand_header()}
       <h1 style="font-size:20px;margin:0 0 12px">Okazja z powiadomienia e-mail</h1>
       <p>Z przekazanego alertu wyodrębniono ogłoszenie, które spełnia zapisany próg rabatu.</p>
       <p><strong>{_escape(title)}</strong></p>
@@ -423,7 +424,7 @@ def send_renewal_reminder_email(
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
+      {email_brand_header()}
       <h1 style="font-size:20px;margin:0 0 12px">Opłacony okres wkrótce się kończy</h1>
       <p>Opłacony okres planu {plan_name} wkrótce się kończy{f" ({until_label})" if until_label else ""}.</p>
       <p>Płatność nie odnawia się automatycznie.</p>
@@ -452,7 +453,7 @@ def send_invoice_email(
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
+      {email_brand_header()}
       <h1 style="font-size:20px;margin:0 0 12px">Faktura została wystawiona</h1>
       <p>Numer: <strong>{_escape(str(number_label))}</strong><br/>
       Kwota brutto: <strong>{amount_label} zł</strong></p>
@@ -475,7 +476,7 @@ def send_password_reset_email(to: str, token: str) -> dict[str, Any]:
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
+      {email_brand_header()}
       <h1 style="font-size:20px;margin:0 0 12px">Link do zmiany hasła</h1>
       <p>Otrzymano prośbę o zmianę hasła. Link jest ważny przez 60 minut.</p>
       <p><a href="{link}" style="color:#0D5C5C">Ustaw nowe hasło</a></p>

@@ -25,8 +25,8 @@ def test_homepage_uses_ar_brand_and_svg_logo():
     assert "<title>Radar Gruntów: analiza działek, MPZP i RCN</title>" in html
     assert 'rel="icon"' in html
     assert 'type="image/svg+xml"' in html
-    assert 'href="/static/ar-logo.svg"' in html
-    assert 'src="/static/ar-logo.svg"' in html
+    assert 'href="/static/ar-logo.svg?v=' in html
+    assert 'src="/static/ar-logo.svg?v=' in html
     assert ">RG<" not in html
     assert "<h1>Radar Gruntów</h1>" in html
     assert "Analiza działek z mapą, planami i cenami" in html
@@ -35,7 +35,8 @@ def test_homepage_uses_ar_brand_and_svg_logo():
     assert logo.status_code == 200
     assert "svg" in logo.headers.get("content-type", "")
     assert "#0D5C5C" in logo.text
-    assert "#2EE6B8" in logo.text
+    assert "M17 37.5A9.5 9.5 0 0 1 26.5 47" in logo.text
+    assert "#2EE6B8" not in logo.text
 
 
 def test_homepage_search_hint_sits_under_search_not_over_map():

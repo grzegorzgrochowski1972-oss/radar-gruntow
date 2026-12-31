@@ -135,7 +135,7 @@ def render_public_page(
 <body>
   <header class="top">
     <a class="brand" href="/">
-      <img src="/static/ar-logo.svg" width="32" height="32" alt="Znak Ar" />
+      <img src="/static/ar-logo.svg" width="32" height="32" alt="Znak Radar Gruntów" />
       <div>
         <strong>{escape(SITE_NAME)}</strong>
         <span>{escape(SITE_TAGLINE)}</span>

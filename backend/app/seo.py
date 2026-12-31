@@ -375,7 +375,26 @@ def graph_json_ld(nodes: list[dict[str, Any]]) -> str:
 
 def asset_version() -> str:
     digest = hashlib.sha256()
-    for name in ("app.css", "app.js", "pwa.js", "pages.css", "sw.js"):
+    for name in (
+        "app.css",
+        "app.js",
+        "pwa.js",
+        "pages.css",
+        "sw.js",
+        "ar-logo.svg",
+        "favicon.ico",
+        "favicon-16.png",
+        "favicon-32.png",
+        "favicon-48.png",
+        "apple-touch-icon.png",
+        "icon-192.png",
+        "icon-512.png",
+        "icon-maskable-192.png",
+        "icon-maskable-512.png",
+        "og-image.png",
+        "screenshot-wide.png",
+        "screenshot-narrow.png",
+    ):
         path = STATIC_DIR / name
         digest.update(path.read_bytes() if path.exists() else name.encode("utf-8"))
     return digest.hexdigest()[:12]
@@ -383,7 +402,16 @@ def asset_version() -> str:
 
 def apply_asset_version(html: str) -> str:
     version = asset_version()
-    for path in ("/static/app.css", "/static/app.js", "/static/pwa.js", "/static/pages.css"):
+    for path in (
+        "/static/app.css",
+        "/static/app.js",
+        "/static/pwa.js",
+        "/static/pages.css",
+        "/static/ar-logo.svg",
+        "/static/favicon-32.png",
+        "/static/apple-touch-icon.png",
+        "/favicon.ico",
+    ):
         html = html.replace(f'"{path}"', f'"{path}?v={version}"')
         html = html.replace(f"'{path}'", f"'{path}?v={version}'")
     return html
@@ -570,6 +598,7 @@ Przykładowy plik PDF nie jest publikowany, dopóki właściciel serwisu go nie 
 
 
 def manifest_json() -> dict[str, Any]:
+    version = asset_version()
     return {
         "name": SITE_NAME,
         "short_name": SITE_NAME,
@@ -582,10 +611,10 @@ def manifest_json() -> dict[str, Any]:
         "background_color": "#f3f5f7",
         "theme_color": "#0D5C5C",
         "icons": [
-            {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-            {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-            {"src": "/static/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
-            {"src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+            {"src": f"/static/icon-192.png?v={version}", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": f"/static/icon-512.png?v={version}", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": f"/static/icon-maskable-192.png?v={version}", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+            {"src": f"/static/icon-maskable-512.png?v={version}", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
         "screenshots": [
             {
@@ -608,13 +637,13 @@ def manifest_json() -> dict[str, Any]:
                 "name": "Mapa",
                 "short_name": "Mapa",
                 "url": "/?source=pwa",
-                "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"}],
+                "icons": [{"src": f"/static/icon-192.png?v={version}", "sizes": "192x192", "type": "image/png"}],
             },
             {
                 "name": "Panel",
                 "short_name": "Panel",
                 "url": "/?panel=konto",
-                "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"}],
+                "icons": [{"src": f"/static/icon-192.png?v={version}", "sizes": "192x192", "type": "image/png"}],
             },
         ],
     }

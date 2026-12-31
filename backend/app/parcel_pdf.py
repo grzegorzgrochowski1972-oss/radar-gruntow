@@ -795,8 +795,20 @@ def _draw_page(canvas, doc, report: dict, generated: datetime) -> None:
     canvas.setFillColor(_BRAND)
     canvas.rect(0, height - 12 * mm, width, 12 * mm, fill=1, stroke=0)
     canvas.setFillColor(colors.white)
+    logo_path = Path(__file__).resolve().parent / "static" / "icon-192.png"
+    logo_size = 8 * mm
+    if logo_path.exists():
+        canvas.drawImage(
+            str(logo_path),
+            16 * mm,
+            height - 10.1 * mm,
+            logo_size,
+            logo_size,
+            mask="auto",
+            preserveAspectRatio=True,
+        )
     canvas.setFont(_FONT_BOLD, 10)
-    canvas.drawString(16 * mm, height - 7.6 * mm, "Radar Gruntów")
+    canvas.drawString(16 * mm + logo_size + 2.4 * mm, height - 7.6 * mm, "Radar Gruntów")
     canvas.setFont(_FONT, 8)
     canvas.drawRightString(width - 16 * mm, height - 7.6 * mm, "Raport PDF działki")
 
