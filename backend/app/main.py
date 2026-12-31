@@ -20,7 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.analyze import AnalysisError, lookup, summary_from_report
 from app.eziudp import gmina_teryt_from_parcel
-from app.flip import flip_account, verdict_for_price
+from app.flip import flip_account, refresh_verdict_wording, verdict_for_price
 from app.services import client, fetch_parcel
 from app.wms_proxy import map_layers_for_gmina, render_tile
 from app.auth import (
@@ -1893,6 +1893,9 @@ def _saved_parcel(teryt: str) -> dict:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
     if report is None:
         raise HTTPException(status_code=404, detail="Tej działki nie ma jeszcze w bazie prześwietleń.")
+    if isinstance(report.get("verdict"), dict):
+        report = dict(report)
+        report["verdict"] = refresh_verdict_wording(report["verdict"])
     return report
 
 

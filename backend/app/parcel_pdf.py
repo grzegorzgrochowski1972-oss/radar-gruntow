@@ -42,6 +42,7 @@ from app.config import (
     ULDK_URL,
     public_base_url,
 )
+from app.flip import refresh_verdict_wording
 from app.parcel_map import render_parcel_map_with_meta
 from app.valuation import DISCLAIMER
 
@@ -464,7 +465,8 @@ def _zone_intersects(zone: dict) -> bool:
 
 def _verdict_section(report: dict, styles: dict) -> list:
     verdict = report.get("verdict") or {}
-    label = verdict.get("label") or verdict.get("summary") or "brak danych"
+    refreshed = refresh_verdict_wording(verdict) or {}
+    label = refreshed.get("label") or verdict.get("summary") or "brak danych"
     reason = _rewrite_verdict(verdict.get("reason") or verdict.get("detail") or "", report)
     block = [Paragraph("Werdykt", styles["h2"]), Paragraph(escape(str(label)), styles["verdict"])]
     if reason:
@@ -1109,7 +1111,7 @@ def _humanize(text: str) -> str:
 
 
 def _rewrite_verdict(reason: str, report: dict) -> str:
-    text = str(reason or "")
+    text = str((refresh_verdict_wording({"reason": reason}) or {}).get("reason") or "")
     asking = report.get("asking") or {}
     if asking.get("asking_price_pln") or report.get("asking_price_pln"):
         text = text.replace(

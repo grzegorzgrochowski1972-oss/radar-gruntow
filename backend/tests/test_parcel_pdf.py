@@ -175,7 +175,7 @@ def _sample_report(**overrides) -> dict:
             "note": "Sklasyfikowano transakcje RCN względem stref.",
         },
         "verdict": {
-            "label": "nadaje się pod podział",
+            "label": "Nadaje się do podziału",
             "reason": (
                 "Kształt mieści orientacyjnie 4 działki, jest styk z drogą i nie widać gleby I–III, "
                 "strefy zalewowej ani Natury 2000. Punkt środkowy jest w obszarze uzupełnienia zabudowy."
@@ -274,7 +274,7 @@ def test_pdf_keeps_polish_letters_disclaimer_and_verdict_reason():
     assert font_covers_polish(regular)
     assert font_covers_polish(bold)
     assert "Zakrzewska Wola" in text
-    assert "nadaje się pod podział" in text
+    assert "Nadaje się do podziału" in text
     assert "Kształt mieści orientacyjnie 4 działki" in text
     assert "operat szacunkowy" in text
     assert DISCLAIMER[:40] in text.replace("\n", " ")
