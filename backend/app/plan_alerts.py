@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import logging
 
+from app.brand import email_brand_header
 from app.config import public_base_url
 from app.email_service import send_email
 from app.notify import deliver
@@ -65,7 +66,7 @@ def alert_email_html(event: dict, impacts: list[dict] | None = None) -> str:
     body = "<br>".join(html.escape(line) if line else "<br>" for line in text.splitlines())
     return f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
+      {email_brand_header()}
       <h1 style="font-size:20px;margin:0 0 12px">Zmiana planu miejscowego albo planu ogólnego</h1>
       <p>{body}</p>
     </div>

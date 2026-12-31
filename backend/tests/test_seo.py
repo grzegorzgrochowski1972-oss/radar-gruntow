@@ -28,7 +28,7 @@ def test_homepage_exposes_seo_and_social_preview_tags():
     assert f'<meta name="description" content="{SEO_DESCRIPTION}" />' in html
     assert '<link rel="canonical" href="https://radargruntow.pl/" />' in html
     assert 'rel="icon"' in html
-    assert 'href="/static/ar-logo.svg"' in html
+    assert 'href="/static/ar-logo.svg?v=' in html
     assert 'property="og:type" content="website"' in html
     assert 'property="og:locale" content="pl_PL"' in html
     assert 'property="og:site_name" content="Radar Gruntów"' in html
@@ -60,7 +60,10 @@ def test_favicon_and_og_image_are_served():
     assert logo.status_code == 200
     assert "svg" in logo.headers.get("content-type", "")
     assert "#0D5C5C" in logo.text
-    assert "#2EE6B8" in logo.text
+    assert "M17 37.5A9.5 9.5 0 0 1 26.5 47" in logo.text
+    assert "Znak Radar Gruntów" in logo.text
+    assert "#2EE6B8" not in logo.text
+    assert "28.8 17.8" not in logo.text
 
     image = client.get("/static/og-image.png")
     assert image.status_code == 200

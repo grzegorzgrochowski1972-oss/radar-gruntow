@@ -8,6 +8,7 @@ from datetime import date, datetime
 from html import escape
 from typing import Any
 
+from app.brand import email_brand_header
 from app.config import legal_settings, public_base_url
 from app.email_service import send_email, send_email_batch
 from app.newsletter import list_unsubscribe_headers, unsubscribe_url
@@ -67,7 +68,7 @@ def render_issue_html(content: dict[str, Any], *, unsubscribe: str, panel_url: s
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #e6e9ee;border-radius:16px">
           <tr>
             <td style="padding:22px 22px 8px">
-              <p style="margin:0;color:#0D5C5C;font-weight:800;font-size:20px">Radar Gruntów</p>
+              {email_brand_header()}
               <h1 style="margin:10px 0 0;font-size:22px;line-height:1.3">Cotygodniowy newsletter o gruntach</h1>
               <p style="margin:8px 0 0;color:#667085;font-size:14px">Wydanie {escape(content.get("week_key") or "")}. Informacje pochodzą z podlinkowanych źródeł publicznych.</p>
             </td>
@@ -144,7 +145,7 @@ def render_owner_preview(issue: dict[str, Any], approve: str, reject: str) -> tu
     preview_html = issue.get("html") or ""
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700">Radar Gruntów</p>
+      {email_brand_header()}
       <h1 style="font-size:20px">Podgląd wydania newslettera</h1>
       <p>Pierwsze wydania wymagają zatwierdzenia przed wysyłką do osób zapisanych. Linki są ważne do wygaśnięcia szkicu.</p>
       <p>

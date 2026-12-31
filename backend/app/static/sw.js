@@ -12,9 +12,10 @@ const SHELL_URLS = [
   `/static/app.css?v=${ASSET_VERSION}`,
   `/static/app.js?v=${ASSET_VERSION}`,
   `/static/pwa.js?v=${ASSET_VERSION}`,
-  "/static/ar-logo.svg",
-  "/static/icon-192.png",
-  "/static/icon-512.png",
+  `/static/ar-logo.svg?v=${ASSET_VERSION}`,
+  `/static/icon-192.png?v=${ASSET_VERSION}`,
+  `/static/icon-512.png?v=${ASSET_VERSION}`,
+  `/favicon.ico?v=${ASSET_VERSION}`,
   "/manifest.webmanifest",
 ];
 
