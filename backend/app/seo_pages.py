@@ -218,7 +218,7 @@ def sample_report_html() -> str:
       <h2>Planowanie: MPZP, plan ogólny i OUZ</h2>
       <p>Symbole przeznaczenia, powierzchnie i udziały stref. Gdy źródło nie odda danych, raport wpisuje brak danych.</p>
       <h2>Werdykt</h2>
-      <p>Jedna ocena: nadaje się pod podział, wymaga sprawdzenia albo lepiej odpuścić, wraz z uzasadnieniem z karty.</p>
+      <p>Jedna ocena: nadaje się pod podział, wymaga sprawdzenia albo nie nadaje się pod podział, wraz z uzasadnieniem z karty.</p>
       <h2>Rejestr Cen Nieruchomości</h2>
       <p>Mediana i widełki z transakcji, mediany według stref oraz tabela najbliższych porównywalnych sprzedaży, gdy są co najmniej 3 dane.</p>
       <h2>Uzbrojenie terenu</h2>

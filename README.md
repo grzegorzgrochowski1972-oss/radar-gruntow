@@ -14,7 +14,7 @@ Publiczne wyszukiwanie działek i mapa działają bez logowania. Konto zakłada 
 - rozbicie działki na strefę budowlaną, rolną i drogę (m² i procent powierzchni), bez zgadywania gdy WFS milczy
 - kolorowy podział strefowy wewnątrz analizowanej działki na mapie i te same kolory na kafelkach karty: budowlana, rolna/niebudowlana, droga i OUZ
 - orientacyjny symulator podziału na działki około 1000–1200 m² i rachunek flipa; przy mieszanym planie podział dotyczy tylko części budowlanej
-- jeden werdykt: nadaje się pod podział, wymaga sprawdzenia albo lepiej odpuścić
+- jeden werdykt: nadaje się pod podział, wymaga sprawdzenia albo nie nadaje się pod podział
 - przybliżony styk z drogą i liczba budynków w 100 m (OpenStreetMap, nie rejestr dróg i nie BDOT10k)
 - próbka punktów na warstwie powodzi rzecznej ISOK
 - Natura 2000 z WFS GDOŚ, gdy usługa nie odrzuci zapytania
@@ -290,9 +290,9 @@ Przy mieszanym planie część budowlana i rolna są wyceniane osobno. Mediana R
 
 ## Werdykt
 
-Jedna ocena: „nadaje się pod podział”, „wymaga sprawdzenia” albo „lepiej odpuścić”.
+Jedna ocena: „nadaje się pod podział”, „wymaga sprawdzenia” albo „nie nadaje się pod podział”.
 
-„Lepiej odpuścić” pada, gdy karta wie o glebie klas I–III, Naturze 2000, próbce w strefie zalewowej, braku styku z drogą publiczną w OSM albo o tym, że sensowny podział się nie mieści. „Nadaje się” wymaga potwierdzonego dojazdu, braku tych przeszkód i co najmniej dwóch działek z symulatora. Cena wyraźnie poniżej mediany (co najmniej 30%) wzmacnia ten werdykt. Cena, która progu nie spełnia, zostawia „wymaga sprawdzenia”.
+„Nie nadaje się pod podział” pada, gdy karta wie o glebie klas I–III, Naturze 2000, próbce w strefie zalewowej, braku styku z drogą publiczną w OSM albo o tym, że sensowny podział się nie mieści. „Nadaje się” wymaga potwierdzonego dojazdu, braku tych przeszkód i co najmniej dwóch działek z symulatora. Cena wyraźnie poniżej mediany (co najmniej 30%) wzmacnia ten werdykt. Cena, która progu nie spełnia, zostawia „wymaga sprawdzenia”.
 
 Plan ogólny i obszar uzupełnienia zabudowy wchodzą do werdyktu tylko wtedy, gdy usługa coś zwróciła. Pusty wynik nie jest traktowany jako „poza OUZ”. Znany brak OUZ nie jest odmową warunków zabudowy. Karta nie twierdzi, że działka na pewno dostanie warunki zabudowy.
 

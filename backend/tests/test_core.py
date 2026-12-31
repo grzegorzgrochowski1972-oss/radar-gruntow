@@ -622,6 +622,8 @@ def test_verdict_uses_known_facts_and_does_not_guess_ouz():
     ):
         blocked = parcel_verdict({**good, key: {"value": value}})
         assert blocked["code"] == "odpusc"
+        assert blocked["label"] == "nie nadaje się pod podział"
+        assert blocked["reason"].startswith("Nie nadaje się pod podział:")
         assert needle in blocked["reason"]
     soil = parcel_verdict({**good, "soil": {"has_protected_soil_1_3": True}})
     assert soil["code"] == "odpusc"
