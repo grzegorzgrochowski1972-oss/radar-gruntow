@@ -262,7 +262,7 @@ def inbound_telegram_message(item: dict) -> str:
 
     base = public_base_url()
     lines = [
-        "Okazja z powiadomienia e-mail · Ar — Radar gruntów",
+        "Okazja z powiadomienia e-mail · Radar Gruntów",
         "",
         item.get("title") or "Ogłoszenie działki",
         f"Cena: {_amount(item.get('price_pln'))} zł",

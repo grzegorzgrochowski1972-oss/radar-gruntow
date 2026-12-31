@@ -237,8 +237,8 @@ def position_name(payment: dict[str, Any]) -> str:
     if product.get("kind") == "report" or code == "report_pdf":
         teryt = (payment.get("teryt") or "").strip()
         if teryt:
-            return f"Radar gruntów — raport PDF działki {teryt}"
-        return "Radar gruntów — raport PDF działki"
+            return f"Radar Gruntów — raport PDF działki {teryt}"
+        return "Radar Gruntów — raport PDF działki"
     plan = {
         "start": "Start",
         "inwestor": "Inwestor",
@@ -251,7 +251,7 @@ def position_name(payment: dict[str, Any]) -> str:
         period = f"{days} dni"
     else:
         period = product.get("period_label") or "30 dni"
-    return f"Radar gruntów — plan {plan}, {period}"
+    return f"Radar Gruntów — plan {plan}, {period}"
 
 
 def public_invoice(item: dict) -> dict:

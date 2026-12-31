@@ -16,7 +16,8 @@ def test_regulamin_renders_provider_details_and_required_sections(monkeypatch):
     assert response.status_code == 200
     html = response.text
     assert "Regulamin świadczenia usług drogą elektroniczną" in html
-    assert "Ar — Radar gruntów" in html
+    assert "Radar Gruntów" in html
+    assert "Ar — Radar gruntów" not in html
     assert "https://radargruntow.pl" in html
     assert "Testowa Firma JDG" in html
     assert "1234567890" in html
@@ -49,7 +50,7 @@ def test_regulamin_renders_provider_details_and_required_sections(monkeypatch):
     assert "operatu szacunkowego" in html
     assert "14 dni" in html
     assert "/static/ar-logo.svg" in html
-    assert "#0f766e" in html
+    assert "/static/pages.css" in html
     assert 'href="/"' in html
     lowered = html.lower()
     assert "pokazujemy" not in lowered
@@ -135,6 +136,7 @@ def test_sitemap_lists_legal_pages():
     assert "<loc>https://radargruntow.pl/polityka-prywatnosci</loc>" in body
     assert "<loc>https://radargruntow.pl/kontakt</loc>" in body
     assert "<loc>https://radargruntow.pl/newsletter</loc>" in body
+    assert "<loc>https://radargruntow.pl/faq</loc>" in body
 
 
 def test_contact_page_shows_legal_details_with_mailto_and_tel(monkeypatch):

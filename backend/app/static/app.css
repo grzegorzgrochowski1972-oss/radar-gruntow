@@ -26,7 +26,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { height: 100%; }
+html, body { height: auto; min-height: 100%; }
 body {
   margin: 0;
   color: var(--ink);
@@ -75,13 +75,15 @@ a:hover { text-decoration: underline; }
   display: block;
   flex: none;
 }
-.brand strong {
+.brand strong,
+.brand h1 {
   display: block;
   color: #0b2545;
   font-size: 22px;
   letter-spacing: -0.05em;
   font-weight: 800;
   line-height: 1;
+  margin: 0;
 }
 .brand span {
   display: block;
@@ -1354,8 +1356,9 @@ th { color: var(--muted); font-weight: 500; }
     --mobile-tabbar-h: calc(58px + env(safe-area-inset-bottom, 0px));
   }
   html, body {
-    height: 100%;
-    overflow: hidden;
+    height: auto;
+    min-height: 100%;
+    overflow: auto;
     overflow-x: hidden;
   }
   .app {
@@ -1381,7 +1384,7 @@ th { color: var(--muted); font-weight: 500; }
   }
   .brand { grid-area: brand; gap: 8px; }
   .mark { width: 32px; height: 32px; border-radius: 9px; }
-  .brand strong { font-size: 18px; }
+  .brand strong, .brand h1 { font-size: 18px; }
   .brand span { font-size: 11px; margin-top: 1px; }
   .nav-toggle {
     grid-area: toggle;
@@ -1947,7 +1950,7 @@ th { color: var(--muted); font-weight: 500; }
   }
   .brand { gap: 10px; }
   .mark { width: 32px; height: 32px; border-radius: 9px; }
-  .brand strong { font-size: 18px; }
+  .brand strong, .brand h1 { font-size: 18px; }
   .brand span { font-size: 11px; margin-top: 1px; }
   .search-cluster {
     max-width: 560px;
@@ -2435,4 +2438,37 @@ th { color: var(--muted); font-weight: 500; }
   .brand span { display: none; }
   .auth-email { max-width: 96px; }
   .search-cluster { max-width: none; }
+}
+
+.seo-landing {
+  background: #fff;
+  border-top: 1px solid var(--line);
+  padding: 28px 20px 40px;
+}
+.seo-landing-inner {
+  max-width: 820px;
+  margin: 0 auto;
+}
+.seo-landing h2 {
+  margin: 0 0 10px;
+  color: var(--accent-2);
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+.seo-landing h3 {
+  margin: 18px 0 6px;
+  color: var(--accent-2);
+  font-size: 16px;
+}
+.seo-landing p { margin: 0 0 10px; line-height: 1.55; }
+.seo-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 8px 0 22px;
+}
+.seo-links a { font-weight: 600; }
+@media (max-width: 768px) {
+  .brand h1 { font-size: 18px; }
+  .seo-landing { padding: 22px 14px calc(28px + var(--mobile-tabbar-h, 58px)); }
 }

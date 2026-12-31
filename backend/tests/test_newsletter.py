@@ -175,7 +175,7 @@ def test_unsubscribe_token_one_click_and_rejects_tampering(client, monkeypatch):
 def _sample_content(week_key="2026-W53"):
     return {
         "week_key": week_key,
-        "subject": f"Newsletter Ar — Radar gruntów ({week_key})",
+        "subject": f"Newsletter Radar Gruntów ({week_key})",
         "sections": [
             {
                 "id": "prawo",

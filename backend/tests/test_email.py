@@ -26,7 +26,7 @@ def test_reset_email_uses_public_base_url_and_does_not_log_token(monkeypatch, ca
 
 def test_resend_http_call_sends_polish_welcome(monkeypatch):
     monkeypatch.setenv("RESEND_API_KEY", "re_test_key")
-    monkeypatch.setenv("EMAIL_FROM", "Ar — Radar gruntów <kontakt@radargruntow.pl>")
+    monkeypatch.setenv("EMAIL_FROM", "Radar Gruntów <kontakt@radargruntow.pl>")
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://radargruntow.pl")
     captured = {}
 
@@ -60,7 +60,7 @@ def test_resend_http_call_sends_polish_welcome(monkeypatch):
     assert captured["url"] == "https://api.resend.com/emails"
     assert captured["headers"]["Authorization"] == "Bearer re_test_key"
     payload = captured["json"]
-    assert payload["from"] == "Ar — Radar gruntów <kontakt@radargruntow.pl>"
+    assert payload["from"] == "Radar Gruntów <kontakt@radargruntow.pl>"
     assert payload["to"] == ["osoba@example.com"]
     assert "Konto zostało utworzone" in payload["html"]
     assert "okres próbny" in payload["text"]

@@ -278,7 +278,8 @@ def test_pdf_keeps_polish_letters_disclaimer_and_verdict_reason():
     assert "Kształt mieści orientacyjnie 4 działki" in text
     assert "operat szacunkowy" in text
     assert DISCLAIMER[:40] in text.replace("\n", " ")
-    assert "Ar" in text and "Radar gruntów" in text
+    assert "Radar Gruntów" in text
+    assert "Ar — Radar gruntów" not in text
     assert "kontakt" in text
     reader = PdfReader(BytesIO(payload))
     assert 2 <= len(reader.pages) <= 4

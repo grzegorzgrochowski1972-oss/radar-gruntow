@@ -155,7 +155,7 @@ def start_checkout(user: dict, payload: dict | None = None) -> dict:
             raise BillingError("Plan Pro zawiera raporty PDF bez dodatkowej opłaty.")
     invoice = _clean_invoice(body.get("invoice"), user)
     amount_grosze = int(product["price_pln"]) * 100
-    description = f"Ar - Radar gruntów: {product['name']}"
+    description = f"Radar Gruntów: {product['name']}"
     external_id = str(uuid.uuid4())
     insert_paynow_payment(
         external_id=external_id,

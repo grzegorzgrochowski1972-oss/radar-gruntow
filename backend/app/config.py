@@ -130,7 +130,7 @@ def paynow_enabled() -> bool:
 
 
 def email_from() -> str:
-    return os.environ.get("EMAIL_FROM") or "Ar — Radar gruntów <kontakt@radargruntow.pl>"
+    return os.environ.get("EMAIL_FROM") or "Radar Gruntów <kontakt@radargruntow.pl>"
 
 
 def resend_api_key() -> str:

@@ -11,10 +11,10 @@ from app.seo import (
     should_redirect_to_canonical,
 )
 
-SEO_TITLE = "Ar — Radar gruntów: analiza działek, MPZP i RCN"
+SEO_TITLE = "Radar Gruntów: analiza działek, MPZP i RCN"
 SEO_DESCRIPTION = (
-    "Analiza działek: MPZP, plan ogólny gminy, ceny RCN, podział gruntów i alerty na Telegramie. "
-    "Publiczne dane GUGiK, ISOK i usług gminnych."
+    "Analiza działek z mapą, planami i cenami. MPZP, plan ogólny gminy, ceny RCN, uzbrojenie GESUT, "
+    "podział gruntów i alerty. Publiczne dane GUGiK, ISOK i usług gminnych."
 )
 
 
@@ -31,7 +31,14 @@ def test_homepage_exposes_seo_and_social_preview_tags():
     assert 'href="/static/ar-logo.svg"' in html
     assert 'property="og:type" content="website"' in html
     assert 'property="og:locale" content="pl_PL"' in html
-    assert 'property="og:site_name" content="Ar — Radar gruntów"' in html
+    assert 'property="og:site_name" content="Radar Gruntów"' in html
+    assert "<h1>Radar Gruntów</h1>" in html
+    assert "Analiza działek z mapą, planami i cenami" in html
+    assert 'rel="manifest"' in html
+    assert "application/ld+json" in html
+    assert '"@type":"Organization"' in html or '"@type": "Organization"' in html
+    assert "FAQPage" in html
+    assert "SearchAction" in html
     assert f'property="og:title" content="{SEO_TITLE}"' in html
     assert f'property="og:description" content="{SEO_DESCRIPTION}"' in html
     assert 'property="og:url" content="https://radargruntow.pl/"' in html
@@ -71,6 +78,13 @@ def test_robots_txt_allows_indexing_and_points_to_sitemap():
     body = response.text
     assert "User-agent: *" in body
     assert "Allow: /" in body
+    assert "Disallow: /api/" in body
+    assert "Disallow: /newsletter/admin" in body
+    assert "User-agent: GPTBot" in body
+    assert "User-agent: OAI-SearchBot" in body
+    assert "User-agent: ClaudeBot" in body
+    assert "User-agent: PerplexityBot" in body
+    assert "User-agent: Google-Extended" in body
     assert "Sitemap: https://radargruntow.pl/sitemap.xml" in body
 
 
@@ -85,6 +99,10 @@ def test_sitemap_xml_lists_canonical_homepage():
     assert "<loc>https://radargruntow.pl/polityka-prywatnosci</loc>" in body
     assert "<loc>https://radargruntow.pl/kontakt</loc>" in body
     assert "<loc>https://radargruntow.pl/newsletter</loc>" in body
+    assert "<loc>https://radargruntow.pl/jak-to-dziala</loc>" in body
+    assert "<loc>https://radargruntow.pl/faq</loc>" in body
+    assert "<loc>https://radargruntow.pl/cennik</loc>" in body
+    assert "<loc>https://radargruntow.pl/przykladowy-raport</loc>" in body
     assert "http://www.sitemaps.org/schemas/sitemap/0.9" in body
 
 
@@ -131,7 +149,7 @@ def test_health_localhost_and_temporary_hosts_are_not_redirected():
     ):
         response = client.get("/", headers={"Host": host}, follow_redirects=False)
         assert response.status_code == 200, host
-        assert "Ar — Radar gruntów" in response.text
+        assert "Radar Gruntów" in response.text
 
 
 def test_host_normalization_and_redirect_decision():
@@ -148,3 +166,85 @@ def test_host_normalization_and_redirect_decision():
     assert not should_redirect_to_canonical("radar-gruntow.onrender.com", "/")
     assert not should_redirect_to_canonical("radargruntow.pl", "/")
     assert canonical_redirect_url("/mapa", "q=1") == "https://radargruntow.pl/mapa?q=1"
+
+
+def test_public_content_pages_have_unique_titles_and_one_h1():
+    client = TestClient(app)
+    pages = {
+        "/": SEO_TITLE,
+        "/jak-to-dziala": "Jak to działa — Radar Gruntów",
+        "/faq": "Pytania i odpowiedzi — Radar Gruntów",
+        "/cennik": "Cennik planów i raportu PDF — Radar Gruntów",
+        "/przykladowy-raport": "Przykładowy raport PDF działki — Radar Gruntów",
+        "/kontakt": "Dane firmy i kontakt — Radar Gruntów",
+        "/regulamin": "Regulamin — Radar Gruntów",
+        "/polityka-prywatnosci": "Polityka prywatności i cookies — Radar Gruntów",
+        "/newsletter": "Newsletter o gruntach — Radar Gruntów",
+    }
+    seen_titles = set()
+    seen_descriptions = set()
+    for path, title in pages.items():
+        response = client.get(path)
+        assert response.status_code == 200, path
+        html = response.text
+        assert f"<title>{title}</title>" in html, path
+        assert html.count("<h1") == 1, path
+        assert 'lang="pl"' in html
+        assert 'rel="canonical"' in html
+        assert 'property="og:image"' in html
+        assert "Radar Gruntów" in html
+        assert "Ar — Radar gruntów" not in html
+        seen_titles.add(title)
+        start = html.find('name="description" content="')
+        assert start != -1, path
+        description = html[start:].split('"', 3)[3]
+        seen_descriptions.add(description)
+        lowered = html.lower()
+        assert "pokazujemy" not in lowered
+        assert "pomagamy" not in lowered
+    assert len(seen_titles) == len(pages)
+    assert len(seen_descriptions) == len(pages)
+
+
+def test_faq_llms_manifest_and_icons_are_public():
+    client = TestClient(app)
+    faq = client.get("/faq")
+    assert "Jak sprawdzić przeznaczenie działki?" in faq.text
+    assert "Czym różni się MPZP od planu ogólnego?" in faq.text
+    assert "Co to jest RCN?" in faq.text
+    assert "FAQPage" in faq.text
+
+    report = client.get("/przykladowy-raport")
+    assert "nie jest jeszcze publikowany" in report.text
+    assert "application/pdf" not in report.headers.get("content-type", "")
+
+    llms = client.get("/llms.txt")
+    assert llms.status_code == 200
+    assert llms.text.startswith("# Radar Gruntów")
+    assert "https://radargruntow.pl/faq" in llms.text
+    full = client.get("/llms-full.txt")
+    assert full.status_code == 200
+    assert "Radaru Gruntów" in full.text or "Radarze Gruntów" in full.text or "Radar Gruntów" in full.text
+
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200
+    payload = manifest.json()
+    assert payload["name"] == "Radar Gruntów"
+    assert payload["lang"] == "pl"
+
+    icon = client.get("/favicon.ico")
+    assert icon.status_code == 200
+    apple = client.get("/static/apple-touch-icon.png")
+    assert apple.status_code == 200
+    with Image.open(BytesIO(apple.content)) as png:
+        assert png.size == (180, 180)
+
+
+def test_static_assets_get_cache_headers_and_html_stays_gzip_capable():
+    client = TestClient(app)
+    css = client.get("/static/app.css")
+    assert css.status_code == 200
+    assert "max-age=604800" in css.headers.get("cache-control", "")
+    home = client.get("/", headers={"Accept-Encoding": "gzip"})
+    assert home.status_code == 200
+    assert "Radar Gruntów" in home.text

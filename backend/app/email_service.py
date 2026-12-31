@@ -165,9 +165,9 @@ def send_email_batch(messages: list[dict[str, Any]]) -> dict[str, Any]:
 
 def send_welcome_email(to: str) -> dict[str, Any]:
     base = public_base_url()
-    subject = "Konto w serwisie Ar — Radar gruntów zostało utworzone"
+    subject = "Konto w serwisie Radar Gruntów zostało utworzone"
     text = (
-        "Konto w serwisie Ar — Radar gruntów zostało utworzone.\n\n"
+        "Konto w serwisie Radar Gruntów zostało utworzone.\n\n"
         "Uruchomiono 7-dniowy bezpłatny okres próbny (0 zł, bez podawania karty). "
         "W tym czasie dostępne są prześwietlenia działek i alerty Telegram.\n\n"
         f"Serwis: {base}/\n"
@@ -177,7 +177,7 @@ def send_welcome_email(to: str) -> dict[str, Any]:
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
       <h1 style="font-size:20px;margin:0 0 12px">Konto zostało utworzone</h1>
       <p>Uruchomiono 7-dniowy bezpłatny okres próbny (0 zł, bez podawania karty).
       W tym czasie dostępne są prześwietlenia działek i alerty Telegram.</p>
@@ -203,7 +203,7 @@ def send_payment_confirmation_email(
             until_label = pl_date(paid_until)
         except Exception:
             until_label = str(paid_until)
-    subject = "Płatność za dostęp do serwisu Ar — Radar gruntów została potwierdzona"
+    subject = "Płatność za dostęp do serwisu Radar Gruntów została potwierdzona"
     if product_code == "report_pdf":
         access_line = "Raport PDF działki jest dostępny w koncie.\n\n"
     else:
@@ -223,7 +223,7 @@ def send_payment_confirmation_email(
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
       <h1 style="font-size:20px;margin:0 0 12px">Płatność została potwierdzona</h1>
       <p>Kwota: <strong>{amount_pln} zł</strong>.</p>
       <p>{"Raport PDF działki jest dostępny w koncie." if product_code == "report_pdf" else f"Dostęp został przedłużony{f' (do {until_label})' if until_label else ''}."}</p>
@@ -264,7 +264,7 @@ def send_market_listing_email(to: str, item: dict[str, Any]) -> dict[str, Any]:
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
       <h1 style="font-size:20px;margin:0 0 12px">Nowe ogłoszenie działki</h1>
       <p>Pojawiło się ogłoszenie, które spełnia zapisany próg rabatu.</p>
       <p><strong>{_escape(title)}</strong></p>
@@ -343,7 +343,7 @@ def send_tender_opportunity_email(to: str, item: dict[str, Any]) -> dict[str, An
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
       <h1 style="font-size:20px;margin:0 0 12px">Okazja z przetargu</h1>
       <p>Na liście przetargów jest pozycja, która spełnia zapisany próg rabatu.</p>
       <p><strong>{_escape(title)}</strong></p>
@@ -386,7 +386,7 @@ def send_inbound_listing_email(to: str, item: dict[str, Any]) -> dict[str, Any]:
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
       <h1 style="font-size:20px;margin:0 0 12px">Okazja z powiadomienia e-mail</h1>
       <p>Z przekazanego alertu wyodrębniono ogłoszenie, które spełnia zapisany próg rabatu.</p>
       <p><strong>{_escape(title)}</strong></p>
@@ -412,7 +412,7 @@ def send_renewal_reminder_email(
             until_label = pl_date(ends_at) if not isinstance(ends_at, str) else ends_at
         except Exception:
             until_label = str(ends_at)
-    subject = "Opłacony okres w serwisie Ar — Radar gruntów wkrótce się kończy"
+    subject = "Opłacony okres w serwisie Radar Gruntów wkrótce się kończy"
     text = (
         f"Opłacony okres planu {plan_name} wkrótce się kończy"
         + (f" ({until_label})" if until_label else "")
@@ -423,7 +423,7 @@ def send_renewal_reminder_email(
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
       <h1 style="font-size:20px;margin:0 0 12px">Opłacony okres wkrótce się kończy</h1>
       <p>Opłacony okres planu {plan_name} wkrótce się kończy{f" ({until_label})" if until_label else ""}.</p>
       <p>Płatność nie odnawia się automatycznie.</p>
@@ -441,7 +441,7 @@ def send_invoice_email(
     number_label = number or "bez numeru"
     amount_label = _pl_money(amount_pln)
     link = pdf_url or f"{base}/"
-    subject = "Faktura za płatność w serwisie Ar — Radar gruntów"
+    subject = "Faktura za płatność w serwisie Radar Gruntów"
     text = (
         "Faktura została wystawiona.\n\n"
         f"Numer: {number_label}\n"
@@ -452,7 +452,7 @@ def send_invoice_email(
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
       <h1 style="font-size:20px;margin:0 0 12px">Faktura została wystawiona</h1>
       <p>Numer: <strong>{_escape(str(number_label))}</strong><br/>
       Kwota brutto: <strong>{amount_label} zł</strong></p>
@@ -467,15 +467,15 @@ def send_invoice_email(
 def send_password_reset_email(to: str, token: str) -> dict[str, Any]:
     base = public_base_url()
     link = f"{base}/?reset_token={token}"
-    subject = "Link do zmiany hasła w serwisie Ar — Radar gruntów"
+    subject = "Link do zmiany hasła w serwisie Radar Gruntów"
     text = (
-        "Otrzymano prośbę o zmianę hasła w serwisie Ar — Radar gruntów.\n\n"
+        "Otrzymano prośbę o zmianę hasła w serwisie Radar Gruntów.\n\n"
         f"Link do zmiany hasła (ważny 60 minut):\n{link}\n\n"
         "Jeśli ta prośba nie została złożona, wiadomość można zignorować. Hasło pozostanie bez zmian.\n"
     )
     html = f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
       <h1 style="font-size:20px;margin:0 0 12px">Link do zmiany hasła</h1>
       <p>Otrzymano prośbę o zmianę hasła. Link jest ważny przez 60 minut.</p>
       <p><a href="{link}" style="color:#0D5C5C">Ustaw nowe hasło</a></p>

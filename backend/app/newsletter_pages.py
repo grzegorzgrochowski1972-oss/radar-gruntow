@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from html import escape
 
+from app.brand import SITE_NAME
 from app.config import legal_settings
 from app.legal import _footer_html, _page
 from app.newsletter_store import get_issue_by_week, list_sent_issues
+from app.seo import PAGE_META, page_json_ld
 
 
 def archive_html() -> str:
@@ -29,11 +31,19 @@ def archive_html() -> str:
                 f'{" — " + sent if sent else ""}</li>'
             )
         body = "<p>Archiwum wysłanych wydań bezpłatnego newslettera.</p><ul>" + "".join(items) + "</ul>"
+    meta = PAGE_META["/newsletter"]
     return _page(
-        title="Newsletter — Ar — Radar gruntów",
+        title=meta["title"],
         heading="Newsletter",
         body=body,
         legal=legal,
+        path="/newsletter",
+        description=meta["description"],
+        json_ld=page_json_ld(
+            path="/newsletter",
+            title=meta["title"],
+            crumbs=[("Strona główna", "/"), ("Newsletter", "/newsletter")],
+        ),
     )
 
 
@@ -68,21 +78,56 @@ def issue_html(week_key: str) -> str | None:
             )
         parts.append("</ul>")
     parts.append('<p><a href="/newsletter">Wróć do archiwum</a></p>')
+    subject = issue.get("subject") or "Newsletter"
+    week = issue.get("week_key") or week_key
+    path = f"/newsletter/{week}"
+    title = f"{subject} — {SITE_NAME}"
+    description = (
+        f"Wydanie newslettera {SITE_NAME}: {subject}. "
+        "Informacje pochodzą z podlinkowanych źródeł publicznych."
+    )
+    published = str(issue.get("sent_at") or "")[:10]
+    article = {
+        "@type": "Article",
+        "headline": subject,
+        "datePublished": published or None,
+        "inLanguage": "pl-PL",
+        "author": {"@type": "Organization", "name": SITE_NAME},
+        "publisher": {"@type": "Organization", "name": SITE_NAME},
+        "mainEntityOfPage": f"https://radargruntow.pl{path}",
+    }
+    article = {key: value for key, value in article.items() if value}
     return _page(
-        title=f"{issue.get('subject') or 'Newsletter'} — Ar — Radar gruntów",
-        heading=issue.get("subject") or "Newsletter",
+        title=title,
+        heading=subject,
         body="".join(parts),
         legal=legal,
+        path=path,
+        description=description,
+        og_type="article",
+        json_ld=page_json_ld(
+            path=path,
+            title=title,
+            crumbs=[
+                ("Strona główna", "/"),
+                ("Newsletter", "/newsletter"),
+                (subject, path),
+            ],
+            extra_nodes=[article],
+        ),
     )
 
 
 def simple_notice_html(*, heading: str, message: str) -> str:
     legal = legal_settings()
     return _page(
-        title=f"{heading} — Ar — Radar gruntów",
+        title=f"{heading} — {SITE_NAME}",
         heading=heading,
         body=f"<p>{escape(message)}</p><p><a href=\"/\">Wróć do serwisu</a></p>",
         legal=legal,
+        path="/newsletter",
+        description=heading,
+        robots="noindex,nofollow",
     )
 
 
@@ -96,10 +141,13 @@ def unsubscribe_confirm_html(token: str) -> str:
       </form>
     """
     return _page(
-        title="Wypisanie z newslettera — Ar — Radar gruntów",
+        title=f"Wypisanie z newslettera — {SITE_NAME}",
         heading="Wypisanie z newslettera",
         body=body,
         legal=legal,
+        path="/newsletter/wypisz",
+        description="Wypisanie z bezpłatnego newslettera. Konto w serwisie zostaje bez zmian.",
+        robots="noindex,nofollow",
     )
 
 
@@ -133,10 +181,13 @@ def admin_html(*, preview: dict, owner_email: str) -> str:
       {''.join(sections)}
     """
     return _page(
-        title="Podgląd newslettera — Ar — Radar gruntów",
+        title=f"Podgląd newslettera — {SITE_NAME}",
         heading="Podgląd newslettera",
         body=body,
         legal=legal,
+        path="/newsletter/admin",
+        description="Podgląd wydania newslettera dla właściciela serwisu.",
+        robots="noindex,nofollow",
     )
 
 

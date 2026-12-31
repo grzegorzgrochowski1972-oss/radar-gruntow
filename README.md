@@ -1,4 +1,4 @@
-# Ar — Radar gruntów
+# Radar Gruntów
 
 Aplikacja do prześwietlenia działki dla inwestora gruntowego. Zasięg regionalny obejmuje województwo mazowieckie: 42 powiaty i 314 gmin. Wyszukiwanie działek idzie przez krajową usługę ULDK, więc numer TERYT spoza województwa też da się sprawdzić.
 

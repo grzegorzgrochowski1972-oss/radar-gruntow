@@ -1,0 +1,48 @@
+:root { --ink:#101820; --muted:#667085; --line:#e6e9ee; --accent:#0f766e; --accent-2:#115e59; --bg:#f3f5f7; }
+* { box-sizing: border-box; }
+body { margin:0; color:var(--ink); background:var(--bg); font-family:Inter,"Segoe UI",sans-serif; line-height:1.6; }
+a { color:var(--accent-2); }
+.top {
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  min-height:56px; padding:8px 16px; background:#fff; border-bottom:1px solid var(--line);
+}
+.brand { display:flex; align-items:center; gap:10px; color:inherit; text-decoration:none; }
+.brand img { width:32px; height:32px; border-radius:9px; }
+.brand strong { display:block; font-size:18px; letter-spacing:-0.04em; color:#0b2545; }
+.brand span { display:block; color:var(--muted); font-size:11px; }
+.top-links { display:flex; gap:8px; flex-wrap:wrap; }
+.top-links a { font-weight:600; text-decoration:none; padding:8px 10px; border-radius:9px; }
+.top-links a:hover { background:#f0fdfa; }
+.top-links a:focus-visible, .brand:focus-visible, .back:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.wrap { max-width: 820px; margin: 0 auto; padding: 24px 20px 40px; }
+.back { display:inline-block; margin-bottom: 18px; font-weight:600; text-decoration:none; }
+.back:hover { text-decoration:underline; }
+article { background:#fff; border:1px solid var(--line); border-radius:18px; padding: 24px 22px 12px; }
+h1 { margin:0 0 8px; font-size:28px; letter-spacing:-0.03em; color:var(--accent-2); }
+h2 { margin: 26px 0 8px; font-size:18px; color:var(--accent-2); }
+p, li { font-size:15px; }
+footer {
+  display:flex; flex-wrap:wrap; justify-content:center; gap:12px;
+  margin:0; padding:8px 16px; color:var(--muted); font-size:12px;
+  background:#fff; border-top:1px solid var(--line);
+}
+footer a { font-weight:600; }
+.contact-list { list-style:none; padding:0; margin: 12px 0 18px; }
+.contact-list li { margin: 0 0 10px; }
+.contact-list span { display:block; color:var(--muted); font-size:13px; }
+.okruszki { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.cennik { width:100%; border-collapse: collapse; margin: 12px 0 18px; background:#fff; }
+.cennik th, .cennik td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; font-size:14px; }
+.cennik th { background:#f0fdfa; }
+.faq-item { margin: 0 0 8px; }
+@media (max-width: 768px) {
+  .wrap { padding: 16px 14px 32px; overflow-x: hidden; }
+  .brand strong { font-size: 18px; }
+  article { padding: 16px 14px 8px; }
+  h1 { font-size: 22px; overflow-wrap: anywhere; }
+  h2 { font-size: 17px; }
+  p, li { overflow-wrap: anywhere; }
+  .cennik, .cennik thead, .cennik tbody, .cennik th, .cennik td, .cennik tr { display:block; }
+  .cennik thead { display:none; }
+  .cennik tr { margin: 0 0 12px; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+}

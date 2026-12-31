@@ -3,24 +3,32 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Ar — Radar gruntów: analiza działek, MPZP i RCN</title>
-  <meta name="description" content="Analiza działek: MPZP, plan ogólny gminy, ceny RCN, podział gruntów i alerty na Telegramie. Publiczne dane GUGiK, ISOK i usług gminnych." />
+  <title>Radar Gruntów: analiza działek, MPZP i RCN</title>
+  <meta name="description" content="Analiza działek z mapą, planami i cenami. MPZP, plan ogólny gminy, ceny RCN, uzbrojenie GESUT, podział gruntów i alerty. Publiczne dane GUGiK, ISOK i usług gminnych." />
+  <meta name="robots" content="index,follow" />
   <link rel="canonical" href="https://radargruntow.pl/" />
+  <link rel="describedby" href="https://radargruntow.pl/llms.txt" />
   <meta name="theme-color" content="#0D5C5C" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" type="image/svg+xml" href="/static/ar-logo.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="pl_PL" />
-  <meta property="og:site_name" content="Ar — Radar gruntów" />
-  <meta property="og:title" content="Ar — Radar gruntów: analiza działek, MPZP i RCN" />
-  <meta property="og:description" content="Analiza działek: MPZP, plan ogólny gminy, ceny RCN, podział gruntów i alerty na Telegramie. Publiczne dane GUGiK, ISOK i usług gminnych." />
+  <meta property="og:site_name" content="Radar Gruntów" />
+  <meta property="og:title" content="Radar Gruntów: analiza działek, MPZP i RCN" />
+  <meta property="og:description" content="Analiza działek z mapą, planami i cenami. MPZP, plan ogólny gminy, ceny RCN, uzbrojenie GESUT, podział gruntów i alerty. Publiczne dane GUGiK, ISOK i usług gminnych." />
   <meta property="og:url" content="https://radargruntow.pl/" />
   <meta property="og:image" content="https://radargruntow.pl/static/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Radar Gruntów — Analiza działek z mapą, planami i cenami" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Ar — Radar gruntów: analiza działek, MPZP i RCN" />
-  <meta name="twitter:description" content="Analiza działek: MPZP, plan ogólny gminy, ceny RCN, podział gruntów i alerty na Telegramie. Publiczne dane GUGiK, ISOK i usług gminnych." />
+  <meta name="twitter:title" content="Radar Gruntów: analiza działek, MPZP i RCN" />
+  <meta name="twitter:description" content="Analiza działek z mapą, planami i cenami. MPZP, plan ogólny gminy, ceny RCN, uzbrojenie GESUT, podział gruntów i alerty. Publiczne dane GUGiK, ISOK i usług gminnych." />
   <meta name="twitter:image" content="https://radargruntow.pl/static/og-image.png" />
+  {{SEO_JSONLD}}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -30,11 +38,11 @@
 <body>
   <div class="app">
     <header class="top">
-      <div class="brand" aria-label="Ar — Radar gruntów">
-        <img class="mark" src="/static/ar-logo.svg" width="40" height="40" alt="" />
+      <div class="brand" aria-label="Radar Gruntów">
+        <img class="mark" src="/static/ar-logo.svg" width="40" height="40" alt="Znak Ar" />
         <div>
-          <strong>Ar</strong>
-          <span>Radar gruntów</span>
+          <h1>Radar Gruntów</h1>
+          <span>Analiza działek z mapą, planami i cenami</span>
         </div>
       </div>
       <div class="search-cluster">
@@ -64,6 +72,9 @@
             <button type="button" class="desktop-menu-item" role="menuitem" data-proxy="listings-open">Ogłoszenia prywatne i alerty</button>
             <button type="button" class="desktop-menu-item" role="menuitem" data-proxy="market-open">Ogłoszenia z rynku</button>
             <button type="button" class="desktop-menu-item" role="menuitem" data-proxy="account-panel-open">Konto i alerty</button>
+            <a class="desktop-menu-item" role="menuitem" href="/jak-to-dziala">Jak to działa</a>
+            <a class="desktop-menu-item" role="menuitem" href="/faq">Pytania i odpowiedzi</a>
+            <a class="desktop-menu-item" role="menuitem" href="/przykladowy-raport">Przykładowy raport</a>
             <a class="desktop-menu-item" role="menuitem" href="/regulamin">Regulamin</a>
             <a class="desktop-menu-item" role="menuitem" href="/polityka-prywatnosci">Polityka prywatności</a>
             <a class="desktop-menu-item" role="menuitem" href="/kontakt">Dane firmy i kontakt</a>
@@ -85,6 +96,10 @@
         <p class="ghostlink">Wersja testowa</p>
         <div class="mobile-nav-extra">
           <button type="button" id="account-panel-open" class="listings-open">Konto i alerty</button>
+          <a href="/jak-to-dziala">Jak to działa</a>
+          <a href="/faq">Pytania i odpowiedzi</a>
+          <a href="/cennik">Cennik</a>
+          <a href="/przykladowy-raport">Przykładowy raport</a>
           <a href="/regulamin">Regulamin</a>
           <a href="/polityka-prywatnosci">Polityka prywatności</a>
           <a href="/kontakt">Dane firmy i kontakt</a>
@@ -274,6 +289,10 @@
       </div>
     </div>
     <footer class="site-footer">
+      <a href="/jak-to-dziala">Jak to działa</a>
+      <a href="/faq">Pytania i odpowiedzi</a>
+      <a href="/cennik">Cennik</a>
+      <a href="/przykladowy-raport">Przykładowy raport</a>
       <a href="/regulamin">Regulamin</a>
       <a href="/polityka-prywatnosci">Polityka prywatności</a>
       <a href="/kontakt">Dane firmy i kontakt</a>
@@ -417,9 +436,9 @@
         </div>
         <button type="button" id="listings-close" class="layer-toggle">Zamknij</button>
       </div>
-      <p class="note listings-help">Na OLX albo Otodom ustawia się alert e-mail. Treść można wkleić poniżej albo przekazać automatycznie na osobny adres odbiorczy w Ar.</p>
+      <p class="note listings-help">Na OLX albo Otodom ustawia się alert e-mail. Treść można wkleić poniżej albo przekazać automatycznie na osobny adres odbiorczy w Radarze Gruntów.</p>
       <section id="inbound-mailbox" class="inbound-mailbox">
-        <h3>Alerty z portali na adres w Ar</h3>
+        <h3>Alerty z portali na adres w Radarze Gruntów</h3>
         <p class="note">Adres do przekazywania alertów jest w planie Inwestor, Pro albo w trialu. Przekazane alerty są oceniane automatycznie. Alert wychodzi tylko wtedy, gdy cena spełnia zapisany próg rabatu.</p>
         <p id="inbound-gate" class="note" hidden></p>
         <div id="inbound-mailbox-body" hidden>
@@ -501,7 +520,8 @@
       <p id="market-sources" class="note"></p>
     </aside>
   </div>
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="/static/app.js"></script>
+  {{SEO_FALLBACK}}
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
+  <script src="/static/app.js" defer></script>
 </body>
 </html>

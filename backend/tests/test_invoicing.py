@@ -81,7 +81,7 @@ def test_company_buyer_invoice_payload_and_email(client, monkeypatch):
     assert body["payment_type"] == "Paynow"
     assert body["positions"][0]["tax"] == 23
     assert body["positions"][0]["price_gross"] == 99
-    assert body["positions"][0]["name"] == "Radar gruntów — plan Inwestor, 30 dni"
+    assert body["positions"][0]["name"] == "Radar Gruntów — plan Inwestor, 30 dni"
     assert body["seller_tax_no"] == "1230265748"
     assert "price_net" not in body["positions"][0]
     assert create_calls[0]["headers"]["Authorization"] == f"Bearer {FAKE_TOKEN}"
@@ -128,7 +128,7 @@ def test_private_buyer_invoice_uses_person_fields(client, monkeypatch):
     assert body["buyer_email"] == "test-inv-private@example.com"
     assert body["buyer_tax_no_kind"] == "empty"
     assert "buyer_tax_no" not in body
-    assert body["positions"][0]["name"] == "Radar gruntów — plan Start, rok"
+    assert body["positions"][0]["name"] == "Radar Gruntów — plan Start, rok"
     assert body["positions"][0]["price_gross"] == 490
     invoice = get_invoice_by_payment(order_id)
     assert invoice["status"] == "sent"

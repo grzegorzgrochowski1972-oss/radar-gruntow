@@ -138,7 +138,7 @@ def build_parcel_pdf(report: dict) -> bytes:
         topMargin=20 * mm,
         bottomMargin=18 * mm,
         title=f"Raport działki {teryt}".strip(),
-        author="Ar — Radar gruntów",
+        author="Radar Gruntów",
     )
     frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="normal")
     doc.addPageTemplates(
@@ -796,7 +796,7 @@ def _draw_page(canvas, doc, report: dict, generated: datetime) -> None:
     canvas.rect(0, height - 12 * mm, width, 12 * mm, fill=1, stroke=0)
     canvas.setFillColor(colors.white)
     canvas.setFont(_FONT_BOLD, 10)
-    canvas.drawString(16 * mm, height - 7.6 * mm, "Ar — Radar gruntów")
+    canvas.drawString(16 * mm, height - 7.6 * mm, "Radar Gruntów")
     canvas.setFont(_FONT, 8)
     canvas.drawRightString(width - 16 * mm, height - 7.6 * mm, "Raport PDF działki")
 
@@ -805,10 +805,10 @@ def _draw_page(canvas, doc, report: dict, generated: datetime) -> None:
     canvas.setFillColor(_INK)
     canvas.setFont(_FONT, 7.5)
     contact = f"{public_base_url()}/kontakt"
-    canvas.drawString(16 * mm, 6.6 * mm, "Dane sprzedawcy:")
+    canvas.drawString(16 * mm, 6.6 * mm, "Radar Gruntów · dane sprzedawcy:")
     canvas.setFillColor(_BRAND)
-    canvas.drawString(42 * mm, 6.6 * mm, contact)
-    canvas.linkURL(contact, (42 * mm, 5.4 * mm, 110 * mm, 9.2 * mm), relative=0)
+    canvas.drawString(78 * mm, 6.6 * mm, contact)
+    canvas.linkURL(contact, (78 * mm, 5.4 * mm, 145 * mm, 9.2 * mm), relative=0)
     canvas.setFillColor(_INK)
     canvas.setFont(_FONT, 7.5)
     canvas.drawRightString(

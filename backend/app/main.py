@@ -14,6 +14,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -63,12 +64,25 @@ from app.inbound_webhook import InboundWebhookError, fetch_received_email, verif
 from app.legal import contact_html, privacy_html, regulamin_html
 from app.paynow_service import verify_webhook_signature
 from app.seo import (
-    ROBOTS_TXT,
-    SITEMAP_XML,
     canonical_redirect_url,
+    llms_txt,
+    manifest_json,
     request_host,
+    robots_txt,
     should_redirect_to_canonical,
+    sitemap_xml,
 )
+from app.seo_pages import (
+    HOW_IT_WORKS_PLAIN,
+    REPORT_SCOPE_PLAIN,
+    faq_html,
+    faq_pairs,
+    homepage_fallback_html,
+    how_it_works_html,
+    pricing_html,
+    sample_report_html,
+)
+from app.seo import homepage_json_ld, llms_full_txt
 from app.db import (
     activate_subscriber_plan,
     create_link_code,
@@ -199,7 +213,8 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger(__name__)
 
-app = FastAPI(title="Ar — Radar gruntów", version="0.1.0")
+app = FastAPI(title="Radar Gruntów", version="0.1.0")
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 
 @app.middleware("http")
@@ -208,7 +223,15 @@ async def canonical_host_redirect(request: Request, call_next):
     if should_redirect_to_canonical(host, request.url.path):
         target = canonical_redirect_url(request.url.path, request.url.query)
         return RedirectResponse(url=target, status_code=301)
-    return await call_next(request)
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/static/") or path in {"/favicon.ico", "/apple-touch-icon.png"}:
+        response.headers.setdefault("Cache-Control", "public, max-age=604800")
+    elif path in {"/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt", "/manifest.webmanifest"}:
+        response.headers.setdefault("Cache-Control", "public, max-age=3600")
+    if path in {"/llms.txt", "/llms-full.txt"}:
+        response.headers.setdefault("Link", '</llms.txt>; rel="describedby"')
+    return response
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -2139,6 +2162,8 @@ def index():
     html = page.read_text(encoding="utf-8")
     legal = legal_settings()
     html = html.replace("{{LEGAL_EMAIL}}", legal["email"])
+    html = html.replace("{{SEO_JSONLD}}", homepage_json_ld(faq_pairs()))
+    html = html.replace("{{SEO_FALLBACK}}", homepage_fallback_html())
     return HTMLResponse(html)
 
 
@@ -2215,6 +2240,26 @@ def invoice_pdf(order_id: str, request: Request):
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@app.get("/jak-to-dziala")
+def jak_to_dziala():
+    return HTMLResponse(how_it_works_html())
+
+
+@app.get("/faq")
+def faq_page():
+    return HTMLResponse(faq_html())
+
+
+@app.get("/cennik")
+def cennik_page():
+    return HTMLResponse(pricing_html())
+
+
+@app.get("/przykladowy-raport")
+def przykladowy_raport():
+    return HTMLResponse(sample_report_html())
 
 
 @app.get("/regulamin")
@@ -2405,13 +2450,53 @@ async def newsletter_webhook(request: Request):
 
 
 @app.get("/robots.txt")
-def robots_txt():
-    return PlainTextResponse(ROBOTS_TXT, media_type="text/plain")
+def robots_txt_route():
+    return PlainTextResponse(robots_txt(), media_type="text/plain")
 
 
 @app.get("/sitemap.xml")
-def sitemap_xml():
-    return Response(content=SITEMAP_XML, media_type="application/xml")
+def sitemap_xml_route():
+    issue_paths: list[str] = []
+    try:
+        from app.newsletter_store import list_sent_issues
+
+        for issue in list_sent_issues(limit=200):
+            week = str(issue.get("week_key") or "").strip()
+            if week:
+                issue_paths.append(f"/newsletter/{week}")
+    except Exception:
+        issue_paths = []
+    return Response(content=sitemap_xml(issue_paths), media_type="application/xml")
+
+
+@app.get("/llms.txt")
+def llms_txt_route():
+    return PlainTextResponse(llms_txt(), media_type="text/plain; charset=utf-8")
+
+
+@app.get("/llms-full.txt")
+def llms_full_txt_route():
+    return PlainTextResponse(
+        llms_full_txt(faq_pairs(), HOW_IT_WORKS_PLAIN, REPORT_SCOPE_PLAIN),
+        media_type="text/plain; charset=utf-8",
+    )
+
+
+@app.get("/manifest.webmanifest")
+def web_manifest():
+    return JSONResponse(manifest_json())
+
+
+@app.get("/favicon.ico")
+def favicon_ico():
+    path = Path(STATIC_DIR) / "favicon.ico"
+    return Response(content=path.read_bytes(), media_type="image/x-icon")
+
+
+@app.get("/apple-touch-icon.png")
+def apple_touch_icon():
+    path = Path(STATIC_DIR) / "apple-touch-icon.png"
+    return Response(content=path.read_bytes(), media_type="image/png")
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

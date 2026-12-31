@@ -86,7 +86,7 @@ def opportunity_message(
     median_per_m2: float | None = None,
 ) -> str:
     lines = [
-        "Okazja · Ar — Radar gruntów",
+        "Okazja · Radar Gruntów",
         "",
         f"Działka: {teryt}",
         f"Cena ofertowa: {_pl_amount(asking_price_pln)} zł",
@@ -217,7 +217,7 @@ def handle_update(update: dict, client: TelegramClient | None = None) -> None:
         _reply(
             client,
             int(chat_id),
-            "Aby powiązać ten czat, otwórz link z Ar — Radar gruntów i naciśnij Start. Kod jest jednorazowy.",
+            "Aby powiązać ten czat, otwórz link z Radaru Gruntów i naciśnij Start. Kod jest jednorazowy.",
         )
         return
     result = consume_link_code(
@@ -230,7 +230,7 @@ def handle_update(update: dict, client: TelegramClient | None = None) -> None:
         _reply(
             client,
             int(chat_id),
-            "Ten czat jest powiązany z zapisem w Ar — Radar gruntów. "
+            "Ten czat jest powiązany z zapisem w Radarze Gruntów. "
             "W trakcie aktywnego okresu próbnego zostanie tu wysłane powiadomienie o okazji. "
             "Ta sama okazja nie zostanie wysłana drugi raz.",
         )
@@ -339,7 +339,7 @@ def fetch_linked_chat_profile(chat_id: int, client: TelegramClient | None = None
 
 
 TEST_MESSAGE = (
-    "Wiadomość testowa z Ar — Radar gruntów. "
+    "Wiadomość testowa z Radaru Gruntów. "
     "Powiązanie Telegrama działa. Alerty o okazjach wychodzą na ten czat przy aktywnym abonamencie."
 )
 TEST_COOLDOWN_SECONDS = 60

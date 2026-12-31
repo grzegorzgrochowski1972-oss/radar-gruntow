@@ -2967,9 +2967,10 @@ function bindMarketPanel() {
   if (watchForm) watchForm.addEventListener("submit", saveMarketWatch);
   const params = new URLSearchParams(window.location.search);
   const listingId = params.get("ogloszenie");
-  const teryt = params.get("teryt");
+  const teryt = params.get("teryt") || params.get("q") || params.get("query");
   if (teryt && queryEl) {
     queryEl.value = teryt;
+    runAnalyze({ query: teryt });
   }
   if (listingId) {
     drawer.hidden = false;
