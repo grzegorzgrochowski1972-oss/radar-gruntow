@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from html import escape
 from typing import Any
 from urllib.parse import urlunsplit
@@ -352,6 +353,19 @@ def graph_json_ld(nodes: list[dict[str, Any]]) -> str:
     return _json_ld({"@context": "https://schema.org", "@graph": nodes})
 
 
+def site_verification_tags() -> str:
+    tags: list[str] = []
+    google = (os.environ.get("GOOGLE_SITE_VERIFICATION") or "").strip()
+    bing = (os.environ.get("BING_SITE_VERIFICATION") or "").strip()
+    if google:
+        tags.append(
+            f'<meta name="google-site-verification" content="{escape(google, quote=True)}" />'
+        )
+    if bing:
+        tags.append(f'<meta name="msvalidate.01" content="{escape(bing, quote=True)}" />')
+    return "\n  ".join(tags)
+
+
 def head_tags(
     *,
     title: str,
@@ -393,6 +407,7 @@ def head_tags(
   <meta name="twitter:title" content="{safe_title}" />
   <meta name="twitter:description" content="{safe_description}" />
   <meta name="twitter:image" content="{image}" />
+  {site_verification_tags()}
   {json_ld}
   {extra}"""
 

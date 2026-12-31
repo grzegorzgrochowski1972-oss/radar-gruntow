@@ -82,7 +82,7 @@ from app.seo_pages import (
     pricing_html,
     sample_report_html,
 )
-from app.seo import homepage_json_ld, llms_full_txt
+from app.seo import homepage_json_ld, llms_full_txt, site_verification_tags
 from app.db import (
     activate_subscriber_plan,
     create_link_code,
@@ -2162,6 +2162,7 @@ def index():
     html = page.read_text(encoding="utf-8")
     legal = legal_settings()
     html = html.replace("{{LEGAL_EMAIL}}", legal["email"])
+    html = html.replace("{{SITE_VERIFICATION}}", site_verification_tags())
     html = html.replace("{{SEO_JSONLD}}", homepage_json_ld(faq_pairs()))
     html = html.replace("{{SEO_FALLBACK}}", homepage_fallback_html())
     return HTMLResponse(html)
