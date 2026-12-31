@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 from html import escape
 from typing import Any
 from urllib.parse import urlunsplit
@@ -203,11 +204,28 @@ def robots_txt() -> str:
 ROBOTS_TXT = robots_txt()
 
 
-def sitemap_xml(issue_paths: list[str] | None = None) -> str:
+def iso_date(value: str | None = None) -> str:
+    text = str(value or "").strip()
+    if len(text) >= 10 and text[4] == "-" and text[7] == "-":
+        return text[:10]
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def sitemap_xml(
+    issue_paths: list[str] | None = None,
+    *,
+    lastmod: str | None = None,
+    issue_lastmods: dict[str, str] | None = None,
+) -> str:
+    default_lastmod = iso_date(lastmod)
     urls = list(STATIC_SITEMAP_PATHS)
+    lastmods = {path: default_lastmod for path in urls}
     for path in issue_paths or []:
-        if path and path not in urls:
+        if not path:
+            continue
+        if path not in urls:
             urls.append(path)
+        lastmods[path] = iso_date((issue_lastmods or {}).get(path) or default_lastmod)
     parts = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
@@ -215,6 +233,7 @@ def sitemap_xml(issue_paths: list[str] | None = None) -> str:
     for path in urls:
         parts.append("  <url>")
         parts.append(f"    <loc>{canonical_url(path)}</loc>")
+        parts.append(f"    <lastmod>{lastmods[path]}</lastmod>")
         parts.append("  </url>")
     parts.append("</urlset>")
     parts.append("")

@@ -104,6 +104,9 @@ def test_sitemap_xml_lists_canonical_homepage():
     assert "<loc>https://radargruntow.pl/cennik</loc>" in body
     assert "<loc>https://radargruntow.pl/przykladowy-raport</loc>" in body
     assert "http://www.sitemaps.org/schemas/sitemap/0.9" in body
+    assert response.headers.get("content-type", "").startswith("application/xml; charset=utf-8")
+    assert "<lastmod>" in body
+    assert body.count("<lastmod>") == body.count("<loc>")
 
 
 def test_alias_hosts_redirect_permanently_and_keep_path_and_query():
@@ -264,6 +267,51 @@ def test_site_verification_meta_tags_render_only_when_env_vars_are_set(monkeypat
     google_only = client.get("/cennik").text
     assert 'name="google-site-verification"' in google_only
     assert "msvalidate.01" not in google_only
+
+
+def test_head_requests_return_get_headers_without_body():
+    client = TestClient(app)
+    paths = (
+        "/",
+        "/faq",
+        "/jak-to-dziala",
+        "/cennik",
+        "/przykladowy-raport",
+        "/kontakt",
+        "/regulamin",
+        "/polityka-prywatnosci",
+        "/newsletter",
+        "/sitemap.xml",
+        "/robots.txt",
+        "/llms.txt",
+        "/llms-full.txt",
+    )
+    for path in paths:
+        headers = {"Accept-Encoding": "identity"}
+        get_response = client.get(path, headers=headers)
+        head_response = client.head(path, headers=headers)
+        assert get_response.status_code == 200, path
+        assert head_response.status_code == 200, path
+        assert head_response.content == b"", path
+        assert head_response.headers.get("content-type") == get_response.headers.get("content-type"), path
+        assert head_response.headers.get("content-length") == get_response.headers.get("content-length"), path
+        assert head_response.headers.get("content-length") == str(len(get_response.content)), path
+    sitemap = client.head("/sitemap.xml")
+    assert sitemap.headers.get("content-type", "").startswith("application/xml; charset=utf-8")
+    assert sitemap.headers.get("content-length") not in {None, "0"}
+
+
+def test_sitemap_lastmod_uses_iso_date_and_newsletter_sent_date(monkeypatch):
+    from app import seo
+
+    xml = seo.sitemap_xml(
+        ["/newsletter/2026-W01"],
+        lastmod="2026-12-31",
+        issue_lastmods={"/newsletter/2026-W01": "2026-01-05T07:00:00+00:00"},
+    )
+    assert "<loc>https://radargruntow.pl/</loc>\n    <lastmod>2026-12-31</lastmod>" in xml
+    assert "<loc>https://radargruntow.pl/newsletter/2026-W01</loc>\n    <lastmod>2026-01-05</lastmod>" in xml
+    assert seo.iso_date("2026-03-09T12:00:00") == "2026-03-09"
 
 
 def test_static_assets_get_cache_headers_and_html_stays_gzip_capable():
