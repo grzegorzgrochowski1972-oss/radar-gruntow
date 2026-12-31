@@ -265,7 +265,7 @@ def build_issue_content(
                     "items": kept,
                 }
             )
-    subject = f"Newsletter Ar — Radar gruntów ({week_key})"
+    subject = f"Newsletter Radar Gruntów ({week_key})"
     return {
         "week_key": week_key,
         "subject": subject,

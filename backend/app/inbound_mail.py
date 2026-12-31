@@ -303,71 +303,71 @@ def mailbox_instructions() -> list[dict[str, str]]:
             "portal": "OLX",
             "steps": (
                 "Na OLX zapisuje się wyszukiwanie działek i włącza powiadomienia e-mail. "
-                "W skrzynce ustawia się filtr, który przekazuje te wiadomości na adres odbiorczy w Ar."
+                "W skrzynce ustawia się filtr, który przekazuje te wiadomości na adres odbiorczy w Radarze Gruntów."
             ),
         },
         {
             "portal": "Otodom",
             "steps": (
                 "Na Otodom zapisuje się wyszukiwanie i włącza alert e-mail o nowych ogłoszeniach. "
-                "Filtr w Gmailu, Interii albo Onecie przekazuje te alerty na adres odbiorczy w Ar."
+                "Filtr w Gmailu, Interii albo Onecie przekazuje te alerty na adres odbiorczy w Radarze Gruntów."
             ),
         },
         {
             "portal": "Gratka",
             "steps": (
                 "Na Gratce włącza się powiadomienia o nowych działkach. "
-                "Wiadomości z alertu przekazuje się filtrem na osobny adres w Ar."
+                "Wiadomości z alertu przekazuje się filtrem na osobny adres w Radarze Gruntów."
             ),
         },
         {
             "portal": "Morizon",
             "steps": (
                 "Na Morizonie zapisuje się obserwowane wyszukiwanie z alertem e-mail. "
-                "Filtr skrzynki przekazuje te wiadomości na adres odbiorczy w Ar."
+                "Filtr skrzynki przekazuje te wiadomości na adres odbiorczy w Radarze Gruntów."
             ),
         },
         {
             "portal": "Domiporta",
             "steps": (
                 "Na Domiporcie włącza się powiadomienia e-mail o nowych ofertach działek. "
-                "Alerty przekazuje się automatycznie na adres w Ar."
+                "Alerty przekazuje się automatycznie na adres w Radarze Gruntów."
             ),
         },
         {
             "portal": "Adresowo",
             "steps": (
                 "Na Adresowo zapisuje się wyszukiwanie i włącza alert e-mail. "
-                "Filtr skrzynki przekazuje te wiadomości na adres odbiorczy w Ar."
+                "Filtr skrzynki przekazuje te wiadomości na adres odbiorczy w Radarze Gruntów."
             ),
         },
         {
             "portal": "Nieruchomości-online",
             "steps": (
                 "Na Nieruchomości-online włącza się powiadomienia o nowych ogłoszeniach działek. "
-                "Alerty przekazuje się filtrem na adres w Ar."
+                "Alerty przekazuje się filtrem na adres w Radarze Gruntów."
             ),
         },
         {
             "portal": "Gmail",
             "steps": (
                 "W Gmailu: Ustawienia → Przekazywanie i POP/IMAP → Dodaj adres przekazywania. "
-                "Wkleja się adres z Ar. Gmail wyśle kod i link potwierdzenia — pojawią się w tym panelu. "
-                "Potem filtr: Od zawiera olx.pl albo otodom.pl, czynność Przekaż do adresu w Ar."
+                "Wkleja się adres z Radaru Gruntów. Gmail wyśle kod i link potwierdzenia — pojawią się w tym panelu. "
+                "Potem filtr: Od zawiera olx.pl albo otodom.pl, czynność Przekaż do adresu w Radarze Gruntów."
             ),
         },
         {
             "portal": "Interia",
             "steps": (
                 "W Interii: Ustawienia → Filtry wiadomości. Warunek: nadawca zawiera olx albo otodom. "
-                "Czynność: przekaż na adres odbiorczy w Ar. Jeśli Interia wyśle potwierdzenie, kod albo link pojawi się w panelu."
+                "Czynność: przekaż na adres odbiorczy w Radarze Gruntów. Jeśli Interia wyśle potwierdzenie, kod albo link pojawi się w panelu."
             ),
         },
         {
             "portal": "Onet",
             "steps": (
                 "W Onecie: Ustawienia → Filtry. Nadawca zawiera nazwę portalu. "
-                "Akcja: przekaż do adresu w Ar. Kod potwierdzenia, jeśli przyjdzie, będzie widoczny w panelu."
+                "Akcja: przekaż do adresu w Radarze Gruntów. Kod potwierdzenia, jeśli przyjdzie, będzie widoczny w panelu."
             ),
         },
     ]

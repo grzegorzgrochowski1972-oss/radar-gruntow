@@ -4,38 +4,64 @@ from __future__ import annotations
 
 from html import escape
 
+from app.brand import SITE_NAME, SITE_TAGLINE
 from app.config import legal_settings
+from app.seo import PAGE_META, page_json_ld
 
 EFFECTIVE_DATE = "30 grudnia 2026 r."
 
 
 def regulamin_html() -> str:
     legal = legal_settings()
-    return _page(
-        title="Regulamin — Ar — Radar gruntów",
+    meta = PAGE_META["/regulamin"]
+    return render_public_page(
+        title=meta["title"],
         heading="Regulamin świadczenia usług drogą elektroniczną",
+        description=meta["description"],
+        path="/regulamin",
         body=_regulamin_body(legal),
         legal=legal,
+        json_ld=page_json_ld(
+            path="/regulamin",
+            title=meta["title"],
+            crumbs=[("Strona główna", "/"), ("Regulamin", "/regulamin")],
+        ),
     )
 
 
 def privacy_html() -> str:
     legal = legal_settings()
-    return _page(
-        title="Polityka prywatności i cookies — Ar — Radar gruntów",
+    meta = PAGE_META["/polityka-prywatnosci"]
+    return render_public_page(
+        title=meta["title"],
         heading="Polityka prywatności i plików cookies (RODO)",
+        description=meta["description"],
+        path="/polityka-prywatnosci",
         body=_privacy_body(legal),
         legal=legal,
+        json_ld=page_json_ld(
+            path="/polityka-prywatnosci",
+            title=meta["title"],
+            crumbs=[("Strona główna", "/"), ("Polityka prywatności", "/polityka-prywatnosci")],
+        ),
     )
 
 
 def contact_html() -> str:
     legal = legal_settings()
-    return _page(
-        title="Dane firmy i kontakt — Ar — Radar gruntów",
+    meta = PAGE_META["/kontakt"]
+    return render_public_page(
+        title=meta["title"],
         heading="Dane firmy i kontakt",
+        description=meta["description"],
+        path="/kontakt",
         body=_contact_body(legal),
         legal=legal,
+        json_ld=page_json_ld(
+            path="/kontakt",
+            title=meta["title"],
+            crumbs=[("Strona główna", "/"), ("Dane firmy i kontakt", "/kontakt")],
+        ),
     )
 
 
@@ -63,6 +89,14 @@ def _footer_html(legal: dict[str, str]) -> str:
     email = escape(legal["email"])
     return f"""
     <footer>
+      <a href="/jak-to-dziala">Jak to działa</a>
+      ·
+      <a href="/faq">Pytania i odpowiedzi</a>
+      ·
+      <a href="/cennik">Cennik</a>
+      ·
+      <a href="/przykladowy-raport">Przykładowy raport</a>
+      ·
       <a href="/regulamin">Regulamin</a>
       ·
       <a href="/polityka-prywatnosci">Polityka prywatności</a>
@@ -75,72 +109,42 @@ def _footer_html(legal: dict[str, str]) -> str:
     </footer>"""
 
 
-def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
+def render_public_page(
+    *,
+    title: str,
+    heading: str,
+    description: str,
+    path: str,
+    body: str,
+    legal: dict[str, str],
+    json_ld: str = "",
+    robots: str = "index,follow",
+    og_type: str = "website",
+) -> str:
+    from app.seo import head_tags
+
     return f"""<!DOCTYPE html>
 <html lang="pl">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{escape(title)}</title>
-  <meta name="theme-color" content="#0D5C5C" />
-  <link rel="icon" type="image/svg+xml" href="/static/ar-logo.svg" />
+{head_tags(title=title, description=description, path=path, robots=robots, og_type=og_type, json_ld=json_ld)}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    :root {{ --ink:#101820; --muted:#667085; --line:#e6e9ee; --accent:#0f766e; --accent-2:#115e59; --bg:#f3f5f7; }}
-    * {{ box-sizing: border-box; }}
-    body {{ margin:0; color:var(--ink); background:var(--bg); font-family:Inter,"Segoe UI",sans-serif; line-height:1.6; }}
-    a {{ color:var(--accent-2); }}
-    .top {{
-      display:flex; align-items:center; justify-content:space-between; gap:16px;
-      min-height:56px; padding:8px 16px; background:#fff; border-bottom:1px solid var(--line);
-    }}
-    .brand {{ display:flex; align-items:center; gap:10px; color:inherit; text-decoration:none; }}
-    .brand img {{ width:32px; height:32px; border-radius:9px; }}
-    .brand strong {{ display:block; font-size:18px; letter-spacing:-0.04em; color:#0b2545; }}
-    .brand span {{ display:block; color:var(--muted); font-size:11px; }}
-    .top-links {{ display:flex; gap:8px; flex-wrap:wrap; }}
-    .top-links a {{ font-weight:600; text-decoration:none; padding:8px 10px; border-radius:9px; }}
-    .top-links a:hover {{ background:#f0fdfa; }}
-    .top-links a:focus-visible, .brand:focus-visible, .back:focus-visible {{ outline:2px solid var(--accent); outline-offset:2px; }}
-    .wrap {{ max-width: 820px; margin: 0 auto; padding: 24px 20px 40px; }}
-    .back {{ display:inline-block; margin-bottom: 18px; font-weight:600; text-decoration:none; }}
-    .back:hover {{ text-decoration:underline; }}
-    article {{ background:#fff; border:1px solid var(--line); border-radius:18px; padding: 24px 22px 12px; }}
-    h1 {{ margin:0 0 8px; font-size:28px; letter-spacing:-0.03em; color:var(--accent-2); }}
-    h2 {{ margin: 26px 0 8px; font-size:18px; color:var(--accent-2); }}
-    p, li {{ font-size:15px; }}
-    footer {{
-      display:flex; flex-wrap:wrap; justify-content:center; gap:12px;
-      margin:0; padding:8px 16px; color:var(--muted); font-size:12px;
-      background:#fff; border-top:1px solid var(--line);
-    }}
-    footer a {{ font-weight:600; }}
-    .contact-list {{ list-style:none; padding:0; margin: 12px 0 18px; }}
-    .contact-list li {{ margin: 0 0 10px; }}
-    .contact-list span {{ display:block; color:var(--muted); font-size:13px; }}
-    @media (max-width: 768px) {{
-      .wrap {{ padding: 16px 14px 32px; overflow-x: hidden; }}
-      .brand strong {{ font-size: 18px; }}
-      article {{ padding: 16px 14px 8px; }}
-      h1 {{ font-size: 22px; overflow-wrap: anywhere; }}
-      h2 {{ font-size: 17px; }}
-      p, li {{ overflow-wrap: anywhere; }}
-    }}
-  </style>
+  <link href="/static/pages.css" rel="stylesheet" />
 </head>
 <body>
   <header class="top">
     <a class="brand" href="/">
-      <img src="/static/ar-logo.svg" width="32" height="32" alt="" />
+      <img src="/static/ar-logo.svg" width="32" height="32" alt="Znak Ar" />
       <div>
-        <strong>Ar</strong>
-        <span>Radar gruntów</span>
+        <strong>{escape(SITE_NAME)}</strong>
+        <span>{escape(SITE_TAGLINE)}</span>
       </div>
     </a>
     <nav class="top-links" aria-label="Nawigacja">
-      <a href="/?cennik=1">Cennik</a>
+      <a href="/jak-to-dziala">Jak to działa</a>
+      <a href="/faq">FAQ</a>
+      <a href="/cennik">Cennik</a>
       <a href="/">Mapa</a>
     </nav>
   </header>
@@ -148,7 +152,7 @@ def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
     <a class="back" href="/">← Wróć do serwisu</a>
     <article>
       <h1>{escape(heading)}</h1>
-      <p>Serwis <strong>Ar — Radar gruntów</strong> (<a href="https://radargruntow.pl">https://radargruntow.pl</a>).</p>
+      <p>Serwis <strong>{escape(SITE_NAME)}</strong> (<a href="https://radargruntow.pl">https://radargruntow.pl</a>).</p>
       {body}
     </article>
   </div>
@@ -156,6 +160,21 @@ def _page(*, title: str, heading: str, body: str, legal: dict[str, str]) -> str:
 </body>
 </html>
 """
+
+
+def _page(*, title: str, heading: str, body: str, legal: dict[str, str], path: str = "/", description: str = "", robots: str = "index,follow", json_ld: str = "", og_type: str = "website") -> str:
+    meta_description = description or title
+    return render_public_page(
+        title=title,
+        heading=heading,
+        description=meta_description,
+        path=path,
+        body=body,
+        legal=legal,
+        json_ld=json_ld,
+        robots=robots,
+        og_type=og_type,
+    )
 
 
 def _contact_body(legal: dict[str, str]) -> str:
@@ -167,7 +186,7 @@ def _contact_body(legal: dict[str, str]) -> str:
     phone = escape(legal["phone"])
     tel = escape(_tel_href(legal["phone"]))
     return f"""
-      <p>Dane usługodawcy serwisu Ar — Radar gruntów.</p>
+      <p>Dane usługodawcy serwisu Radar Gruntów.</p>
       <ul class="contact-list">
         <li><span>Nazwa</span>{name}</li>
         <li><span>NIP</span>{nip}</li>
@@ -187,7 +206,7 @@ def _regulamin_body(legal: dict[str, str]) -> str:
       <p>Usługodawcą jest {identity}.</p>
       <p>Użyte w Regulaminie określenia oznaczają:</p>
       <ul>
-        <li><strong>Serwis</strong> — serwis internetowy Ar — Radar gruntów dostępny pod adresem https://radargruntow.pl.</li>
+        <li><strong>Serwis</strong> — serwis internetowy Radar Gruntów dostępny pod adresem https://radargruntow.pl.</li>
         <li><strong>Usługodawca</strong> — podmiot wskazany powyżej, świadczący usługi drogą elektroniczną.</li>
         <li><strong>Usługobiorca</strong> — osoba korzystająca z Serwisu, w tym posiadacz Konta.</li>
         <li><strong>Konto</strong> — indywidualny dostęp do funkcji Serwisu po rejestracji adresu e-mail i hasła.</li>

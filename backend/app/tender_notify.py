@@ -165,7 +165,7 @@ def tender_place_line(item: dict) -> str:
 
 def tender_telegram_message(item: dict) -> str:
     lines = [
-        "Okazja z przetargu · Ar — Radar gruntów",
+        "Okazja z przetargu · Radar Gruntów",
         "",
         item.get("title") or "Ogłoszenie sprzedaży gruntu",
         f"Gmina / obręb / działka: {tender_place_line(item)}",

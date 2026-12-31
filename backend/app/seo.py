@@ -1,10 +1,16 @@
-"""SEO: robots, sitemap i kanoniczna domena produkcyjna."""
+"""SEO i AEO: kanoniczna domena, robots, sitemap, metadane, JSON-LD i llms.txt."""
 
 from __future__ import annotations
 
+import json
+from html import escape
+from typing import Any
 from urllib.parse import urlunsplit
 
-CANONICAL_ORIGIN = "https://radargruntow.pl"
+from app.brand import SITE_NAME, SITE_ORIGIN, SITE_TAGLINE
+from app.config import legal_settings
+
+CANONICAL_ORIGIN = SITE_ORIGIN
 CANONICAL_HOST = "radargruntow.pl"
 HEALTH_PATH = "/api/health"
 
@@ -16,7 +22,6 @@ REDIRECT_HOSTS = frozenset(
     }
 )
 
-# Hosty, których nie wolno przekierowywać: testy, healthcheck i adres tymczasowy.
 PASSTHROUGH_HOSTS = frozenset(
     {
         "localhost",
@@ -28,32 +33,109 @@ PASSTHROUGH_HOSTS = frozenset(
     }
 )
 
-ROBOTS_TXT = (
-    "User-agent: *\n"
-    "Allow: /\n"
-    "Sitemap: https://radargruntow.pl/sitemap.xml\n"
+DISALLOW_PATHS = (
+    "/api/",
+    "/newsletter/admin",
+    "/newsletter/zatwierdz",
+    "/newsletter/odrzuc",
+    "/newsletter/wypisz",
+    "/admin",
+    "/panel",
 )
 
-SITEMAP_XML = (
-    '<?xml version="1.0" encoding="UTF-8"?>\n'
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    "  <url>\n"
-    "    <loc>https://radargruntow.pl/</loc>\n"
-    "  </url>\n"
-    "  <url>\n"
-    "    <loc>https://radargruntow.pl/regulamin</loc>\n"
-    "  </url>\n"
-    "  <url>\n"
-    "    <loc>https://radargruntow.pl/polityka-prywatnosci</loc>\n"
-    "  </url>\n"
-    "  <url>\n"
-    "    <loc>https://radargruntow.pl/kontakt</loc>\n"
-    "  </url>\n"
-    "  <url>\n"
-    "    <loc>https://radargruntow.pl/newsletter</loc>\n"
-    "  </url>\n"
-    "</urlset>\n"
+AI_AND_SEARCH_AGENTS = (
+    "Googlebot",
+    "Bingbot",
+    "GPTBot",
+    "OAI-SearchBot",
+    "ChatGPT-User",
+    "ClaudeBot",
+    "Claude-SearchBot",
+    "Claude-User",
+    "PerplexityBot",
+    "Perplexity-User",
+    "Google-Extended",
+    "Applebot",
+    "Applebot-Extended",
 )
+
+STATIC_SITEMAP_PATHS = (
+    "/",
+    "/jak-to-dziala",
+    "/faq",
+    "/cennik",
+    "/przykladowy-raport",
+    "/newsletter",
+    "/kontakt",
+    "/regulamin",
+    "/polityka-prywatnosci",
+)
+
+HOME_TITLE = f"{SITE_NAME}: analiza działek, MPZP i RCN"
+HOME_DESCRIPTION = (
+    f"{SITE_TAGLINE}. MPZP, plan ogólny gminy, ceny RCN, uzbrojenie GESUT, "
+    "podział gruntów i alerty. Publiczne dane GUGiK, ISOK i usług gminnych."
+)
+
+PAGE_META: dict[str, dict[str, str]] = {
+    "/": {
+        "title": HOME_TITLE,
+        "description": HOME_DESCRIPTION,
+    },
+    "/jak-to-dziala": {
+        "title": f"Jak to działa — {SITE_NAME}",
+        "description": (
+            "Jak sprawdza się działkę w Radarze Gruntów: numer TERYT albo klik na mapie, "
+            "MPZP, plan ogólny, RCN, uzbrojenie i raport PDF."
+        ),
+    },
+    "/faq": {
+        "title": f"Pytania i odpowiedzi — {SITE_NAME}",
+        "description": (
+            "Jak sprawdzić przeznaczenie działki, czym różni się MPZP od planu ogólnego, "
+            "co to jest RCN, jak wycenić działkę i co zawiera raport PDF."
+        ),
+    },
+    "/cennik": {
+        "title": f"Cennik planów i raportu PDF — {SITE_NAME}",
+        "description": (
+            "Ceny brutto: Darmowy 0 zł, Start 49 zł, Inwestor 99 zł, Pro 199 zł, "
+            "raport PDF działki 39 zł. Płatność nie odnawia się automatycznie."
+        ),
+    },
+    "/przykladowy-raport": {
+        "title": f"Przykładowy raport PDF działki — {SITE_NAME}",
+        "description": (
+            "Co zawiera raport PDF działki: tożsamość, mapa, MPZP, plan ogólny, RCN, "
+            "uzbrojenie GESUT, ryzyka i źródła. Plik przykładowy nie jest publikowany."
+        ),
+    },
+    "/newsletter": {
+        "title": f"Newsletter o gruntach — {SITE_NAME}",
+        "description": (
+            "Bezpłatny cotygodniowy newsletter o gruntach, przepisach i inwestycjach. "
+            "Archiwum wysłanych wydań jest publiczne."
+        ),
+    },
+    "/kontakt": {
+        "title": f"Dane firmy i kontakt — {SITE_NAME}",
+        "description": (
+            f"Dane usługodawcy serwisu {SITE_NAME}: nazwa, NIP, adres, e-mail i telefon."
+        ),
+    },
+    "/regulamin": {
+        "title": f"Regulamin — {SITE_NAME}",
+        "description": (
+            f"Regulamin świadczenia usług drogą elektroniczną w serwisie {SITE_NAME}."
+        ),
+    },
+    "/polityka-prywatnosci": {
+        "title": f"Polityka prywatności i cookies — {SITE_NAME}",
+        "description": (
+            f"Polityka prywatności i plików cookies serwisu {SITE_NAME}, w tym zasady RODO."
+        ),
+    },
+}
 
 
 def normalize_host(value: str | None) -> str:
@@ -90,3 +172,362 @@ def should_redirect_to_canonical(host: str, path: str) -> bool:
 def canonical_redirect_url(path: str, query: str) -> str:
     target_path = path or "/"
     return urlunsplit(("https", CANONICAL_HOST, target_path, query, ""))
+
+
+def canonical_url(path: str) -> str:
+    cleaned = path or "/"
+    if cleaned != "/" and cleaned.endswith("/"):
+        cleaned = cleaned.rstrip("/")
+    if cleaned == "/":
+        return f"{CANONICAL_ORIGIN}/"
+    return f"{CANONICAL_ORIGIN}{cleaned}"
+
+
+def robots_txt() -> str:
+    lines = ["User-agent: *", "Allow: /"]
+    for path in DISALLOW_PATHS:
+        lines.append(f"Disallow: {path}")
+    lines.append("")
+    for agent in AI_AND_SEARCH_AGENTS:
+        lines.append(f"User-agent: {agent}")
+        lines.append("Allow: /")
+        for path in DISALLOW_PATHS:
+            lines.append(f"Disallow: {path}")
+        lines.append("")
+    lines.append(f"Sitemap: {CANONICAL_ORIGIN}/sitemap.xml")
+    lines.append("")
+    return "\n".join(lines)
+
+
+ROBOTS_TXT = robots_txt()
+
+
+def sitemap_xml(issue_paths: list[str] | None = None) -> str:
+    urls = list(STATIC_SITEMAP_PATHS)
+    for path in issue_paths or []:
+        if path and path not in urls:
+            urls.append(path)
+    parts = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
+    for path in urls:
+        parts.append("  <url>")
+        parts.append(f"    <loc>{canonical_url(path)}</loc>")
+        parts.append("  </url>")
+    parts.append("</urlset>")
+    parts.append("")
+    return "\n".join(parts)
+
+
+SITEMAP_XML = sitemap_xml()
+
+
+def _json_ld(data: Any) -> str:
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    return f'<script type="application/ld+json">{payload}</script>'
+
+
+def organization_node(legal: dict[str, str] | None = None) -> dict[str, Any]:
+    legal = legal or legal_settings()
+    node: dict[str, Any] = {
+        "@type": "Organization",
+        "@id": f"{CANONICAL_ORIGIN}/#organization",
+        "name": legal.get("company_name") or SITE_NAME,
+        "alternateName": SITE_NAME,
+        "url": f"{CANONICAL_ORIGIN}/",
+        "logo": f"{CANONICAL_ORIGIN}/static/icon-512.png",
+        "email": legal.get("email") or "kontakt@radargruntow.pl",
+        "telephone": legal.get("phone") or "",
+        "address": {
+            "@type": "PostalAddress",
+            "streetAddress": legal.get("address") or "",
+            "addressCountry": "PL",
+        },
+    }
+    nip = (legal.get("nip") or "").strip()
+    if nip and nip[0].isdigit():
+        node["vatID"] = nip
+        node["taxID"] = nip
+    return node
+
+
+def website_node() -> dict[str, Any]:
+    return {
+        "@type": "WebSite",
+        "@id": f"{CANONICAL_ORIGIN}/#website",
+        "name": SITE_NAME,
+        "alternateName": ["radargruntow.pl", "Radar gruntów"],
+        "url": f"{CANONICAL_ORIGIN}/",
+        "inLanguage": "pl-PL",
+        "publisher": {"@id": f"{CANONICAL_ORIGIN}/#organization"},
+        "potentialAction": {
+            "@type": "SearchAction",
+            "target": f"{CANONICAL_ORIGIN}/?q={{search_term_string}}",
+            "query-input": "required name=search_term_string",
+        },
+    }
+
+
+def software_node() -> dict[str, Any]:
+    return {
+        "@type": ["SoftwareApplication", "WebApplication"],
+        "@id": f"{CANONICAL_ORIGIN}/#app",
+        "name": SITE_NAME,
+        "url": f"{CANONICAL_ORIGIN}/",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "pl-PL",
+        "description": HOME_DESCRIPTION,
+        "offers": [
+            {
+                "@type": "Offer",
+                "name": "Darmowy",
+                "price": "0",
+                "priceCurrency": "PLN",
+                "description": "Plan Darmowy, 0 zł brutto",
+            },
+            {
+                "@type": "Offer",
+                "name": "Start",
+                "price": "49",
+                "priceCurrency": "PLN",
+                "description": "49 zł brutto za 30 dni albo 490 zł za rok",
+            },
+            {
+                "@type": "Offer",
+                "name": "Inwestor",
+                "price": "99",
+                "priceCurrency": "PLN",
+                "description": "99 zł brutto za 30 dni albo 990 zł za rok",
+            },
+            {
+                "@type": "Offer",
+                "name": "Pro",
+                "price": "199",
+                "priceCurrency": "PLN",
+                "description": "199 zł brutto za 30 dni albo 1990 zł za rok",
+            },
+            {
+                "@type": "Offer",
+                "name": "Raport PDF działki",
+                "price": "39",
+                "priceCurrency": "PLN",
+                "description": "Raport PDF działki, 39 zł brutto jednorazowo",
+            },
+        ],
+        "publisher": {"@id": f"{CANONICAL_ORIGIN}/#organization"},
+    }
+
+
+def breadcrumb_node(items: list[tuple[str, str]]) -> dict[str, Any]:
+    elements = []
+    for index, (name, path) in enumerate(items, start=1):
+        elements.append(
+            {
+                "@type": "ListItem",
+                "position": index,
+                "name": name,
+                "item": canonical_url(path),
+            }
+        )
+    return {"@type": "BreadcrumbList", "itemListElement": elements}
+
+
+def faq_node(pairs: list[tuple[str, str]]) -> dict[str, Any]:
+    return {
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": question,
+                "acceptedAnswer": {"@type": "Answer", "text": answer},
+            }
+            for question, answer in pairs
+        ],
+    }
+
+
+def graph_json_ld(nodes: list[dict[str, Any]]) -> str:
+    return _json_ld({"@context": "https://schema.org", "@graph": nodes})
+
+
+def head_tags(
+    *,
+    title: str,
+    description: str,
+    path: str,
+    robots: str = "index,follow",
+    og_type: str = "website",
+    json_ld: str = "",
+    extra: str = "",
+) -> str:
+    url = canonical_url(path)
+    image = f"{CANONICAL_ORIGIN}/static/og-image.png"
+    safe_title = escape(title, quote=True)
+    safe_description = escape(description, quote=True)
+    return f"""  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>{escape(title)}</title>
+  <meta name="description" content="{safe_description}" />
+  <meta name="robots" content="{escape(robots, quote=True)}" />
+  <link rel="canonical" href="{url}" />
+  <link rel="describedby" href="{CANONICAL_ORIGIN}/llms.txt" />
+  <meta name="theme-color" content="#0D5C5C" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="/static/ar-logo.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta property="og:type" content="{escape(og_type, quote=True)}" />
+  <meta property="og:locale" content="pl_PL" />
+  <meta property="og:site_name" content="{escape(SITE_NAME, quote=True)}" />
+  <meta property="og:title" content="{safe_title}" />
+  <meta property="og:description" content="{safe_description}" />
+  <meta property="og:url" content="{url}" />
+  <meta property="og:image" content="{image}" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="{escape(SITE_NAME + ' — ' + SITE_TAGLINE, quote=True)}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="{safe_title}" />
+  <meta name="twitter:description" content="{safe_description}" />
+  <meta name="twitter:image" content="{image}" />
+  {json_ld}
+  {extra}"""
+
+
+def homepage_json_ld(faq_pairs: list[tuple[str, str]]) -> str:
+    legal = legal_settings()
+    return graph_json_ld(
+        [
+            organization_node(legal),
+            website_node(),
+            software_node(),
+            faq_node(faq_pairs),
+            breadcrumb_node([("Strona główna", "/")]),
+        ]
+    )
+
+
+def page_json_ld(
+    *,
+    path: str,
+    title: str,
+    crumbs: list[tuple[str, str]],
+    extra_nodes: list[dict[str, Any]] | None = None,
+) -> str:
+    nodes: list[dict[str, Any]] = [
+        organization_node(),
+        breadcrumb_node(crumbs),
+        {
+            "@type": "WebPage",
+            "name": title,
+            "url": canonical_url(path),
+            "inLanguage": "pl-PL",
+            "isPartOf": {"@id": f"{CANONICAL_ORIGIN}/#website"},
+        },
+    ]
+    if extra_nodes:
+        nodes.extend(extra_nodes)
+    return graph_json_ld(nodes)
+
+
+def llms_txt() -> str:
+    return f"""# {SITE_NAME}
+
+> {SITE_TAGLINE}. Serwis zestawia publiczne dane działki: MPZP, plan ogólny, RCN, uzbrojenie GESUT, ryzyka i orientacyjny podział. Zasięg funkcji regionalnych obejmuje województwo mazowieckie. Wyszukiwanie działki po numerze TERYT działa przez krajową usługę ULDK.
+
+Base URL: {CANONICAL_ORIGIN}/
+
+{SITE_NAME} nie zastępuje wypisu z MPZP, operatu szacunkowego ani warunków przyłączenia. Gdy źródło milczy, karta podaje brak danych.
+
+Ceny brutto: Darmowy 0 zł; Start 49 zł / 30 dni albo 490 zł / rok; Inwestor 99 zł / 30 dni albo 990 zł / rok; Pro 199 zł / 30 dni albo 1990 zł / rok; raport PDF działki 39 zł.
+
+## Strony
+
+- [Strona główna i mapa]({CANONICAL_ORIGIN}/): wyszukiwanie działki i mapa
+- [Jak to działa]({CANONICAL_ORIGIN}/jak-to-dziala): przebieg analizy działki
+- [Pytania i odpowiedzi]({CANONICAL_ORIGIN}/faq): MPZP, plan ogólny, RCN, wycena, GESUT, raport PDF
+- [Cennik]({CANONICAL_ORIGIN}/cennik): plany i raport PDF
+- [Przykładowy raport]({CANONICAL_ORIGIN}/przykladowy-raport): zakres raportu PDF bez publikacji pliku
+- [Newsletter]({CANONICAL_ORIGIN}/newsletter): archiwum wydań
+- [Kontakt]({CANONICAL_ORIGIN}/kontakt): dane usługodawcy
+- [Pełny opis dla modeli]({CANONICAL_ORIGIN}/llms-full.txt): funkcje, ograniczenia i odpowiedzi FAQ
+
+## Optional
+
+- [Regulamin]({CANONICAL_ORIGIN}/regulamin)
+- [Polityka prywatności]({CANONICAL_ORIGIN}/polityka-prywatnosci)
+- [Mapa witryny]({CANONICAL_ORIGIN}/sitemap.xml)
+"""
+
+
+def llms_full_txt(faq_pairs: list[tuple[str, str]], how_it_works: str, report_scope: str) -> str:
+    faq_blocks = []
+    for question, answer in faq_pairs:
+        faq_blocks.append(f"### {question}\n\n{answer}")
+    faq_text = "\n\n".join(faq_blocks)
+    return f"""# {SITE_NAME}
+
+> {SITE_TAGLINE}.
+
+Base URL: {CANONICAL_ORIGIN}/
+
+## Czym jest serwis
+
+{SITE_NAME} to aplikacja webowa do analizy działki dla inwestora gruntowego. Publiczne wyszukiwanie i mapa działają bez logowania. Konto nie jest wymagane do pierwszego sprawdzenia numeru TERYT albo kliknięcia działki na mapie.
+
+## Jak to działa
+
+{how_it_works}
+
+## Cennik
+
+- Darmowy — 0 zł: 5 analiz działek w miesiącu kalendarzowym, lista przetargów bez okazji, bez alertów.
+- Start — 49 zł / 30 dni albo 490 zł / rok: nielimitowane analizy, okazje, alerty w maksymalnie 2 gminach.
+- Inwestor — 99 zł / 30 dni albo 990 zł / rok: pełne alerty, nielimitowane gminy, adres do przekazywania maili.
+- Pro — 199 zł / 30 dni albo 1990 zł / rok: wszystko z Inwestora, raporty PDF bez limitu.
+- Raport PDF działki — 39 zł jednorazowo.
+
+Płatność jest jednorazowa za okres i nie odnawia się automatycznie. Operatorem płatności jest Paynow.
+
+## Raport PDF
+
+{report_scope}
+
+Przykładowy plik PDF nie jest publikowany, dopóki właściciel serwisu go nie zatwierdzi.
+
+## Pytania i odpowiedzi
+
+{faq_text}
+
+## Adresy
+
+- {CANONICAL_ORIGIN}/
+- {CANONICAL_ORIGIN}/jak-to-dziala
+- {CANONICAL_ORIGIN}/faq
+- {CANONICAL_ORIGIN}/cennik
+- {CANONICAL_ORIGIN}/przykladowy-raport
+- {CANONICAL_ORIGIN}/newsletter
+- {CANONICAL_ORIGIN}/kontakt
+- {CANONICAL_ORIGIN}/llms.txt
+"""
+
+
+def manifest_json() -> dict[str, Any]:
+    return {
+        "name": SITE_NAME,
+        "short_name": SITE_NAME,
+        "description": SITE_TAGLINE,
+        "lang": "pl",
+        "start_url": "/",
+        "display": "standalone",
+        "background_color": "#f3f5f7",
+        "theme_color": "#0D5C5C",
+        "icons": [
+            {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+            {"src": "/static/ar-logo.svg", "sizes": "any", "type": "image/svg+xml"},
+        ],
+    }

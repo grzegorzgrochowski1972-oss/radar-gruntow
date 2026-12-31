@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 def alert_message(event: dict, impacts: list[dict] | None = None) -> str:
     gmina = event.get("commune") or event.get("gmina_teryt") or "gmina"
     lines = [
-        "Zmiana planu · Ar — Radar gruntów",
+        "Zmiana planu · Radar Gruntów",
         "",
         f"Gmina: {gmina}",
         f"Rodzaj: {plan_kind_label(event.get('plan_kind'))} — {event_type_label(event.get('event_type'))}",
@@ -65,7 +65,7 @@ def alert_email_html(event: dict, impacts: list[dict] | None = None) -> str:
     body = "<br>".join(html.escape(line) if line else "<br>" for line in text.splitlines())
     return f"""
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
-      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Ar — Radar gruntów</p>
+      <p style="color:#0D5C5C;font-weight:700;margin:0 0 12px">Radar Gruntów</p>
       <h1 style="font-size:20px;margin:0 0 12px">Zmiana planu miejscowego albo planu ogólnego</h1>
       <p>{body}</p>
     </div>

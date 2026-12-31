@@ -22,14 +22,15 @@ def test_homepage_uses_ar_brand_and_svg_logo():
     page = client.get("/")
     assert page.status_code == 200
     html = page.text
-    assert "<title>Ar — Radar gruntów: analiza działek, MPZP i RCN</title>" in html
+    assert "<title>Radar Gruntów: analiza działek, MPZP i RCN</title>" in html
     assert 'rel="icon"' in html
     assert 'type="image/svg+xml"' in html
     assert 'href="/static/ar-logo.svg"' in html
     assert 'src="/static/ar-logo.svg"' in html
     assert ">RG<" not in html
-    assert "<strong>Ar</strong>" in html
-    assert "Radar gruntów" in html
+    assert "<h1>Radar Gruntów</h1>" in html
+    assert "Analiza działek z mapą, planami i cenami" in html
+    assert "Ar — Radar gruntów" not in html
     logo = client.get("/static/ar-logo.svg")
     assert logo.status_code == 200
     assert "svg" in logo.headers.get("content-type", "")

@@ -84,7 +84,7 @@ def market_telegram_message(item: dict) -> str:
     base = public_base_url()
     listing_link = f"{base}/?ogloszenie={item['id']}"
     lines = [
-        "Nowe ogłoszenie z rynku · Ar — Radar gruntów",
+        "Nowe ogłoszenie z rynku · Radar Gruntów",
         "",
         item.get("title") or "Ogłoszenie działki",
         f"Cena: {_amount(item.get('price_pln'))} zł",
