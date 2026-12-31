@@ -240,6 +240,32 @@ def test_faq_llms_manifest_and_icons_are_public():
         assert png.size == (180, 180)
 
 
+def test_site_verification_meta_tags_render_only_when_env_vars_are_set(monkeypatch):
+    client = TestClient(app)
+    monkeypatch.delenv("GOOGLE_SITE_VERIFICATION", raising=False)
+    monkeypatch.delenv("BING_SITE_VERIFICATION", raising=False)
+    bare = client.get("/").text
+    assert "google-site-verification" not in bare
+    assert "msvalidate.01" not in bare
+    assert "{{SITE_VERIFICATION}}" not in bare
+
+    monkeypatch.setenv("GOOGLE_SITE_VERIFICATION", 'google-token"><script>')
+    monkeypatch.setenv("BING_SITE_VERIFICATION", "bing-token&x")
+    for path in ("/", "/faq", "/kontakt", "/newsletter"):
+        html = client.get(path).text
+        assert (
+            '<meta name="google-site-verification" content="google-token&quot;&gt;&lt;script&gt;" />'
+            in html
+        ), path
+        assert '<meta name="msvalidate.01" content="bing-token&amp;x" />' in html, path
+        assert "<script>" not in html.split("google-site-verification", 1)[1][:80]
+
+    monkeypatch.delenv("BING_SITE_VERIFICATION", raising=False)
+    google_only = client.get("/cennik").text
+    assert 'name="google-site-verification"' in google_only
+    assert "msvalidate.01" not in google_only
+
+
 def test_static_assets_get_cache_headers_and_html_stays_gzip_capable():
     client = TestClient(app)
     css = client.get("/static/app.css")
