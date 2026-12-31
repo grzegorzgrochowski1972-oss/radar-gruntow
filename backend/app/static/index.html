@@ -9,6 +9,9 @@
   <link rel="canonical" href="https://radargruntow.pl/" />
   <link rel="describedby" href="https://radargruntow.pl/llms.txt" />
   <meta name="theme-color" content="#0D5C5C" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Radar Gruntów" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" type="image/svg+xml" href="/static/ar-logo.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png" />
@@ -66,6 +69,8 @@
       </div>
       <div class="top-actions" id="site-nav">
         <button type="button" id="plans-open" class="listings-open nav-keep">Cennik</button>
+        <button type="button" class="listings-open nav-keep pwa-install" data-pwa-install hidden>Zainstaluj aplikację</button>
+        <button type="button" class="auth-link pwa-install" data-pwa-dismiss="install" hidden>Nie teraz</button>
         <div class="desktop-menu">
           <button type="button" id="desktop-menu-open" class="nav-text" aria-expanded="false" aria-controls="desktop-menu-panel" aria-haspopup="true">Menu</button>
           <div id="desktop-menu-panel" class="desktop-menu-panel" hidden role="menu" aria-label="Menu serwisu">
@@ -80,6 +85,7 @@
             <a class="desktop-menu-item" role="menuitem" href="/polityka-prywatnosci">Polityka prywatności</a>
             <a class="desktop-menu-item" role="menuitem" href="/kontakt">Dane firmy i kontakt</a>
             <a class="desktop-menu-item" role="menuitem" href="/newsletter">Newsletter</a>
+            <button type="button" class="desktop-menu-item pwa-install" role="menuitem" data-pwa-install hidden>Zainstaluj aplikację</button>
           </div>
         </div>
         <button type="button" id="plan-changes-open" class="listings-open nav-secondary">Zmiany planów</button>
@@ -105,6 +111,7 @@
           <a href="/polityka-prywatnosci">Polityka prywatności</a>
           <a href="/kontakt">Dane firmy i kontakt</a>
           <a href="/newsletter">Newsletter</a>
+          <button type="button" class="listings-open pwa-install" data-pwa-install hidden>Zainstaluj aplikację</button>
         </div>
       </div>
       <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Otwórz menu">
@@ -522,7 +529,16 @@
     </aside>
   </div>
   {{SEO_FALLBACK}}
+  <div id="pwa-ios-hint" class="pwa-banner" hidden>
+    <p>Na iPhonie aplikację dodaje się przez Udostępnij → Do ekranu początkowego.</p>
+    <button type="button" class="layer-toggle" data-pwa-dismiss="ios">Zamknij</button>
+  </div>
+  <div id="pwa-update-toast" class="pwa-banner" hidden>
+    <p>Dostępna nowa wersja — odśwież</p>
+    <button type="button" class="filterbtn accent" id="pwa-update-refresh">Odśwież</button>
+  </div>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/pwa.js" defer></script>
 </body>
 </html>

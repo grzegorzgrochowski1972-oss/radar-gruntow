@@ -248,6 +248,8 @@ async def canonical_host_redirect(request: Request, call_next):
         response.headers.setdefault("Cache-Control", "public, max-age=604800")
     elif path in {"/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt", "/manifest.webmanifest"}:
         response.headers.setdefault("Cache-Control", "public, max-age=3600")
+    elif path in {"/sw.js", "/offline.html"}:
+        response.headers["Cache-Control"] = "no-cache"
     if path in {"/llms.txt", "/llms-full.txt"}:
         response.headers.setdefault("Link", '</llms.txt>; rel="describedby"')
     return response
@@ -2513,7 +2515,23 @@ def llms_full_txt_route():
 
 @app.get("/manifest.webmanifest")
 def web_manifest():
-    return JSONResponse(manifest_json())
+    return JSONResponse(manifest_json(), media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def service_worker():
+    path = Path(STATIC_DIR) / "sw.js"
+    return Response(
+        content=path.read_text(encoding="utf-8"),
+        media_type="text/javascript; charset=utf-8",
+        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+    )
+
+
+@app.get("/offline.html")
+def offline_page():
+    path = Path(STATIC_DIR) / "offline.html"
+    return HTMLResponse(path.read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/favicon.ico")

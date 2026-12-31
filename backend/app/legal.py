@@ -157,6 +157,7 @@ def render_public_page(
     </article>
   </div>
   {_footer_html(legal)}
+  <script src="/static/pwa.js" defer></script>
 </body>
 </html>
 """

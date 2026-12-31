@@ -2472,3 +2472,25 @@ th { color: var(--muted); font-weight: 500; }
   .brand h1 { font-size: 18px; }
   .seo-landing { padding: 22px 14px calc(28px + var(--mobile-tabbar-h, 58px)); }
 }
+
+.pwa-banner {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.pwa-banner[hidden] { display: none !important; }
+.pwa-banner p { margin: 0; }
+@media (max-width: 768px) {
+  .pwa-banner { bottom: calc(var(--mobile-tabbar-h, 58px) + 10px); }
+}
