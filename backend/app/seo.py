@@ -407,6 +407,9 @@ def head_tags(
   <link rel="canonical" href="{url}" />
   <link rel="describedby" href="{CANONICAL_ORIGIN}/llms.txt" />
   <meta name="theme-color" content="#0D5C5C" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Radar Gruntów" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" type="image/svg+xml" href="/static/ar-logo.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png" />
@@ -555,13 +558,46 @@ def manifest_json() -> dict[str, Any]:
         "short_name": SITE_NAME,
         "description": SITE_TAGLINE,
         "lang": "pl",
-        "start_url": "/",
+        "id": "/",
+        "start_url": "/?source=pwa",
+        "scope": "/",
         "display": "standalone",
         "background_color": "#f3f5f7",
         "theme_color": "#0D5C5C",
         "icons": [
-            {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
-            {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
-            {"src": "/static/ar-logo.svg", "sizes": "any", "type": "image/svg+xml"},
+            {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+            {"src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+        "screenshots": [
+            {
+                "src": "/static/screenshot-narrow.png",
+                "sizes": "1080x1920",
+                "type": "image/png",
+                "form_factor": "narrow",
+                "label": "Mapa działek w Radarze Gruntów",
+            },
+            {
+                "src": "/static/screenshot-wide.png",
+                "sizes": "1920x1080",
+                "type": "image/png",
+                "form_factor": "wide",
+                "label": "Mapa działek w Radarze Gruntów",
+            },
+        ],
+        "shortcuts": [
+            {
+                "name": "Mapa",
+                "short_name": "Mapa",
+                "url": "/?source=pwa",
+                "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"}],
+            },
+            {
+                "name": "Panel",
+                "short_name": "Panel",
+                "url": "/?panel=konto",
+                "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"}],
+            },
         ],
     }

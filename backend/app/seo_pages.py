@@ -60,6 +60,13 @@ FAQ_ITEMS: list[tuple[str, str]] = [
         "Wyszukiwanie działki po numerze TERYT korzysta z krajowej usługi ULDK, więc numer spoza Mazowsza też da się sprawdzić. "
         "Przetargi, obserwacja planów i filtry obszaru obejmują województwo mazowieckie.",
     ),
+    (
+        "Jak zainstalować aplikację?",
+        "Radar Gruntów można dodać do ekranu telefonu albo pulpitu bez sklepu z aplikacjami. "
+        "W Chrome lub Edge pojawia się przycisk „Zainstaluj aplikację”. "
+        "Na iPhonie używa się polecenia Udostępnij → Do ekranu początkowego. "
+        "Mapa i analizy nadal wymagają połączenia z internetem.",
+    ),
 ]
 
 HOW_IT_WORKS_PLAIN = (

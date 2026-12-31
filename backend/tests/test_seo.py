@@ -233,7 +233,38 @@ def test_faq_llms_manifest_and_icons_are_public():
     assert manifest.status_code == 200
     payload = manifest.json()
     assert payload["name"] == "Radar Gruntów"
+    assert payload["short_name"] == "Radar Gruntów"
     assert payload["lang"] == "pl"
+    assert payload["start_url"] == "/?source=pwa"
+    assert payload["scope"] == "/"
+    assert payload["display"] == "standalone"
+    purposes = {(icon["sizes"], icon.get("purpose")) for icon in payload["icons"]}
+    assert ("192x192", "any") in purposes
+    assert ("512x512", "any") in purposes
+    assert ("192x192", "maskable") in purposes
+    assert ("512x512", "maskable") in purposes
+    factors = {shot["form_factor"] for shot in payload["screenshots"]}
+    assert factors == {"narrow", "wide"}
+    assert any(item["name"] == "Mapa" for item in payload["shortcuts"])
+    assert any(item["name"] == "Panel" for item in payload["shortcuts"])
+
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200
+    assert sw.headers.get("content-type", "").startswith("text/javascript")
+    assert sw.headers.get("cache-control") == "no-cache"
+    assert "radar-pwa-v1" in sw.text
+    assert "/api/" in sw.text
+    offline = client.get("/offline.html")
+    assert offline.status_code == 200
+    assert "Brak połączenia z internetem" in offline.text
+    assert "Mapa i analizy wymagają sieci" in offline.text
+
+    home = client.get("/").text
+    assert 'rel="manifest"' in home
+    assert "apple-mobile-web-app-capable" in home
+    assert "Zainstaluj aplikację" in home
+    assert "/static/pwa.js" in home
+    assert "Jak zainstalować aplikację?" in client.get("/faq").text
 
     icon = client.get("/favicon.ico")
     assert icon.status_code == 200
