@@ -2011,7 +2011,7 @@ th { color: var(--muted); font-weight: 500; }
     z-index: 40;
     top: calc(100% + 6px);
     right: 0;
-    min-width: 260px;
+    min-width: 320px;
     display: grid;
     gap: 2px;
     padding: 8px;
@@ -2471,6 +2471,62 @@ th { color: var(--muted); font-weight: 500; }
 @media (max-width: 768px) {
   .brand h1 { font-size: 18px; }
   .seo-landing { padding: 22px 14px calc(28px + var(--mobile-tabbar-h, 58px)); }
+}
+
+.pwa-install-cta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: #0f766e;
+  color: #fff;
+  text-align: left;
+  box-shadow: 0 8px 18px rgba(15, 118, 110, 0.22);
+}
+.pwa-install-cta[hidden] { display: none !important; }
+.pwa-install-cta:hover { background: #115e59; }
+.pwa-install-cta:focus-visible { outline: 2px solid #99f6e4; outline-offset: 2px; }
+.pwa-install-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  flex: none;
+}
+.pwa-install-copy { display: grid; gap: 2px; min-width: 0; }
+.pwa-install-copy strong { font-size: 14px; }
+.pwa-install-copy span { font-size: 12px; line-height: 1.3; color: #ecfdf5; }
+.pwa-install-badge {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff;
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 700;
+}
+.pwa-install-badge[hidden] { display: none !important; }
+.pwa-install-cta.is-new { animation: pwa-pulse 1.8s ease-in-out 3; }
+@keyframes pwa-pulse {
+  0%, 100% { box-shadow: 0 8px 18px rgba(15, 118, 110, 0.22); }
+  50% { box-shadow: 0 0 0 6px rgba(45, 212, 191, 0.28); }
+}
+.pwa-install-cta-header {
+  width: auto;
+  min-height: 40px;
+  padding: 6px 10px;
+}
+.pwa-install-cta-header .pwa-install-label { font-weight: 700; font-size: 13px; }
+.pwa-install-cta-mobile { display: none; }
+@media (max-width: 768px) {
+  .pwa-install-cta-header { display: none; }
+  body.mobile-nav-open .pwa-install-cta-mobile { display: flex; width: 100%; }
+  body.mobile-nav-open .pwa-install-cta-mobile[hidden] { display: none !important; }
 }
 
 .pwa-banner {

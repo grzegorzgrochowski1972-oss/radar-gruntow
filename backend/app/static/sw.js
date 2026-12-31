@@ -1,5 +1,5 @@
 /* Radar Gruntów — service worker. Zakres: /. */
-const CACHE_VERSION = "radar-pwa-v1";
+const CACHE_VERSION = "radar-pwa-v2";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const TILE_CACHE = `${CACHE_VERSION}-tiles`;
