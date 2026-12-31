@@ -252,7 +252,7 @@ def test_faq_llms_manifest_and_icons_are_public():
     assert sw.status_code == 200
     assert sw.headers.get("content-type", "").startswith("text/javascript")
     assert sw.headers.get("cache-control") == "no-cache"
-    assert "radar-pwa-v1" in sw.text
+    assert "radar-pwa-v2" in sw.text
     assert "/api/" in sw.text
     offline = client.get("/offline.html")
     assert offline.status_code == 200
@@ -263,7 +263,14 @@ def test_faq_llms_manifest_and_icons_are_public():
     assert 'rel="manifest"' in home
     assert "apple-mobile-web-app-capable" in home
     assert "Zainstaluj aplikację" in home
+    assert "Ikona na ekranie, pełny ekran, bez instalowania ze sklepu" in home
+    assert "data-pwa-new" in home
+    assert "pwa-install-cta" in home
     assert "/static/pwa.js" in home
+    pwa_js = client.get("/static/pwa.js").text
+    assert "beforeinstallprompt" in pwa_js
+    assert "Udostępnij" in client.get("/").text
+    assert "Instalacja zależy od przeglądarki" in home
     assert "Jak zainstalować aplikację?" in client.get("/faq").text
 
     icon = client.get("/favicon.ico")

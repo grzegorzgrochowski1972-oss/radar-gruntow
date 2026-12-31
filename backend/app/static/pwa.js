@@ -1,8 +1,10 @@
 (function () {
   const INSTALL_KEY = "radar-pwa-install-dismissed";
   const IOS_KEY = "radar-pwa-ios-hint-dismissed";
+  const SEEN_KEY = "radar-pwa-install-seen";
   const installButtons = Array.from(document.querySelectorAll("[data-pwa-install]"));
   const iosHint = document.getElementById("pwa-ios-hint");
+  const installHelp = document.getElementById("pwa-install-help");
   const updateToast = document.getElementById("pwa-update-toast");
   let deferredPrompt = null;
 
@@ -30,8 +32,14 @@
     installButtons.forEach((button) => {
       button.hidden = !visible;
     });
-    document.querySelectorAll('[data-pwa-dismiss="install"]').forEach((button) => {
-      button.hidden = !visible;
+  }
+
+  function setNewBadge(visible) {
+    document.querySelectorAll("[data-pwa-new]").forEach((badge) => {
+      badge.hidden = !visible;
+    });
+    installButtons.forEach((button) => {
+      button.classList.toggle("is-new", visible);
     });
   }
 
@@ -43,32 +51,49 @@
     return iOS && webkit && !other;
   }
 
-  setInstallVisible(false);
+  function refreshInstallUi() {
+    const visible = !standalone() && !dismissed(INSTALL_KEY);
+    setInstallVisible(visible);
+    setNewBadge(visible && !dismissed(SEEN_KEY));
+  }
+
+  refreshInstallUi();
   if (iosHint) iosHint.hidden = true;
+  if (installHelp) installHelp.hidden = true;
 
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     deferredPrompt = event;
-    if (!standalone() && !dismissed(INSTALL_KEY)) setInstallVisible(true);
+    refreshInstallUi();
   });
 
   window.addEventListener("appinstalled", () => {
     deferredPrompt = null;
-    setInstallVisible(false);
     remember(INSTALL_KEY);
+    remember(SEEN_KEY);
+    setInstallVisible(false);
+    setNewBadge(false);
   });
 
   installButtons.forEach((button) => {
     button.addEventListener("click", async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      try {
-        await deferredPrompt.userChoice;
-      } catch (error) {
-        /* wybór instalacji mógł zostać przerwany */
+      remember(SEEN_KEY);
+      setNewBadge(false);
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        try {
+          await deferredPrompt.userChoice;
+        } catch (error) {
+          /* wybór instalacji mógł zostać przerwany */
+        }
+        deferredPrompt = null;
+        return;
       }
-      deferredPrompt = null;
-      setInstallVisible(false);
+      if (isIosSafari() && iosHint) {
+        iosHint.hidden = false;
+        return;
+      }
+      if (installHelp) installHelp.hidden = false;
     });
   });
 
@@ -77,12 +102,15 @@
       const target = button.getAttribute("data-pwa-dismiss");
       if (target === "install") {
         remember(INSTALL_KEY);
+        remember(SEEN_KEY);
         setInstallVisible(false);
+        setNewBadge(false);
       }
       if (target === "ios" && iosHint) {
         remember(IOS_KEY);
         iosHint.hidden = true;
       }
+      if (target === "help" && installHelp) installHelp.hidden = true;
     });
   });
 
