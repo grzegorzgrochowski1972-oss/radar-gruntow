@@ -538,7 +538,7 @@ def parcel_verdict(report: dict, *, price_below_median: bool | None = None) -> d
     if blockers:
         return _verdict(
             "odpusc",
-            f"Nie nadaje się pod podział: {_join(blockers)}. {plan_sentence} {utility_sentence} To nie jest decyzja o warunkach zabudowy.",
+            f"Nie nadaje się do podziału: {_join(blockers)}. {plan_sentence} {utility_sentence} To nie jest decyzja o warunkach zabudowy.",
         )
 
     gaps: list[str] = []
@@ -720,13 +720,42 @@ def _internal_road(area: float, width: float, length: float, rectangle: float) -
     return None if best is None else best[1]
 
 
+VERDICT_LABELS = {
+    "nadaje_sie": "Nadaje się do podziału",
+    "sprawdz": "wymaga sprawdzenia",
+    "odpusc": "Nie nadaje się do podziału",
+}
+
+
+def refresh_verdict_wording(verdict: dict | None) -> dict | None:
+    """Starsze karty mogą mieć poprzednią etykietę. Kod werdyktu zostaje bez zmian."""
+    if not isinstance(verdict, dict):
+        return verdict
+    updated = dict(verdict)
+    code = updated.get("code")
+    if code in VERDICT_LABELS:
+        updated["label"] = VERDICT_LABELS[code]
+    label = str(updated.get("label") or "")
+    updated["label"] = (
+        label.replace("nadaje się pod podział", "Nadaje się do podziału")
+        .replace("nie nadaje się pod podział", "Nie nadaje się do podziału")
+        .replace("Lepiej odpuścić", "Nie nadaje się do podziału")
+        .replace("lepiej odpuścić", "Nie nadaje się do podziału")
+        .replace("pod podział", "do podziału")
+    )
+    reason = str(updated.get("reason") or "")
+    updated["reason"] = (
+        reason.replace("Lepiej odpuścić", "Nie nadaje się do podziału")
+        .replace("lepiej odpuścić", "nie nadaje się do podziału")
+        .replace("Nie nadaje się pod podział", "Nie nadaje się do podziału")
+        .replace("nie nadaje się pod podział", "nie nadaje się do podziału")
+        .replace("pod podział", "do podziału")
+    )
+    return updated
+
+
 def _verdict(code: str, reason: str) -> dict:
-    labels = {
-        "nadaje_sie": "nadaje się pod podział",
-        "sprawdz": "wymaga sprawdzenia",
-        "odpusc": "nie nadaje się pod podział",
-    }
-    return {"code": code, "label": labels[code], "reason": reason}
+    return {"code": code, "label": VERDICT_LABELS[code], "reason": reason}
 
 
 def _plan_sentence(in_ouz: bool | None) -> str:

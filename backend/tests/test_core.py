@@ -11,6 +11,7 @@ from app.flip import (
     flip_account,
     flip_gate_reason,
     parcel_verdict,
+    refresh_verdict_wording,
     subscriber_area_matches,
 )
 from app.geometry import assess_vectors, shape_metrics
@@ -587,7 +588,13 @@ def test_verdict_uses_known_facts_and_does_not_guess_ouz():
     good = _card(status="ok", plots=8)
     unknown = parcel_verdict(good)
     assert unknown["code"] == "nadaje_sie"
-    assert unknown["label"] == "nadaje się pod podział"
+    assert unknown["label"] == "Nadaje się do podziału"
+    refreshed = refresh_verdict_wording(
+        {"code": "odpusc", "label": "nie nadaje się pod podział", "reason": "Nie nadaje się pod podział: jest chroniona gleba klas I–III."}
+    )
+    assert refreshed["code"] == "odpusc"
+    assert refreshed["label"] == "Nie nadaje się do podziału"
+    assert refreshed["reason"].startswith("Nie nadaje się do podziału:")
     assert "nie sprawdzono" in unknown["reason"]
     assert "poza obszarem" not in unknown["reason"]
     assert "warunkach zabudowy" in unknown["reason"]
@@ -622,8 +629,8 @@ def test_verdict_uses_known_facts_and_does_not_guess_ouz():
     ):
         blocked = parcel_verdict({**good, key: {"value": value}})
         assert blocked["code"] == "odpusc"
-        assert blocked["label"] == "nie nadaje się pod podział"
-        assert blocked["reason"].startswith("Nie nadaje się pod podział:")
+        assert blocked["label"] == "Nie nadaje się do podziału"
+        assert blocked["reason"].startswith("Nie nadaje się do podziału:")
         assert needle in blocked["reason"]
     soil = parcel_verdict({**good, "soil": {"has_protected_soil_1_3": True}})
     assert soil["code"] == "odpusc"
