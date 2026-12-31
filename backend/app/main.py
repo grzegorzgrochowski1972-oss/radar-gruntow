@@ -245,7 +245,10 @@ async def canonical_host_redirect(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path
     if path.startswith("/static/") or path in {"/favicon.ico", "/apple-touch-icon.png"}:
-        response.headers.setdefault("Cache-Control", "public, max-age=604800")
+        if request.query_params.get("v"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
     elif path in {"/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt", "/manifest.webmanifest"}:
         response.headers.setdefault("Cache-Control", "public, max-age=3600")
     elif path in {"/sw.js", "/offline.html"}:
@@ -2186,7 +2189,10 @@ def index():
     html = html.replace("{{SITE_VERIFICATION}}", site_verification_tags())
     html = html.replace("{{SEO_JSONLD}}", homepage_json_ld(faq_pairs()))
     html = html.replace("{{SEO_FALLBACK}}", homepage_fallback_html())
-    return HTMLResponse(html)
+    from app.seo import apply_asset_version
+
+    html = apply_asset_version(html)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/reports")
@@ -2266,42 +2272,42 @@ def invoice_pdf(order_id: str, request: Request):
 
 @app.get("/jak-to-dziala")
 def jak_to_dziala():
-    return HTMLResponse(how_it_works_html())
+    return HTMLResponse(how_it_works_html(), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/faq")
 def faq_page():
-    return HTMLResponse(faq_html())
+    return HTMLResponse(faq_html(), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/cennik")
 def cennik_page():
-    return HTMLResponse(pricing_html())
+    return HTMLResponse(pricing_html(), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/przykladowy-raport")
 def przykladowy_raport():
-    return HTMLResponse(sample_report_html())
+    return HTMLResponse(sample_report_html(), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/regulamin")
 def regulamin():
-    return HTMLResponse(regulamin_html())
+    return HTMLResponse(regulamin_html(), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/polityka-prywatnosci")
 def polityka_prywatnosci():
-    return HTMLResponse(privacy_html())
+    return HTMLResponse(privacy_html(), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/kontakt")
 def kontakt():
-    return HTMLResponse(contact_html())
+    return HTMLResponse(contact_html(), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/newsletter")
 def newsletter_archive():
-    return HTMLResponse(archive_html())
+    return HTMLResponse(archive_html(), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/newsletter/admin")
@@ -2407,7 +2413,7 @@ def newsletter_issue_page(week_key: str):
     html = issue_html(week_key)
     if html is None:
         raise HTTPException(status_code=404, detail="Tego wydania nie ma w archiwum.")
-    return HTMLResponse(html)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/newsletter")
@@ -2520,9 +2526,13 @@ def web_manifest():
 
 @app.get("/sw.js")
 def service_worker():
+    from app.seo import asset_version
+
     path = Path(STATIC_DIR) / "sw.js"
+    version = asset_version()
+    body = path.read_text(encoding="utf-8").replace("__ASSET_VERSION__", version)
     return Response(
-        content=path.read_text(encoding="utf-8"),
+        content=body,
         media_type="text/javascript; charset=utf-8",
         headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
     )

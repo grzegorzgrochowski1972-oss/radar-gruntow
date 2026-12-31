@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from datetime import datetime, timezone
@@ -10,7 +11,7 @@ from typing import Any
 from urllib.parse import urlunsplit
 
 from app.brand import SITE_NAME, SITE_ORIGIN, SITE_TAGLINE
-from app.config import legal_settings
+from app.config import STATIC_DIR, legal_settings
 
 CANONICAL_ORIGIN = SITE_ORIGIN
 CANONICAL_HOST = "radargruntow.pl"
@@ -370,6 +371,22 @@ def faq_node(pairs: list[tuple[str, str]]) -> dict[str, Any]:
 
 def graph_json_ld(nodes: list[dict[str, Any]]) -> str:
     return _json_ld({"@context": "https://schema.org", "@graph": nodes})
+
+
+def asset_version() -> str:
+    digest = hashlib.sha256()
+    for name in ("app.css", "app.js", "pwa.js", "pages.css", "sw.js"):
+        path = STATIC_DIR / name
+        digest.update(path.read_bytes() if path.exists() else name.encode("utf-8"))
+    return digest.hexdigest()[:12]
+
+
+def apply_asset_version(html: str) -> str:
+    version = asset_version()
+    for path in ("/static/app.css", "/static/app.js", "/static/pwa.js", "/static/pages.css"):
+        html = html.replace(f'"{path}"', f'"{path}?v={version}"')
+        html = html.replace(f"'{path}'", f"'{path}?v={version}'")
+    return html
 
 
 def site_verification_tags() -> str:
