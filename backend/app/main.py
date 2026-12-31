@@ -218,6 +218,25 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 
 
 @app.middleware("http")
+async def support_head_requests(request: Request, call_next):
+    if request.method != "HEAD":
+        return await call_next(request)
+    request.scope["method"] = "GET"
+    response = await call_next(request)
+    body = b""
+    async for chunk in response.body_iterator:
+        body += chunk
+    headers = dict(response.headers)
+    headers["content-length"] = str(len(body))
+    return Response(
+        content=b"",
+        status_code=response.status_code,
+        headers=headers,
+        media_type=response.media_type,
+    )
+
+
+@app.middleware("http")
 async def canonical_host_redirect(request: Request, call_next):
     host = request_host(request.headers)
     if should_redirect_to_canonical(host, request.url.path):
@@ -2458,16 +2477,25 @@ def robots_txt_route():
 @app.get("/sitemap.xml")
 def sitemap_xml_route():
     issue_paths: list[str] = []
+    issue_lastmods: dict[str, str] = {}
     try:
         from app.newsletter_store import list_sent_issues
+        from app.seo import iso_date
 
         for issue in list_sent_issues(limit=200):
             week = str(issue.get("week_key") or "").strip()
-            if week:
-                issue_paths.append(f"/newsletter/{week}")
+            if not week:
+                continue
+            path = f"/newsletter/{week}"
+            issue_paths.append(path)
+            issue_lastmods[path] = iso_date(str(issue.get("sent_at") or ""))
     except Exception:
         issue_paths = []
-    return Response(content=sitemap_xml(issue_paths), media_type="application/xml")
+        issue_lastmods = {}
+    return Response(
+        content=sitemap_xml(issue_paths, issue_lastmods=issue_lastmods),
+        media_type="application/xml; charset=utf-8",
+    )
 
 
 @app.get("/llms.txt")
