@@ -538,7 +538,7 @@ def parcel_verdict(report: dict, *, price_below_median: bool | None = None) -> d
     if blockers:
         return _verdict(
             "odpusc",
-            f"Lepiej odpuścić: {_join(blockers)}. {plan_sentence} {utility_sentence} To nie jest decyzja o warunkach zabudowy.",
+            f"Nie nadaje się pod podział: {_join(blockers)}. {plan_sentence} {utility_sentence} To nie jest decyzja o warunkach zabudowy.",
         )
 
     gaps: list[str] = []
@@ -724,7 +724,7 @@ def _verdict(code: str, reason: str) -> dict:
     labels = {
         "nadaje_sie": "nadaje się pod podział",
         "sprawdz": "wymaga sprawdzenia",
-        "odpusc": "lepiej odpuścić",
+        "odpusc": "nie nadaje się pod podział",
     }
     return {"code": code, "label": labels[code], "reason": reason}
 
