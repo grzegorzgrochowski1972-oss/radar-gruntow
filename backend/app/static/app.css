@@ -2521,11 +2521,21 @@ th { color: var(--muted); font-weight: 500; }
   min-height: 40px;
   padding: 6px 10px;
 }
-.pwa-install-cta-header .pwa-install-label { font-weight: 700; font-size: 13px; }
-.pwa-install-cta-mobile { display: none; }
+.pwa-install-cta-header .pwa-install-label { font-weight: 700; font-size: 13px; white-space: nowrap; }
+.pwa-install-cta-mobile { display: none !important; }
+@media (min-width: 769px) and (max-width: 1280px) {
+  .pwa-install-cta-header .pwa-install-label { display: none; }
+  .pwa-install-cta-header { padding: 6px 8px; }
+  .auth-email { max-width: 108px; }
+}
+@media (min-width: 769px) and (max-width: 1180px) {
+  .pwa-install-cta-header .pwa-install-badge { display: none; }
+  .auth-email { max-width: 84px; }
+  .top { grid-template-columns: auto minmax(280px, 1fr) auto; gap: 8px; }
+}
 @media (max-width: 768px) {
-  .pwa-install-cta-header { display: none; }
-  body.mobile-nav-open .pwa-install-cta-mobile { display: flex; width: 100%; }
+  .pwa-install-cta-header { display: none !important; }
+  body.mobile-nav-open .pwa-install-cta-mobile { display: flex !important; width: 100%; }
   body.mobile-nav-open .pwa-install-cta-mobile[hidden] { display: none !important; }
 }
 

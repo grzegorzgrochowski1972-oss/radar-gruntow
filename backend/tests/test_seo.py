@@ -252,7 +252,9 @@ def test_faq_llms_manifest_and_icons_are_public():
     assert sw.status_code == 200
     assert sw.headers.get("content-type", "").startswith("text/javascript")
     assert sw.headers.get("cache-control") == "no-cache"
-    assert "radar-pwa-v2" in sw.text
+    assert "radar-pwa-" in sw.text
+    assert "__ASSET_VERSION__" not in sw.text
+    assert "?v=" in sw.text
     assert "/api/" in sw.text
     offline = client.get("/offline.html")
     assert offline.status_code == 200
@@ -266,7 +268,11 @@ def test_faq_llms_manifest_and_icons_are_public():
     assert "Ikona na ekranie, pełny ekran, bez instalowania ze sklepu" in home
     assert "data-pwa-new" in home
     assert "pwa-install-cta" in home
-    assert "/static/pwa.js" in home
+    assert "/static/pwa.js?v=" in home
+    assert "/static/app.css?v=" in home
+    assert home.count("pwa-install-cta-header") == 1
+    assert client.get("/").headers.get("cache-control") == "no-cache"
+    assert "/static/pages.css?v=" in client.get("/faq").text
     pwa_js = client.get("/static/pwa.js").text
     assert "beforeinstallprompt" in pwa_js
     assert "Udostępnij" in client.get("/").text
@@ -356,7 +362,9 @@ def test_static_assets_get_cache_headers_and_html_stays_gzip_capable():
     client = TestClient(app)
     css = client.get("/static/app.css")
     assert css.status_code == 200
-    assert "max-age=604800" in css.headers.get("cache-control", "")
+    assert css.headers.get("cache-control") == "no-cache"
+    versioned = client.get("/static/app.css?v=test")
+    assert "immutable" in versioned.headers.get("cache-control", "")
     home = client.get("/", headers={"Accept-Encoding": "gzip"})
     assert home.status_code == 200
     assert "Radar Gruntów" in home.text

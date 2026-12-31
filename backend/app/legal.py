@@ -121,9 +121,9 @@ def render_public_page(
     robots: str = "index,follow",
     og_type: str = "website",
 ) -> str:
-    from app.seo import head_tags
+    from app.seo import apply_asset_version, head_tags
 
-    return f"""<!DOCTYPE html>
+    html = f"""<!DOCTYPE html>
 <html lang="pl">
 <head>
 {head_tags(title=title, description=description, path=path, robots=robots, og_type=og_type, json_ld=json_ld)}
@@ -161,6 +161,7 @@ def render_public_page(
 </body>
 </html>
 """
+    return apply_asset_version(html)
 
 
 def _page(*, title: str, heading: str, body: str, legal: dict[str, str], path: str = "/", description: str = "", robots: str = "index,follow", json_ld: str = "", og_type: str = "website") -> str:

@@ -1,5 +1,6 @@
 /* Radar Gruntów — service worker. Zakres: /. */
-const CACHE_VERSION = "radar-pwa-v2";
+const ASSET_VERSION = "__ASSET_VERSION__";
+const CACHE_VERSION = `radar-pwa-${ASSET_VERSION}`;
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const TILE_CACHE = `${CACHE_VERSION}-tiles`;
@@ -8,9 +9,9 @@ const TILE_LIMIT = 60;
 const SHELL_URLS = [
   "/",
   "/offline.html",
-  "/static/app.css",
-  "/static/app.js",
-  "/static/pwa.js",
+  `/static/app.css?v=${ASSET_VERSION}`,
+  `/static/app.js?v=${ASSET_VERSION}`,
+  `/static/pwa.js?v=${ASSET_VERSION}`,
   "/static/ar-logo.svg",
   "/static/icon-192.png",
   "/static/icon-512.png",
@@ -41,6 +42,10 @@ function isMapTile(url) {
 
 function isStaticAsset(url) {
   return url.pathname.startsWith("/static/") || url.pathname === "/manifest.webmanifest" || url.pathname === "/favicon.ico";
+}
+
+function isStyleOrScript(url) {
+  return url.pathname.endsWith(".css") || url.pathname.endsWith(".js");
 }
 
 async function trimCache(cacheName, limit) {
@@ -107,6 +112,10 @@ self.addEventListener("fetch", (event) => {
   if (isApi(url)) return;
 
   if (request.mode === "navigate" || (request.headers.get("accept") || "").includes("text/html")) {
+    event.respondWith(networkFirst(request));
+    return;
+  }
+  if (isStyleOrScript(url)) {
     event.respondWith(networkFirst(request));
     return;
   }
