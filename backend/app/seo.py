@@ -68,6 +68,7 @@ STATIC_SITEMAP_PATHS = (
     "/faq",
     "/cennik",
     "/przykladowy-raport",
+    "/static/przyklad/Raport-Radar-Gruntow-Zakrzewska-Wola-26.pdf",
     "/newsletter",
     "/kontakt",
     "/regulamin",
@@ -110,7 +111,7 @@ PAGE_META: dict[str, dict[str, str]] = {
         "title": f"Przykładowy raport PDF działki — {SITE_NAME}",
         "description": (
             "Co zawiera raport PDF działki: tożsamość, mapa, MPZP, plan ogólny, RCN, "
-            "uzbrojenie GESUT, ryzyka i źródła. Plik przykładowy nie jest publikowany."
+            "Bezpłatny przykładowy raport PDF działki Zakrzewska Wola 26 z 1 stycznia 2027 r.: mapa, MPZP, RCN, GESUT i okolica."
         ),
     },
     "/newsletter": {
@@ -536,7 +537,8 @@ Gdy funkcje AI są włączone, karta odpowiada na pytania tylko z danych działk
 - [Jak to działa]({CANONICAL_ORIGIN}/jak-to-dziala): przebieg analizy działki
 - [Pytania i odpowiedzi]({CANONICAL_ORIGIN}/faq): MPZP, plan ogólny, RCN, wycena, GESUT, raport PDF
 - [Cennik]({CANONICAL_ORIGIN}/cennik): plany i raport PDF
-- [Przykładowy raport]({CANONICAL_ORIGIN}/przykladowy-raport): zakres raportu PDF bez publikacji pliku
+- [Przykładowy raport]({CANONICAL_ORIGIN}/przykladowy-raport): bezpłatny raport PDF działki Zakrzewska Wola 26
+- [Plik przykładowego raportu]({CANONICAL_ORIGIN}/static/przyklad/Raport-Radar-Gruntow-Zakrzewska-Wola-26.pdf): PDF z 1 stycznia 2027 r.
 - [Newsletter]({CANONICAL_ORIGIN}/newsletter): archiwum wydań
 - [Kontakt]({CANONICAL_ORIGIN}/kontakt): dane usługodawcy
 - [Pełny opis dla modeli]({CANONICAL_ORIGIN}/llms-full.txt): funkcje, ograniczenia i odpowiedzi FAQ
@@ -582,7 +584,7 @@ Płatność jest jednorazowa za okres i nie odnawia się automatycznie. Operator
 
 {report_scope}
 
-Przykładowy plik PDF nie jest publikowany, dopóki właściciel serwisu go nie zatwierdzi.
+Bezpłatny przykładowy raport PDF działki Zakrzewska Wola 26 (TERYT 140605_5.0041.26) z 1 stycznia 2027 r. jest na stronie {CANONICAL_ORIGIN}/przykladowy-raport oraz w pliku {CANONICAL_ORIGIN}/static/przyklad/Raport-Radar-Gruntow-Zakrzewska-Wola-26.pdf. Raport dla własnej działki kosztuje 39 zł brutto albo jest bez limitu w planie Pro.
 
 ## Pytania i odpowiedzi
 
@@ -595,6 +597,7 @@ Przykładowy plik PDF nie jest publikowany, dopóki właściciel serwisu go nie 
 - {CANONICAL_ORIGIN}/faq
 - {CANONICAL_ORIGIN}/cennik
 - {CANONICAL_ORIGIN}/przykladowy-raport
+- {CANONICAL_ORIGIN}/static/przyklad/Raport-Radar-Gruntow-Zakrzewska-Wola-26.pdf
 - {CANONICAL_ORIGIN}/newsletter
 - {CANONICAL_ORIGIN}/kontakt
 - {CANONICAL_ORIGIN}/llms.txt

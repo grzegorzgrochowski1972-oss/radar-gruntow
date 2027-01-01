@@ -35,6 +35,19 @@ footer a { font-weight:600; }
 .cennik th, .cennik td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; font-size:14px; }
 .cennik th { background:#f0fdfa; }
 .faq-item { margin: 0 0 8px; }
+.sample-actions { display:flex; flex-wrap:wrap; gap:10px; margin: 16px 0; }
+.sample-btn {
+  display:inline-block; padding:10px 14px; border-radius:10px; background:var(--accent);
+  color:#fff; font-weight:700; text-decoration:none;
+}
+.sample-btn-secondary { background:#fff; color:var(--accent-2); border:1px solid var(--accent); }
+.sample-gallery { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin: 8px 0 18px; }
+.sample-gallery figure { margin:0; }
+.sample-gallery img { width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:#fff; }
+.sample-gallery figcaption { color:var(--muted); font-size:13px; margin-top:4px; }
+@media (max-width: 768px) {
+  .sample-gallery { grid-template-columns:1fr; }
+}
 @media (max-width: 768px) {
   .wrap { padding: 16px 14px 32px; overflow-x: hidden; }
   .brand strong { font-size: 18px; }

@@ -106,6 +106,8 @@ def test_sitemap_xml_lists_canonical_homepage():
     assert "<loc>https://radargruntow.pl/faq</loc>" in body
     assert "<loc>https://radargruntow.pl/cennik</loc>" in body
     assert "<loc>https://radargruntow.pl/przykladowy-raport</loc>" in body
+    assert "<loc>https://radargruntow.pl/static/przyklad/Raport-Radar-Gruntow-Zakrzewska-Wola-26.pdf</loc>" in body
+    assert "<lastmod>" in body
     assert "http://www.sitemaps.org/schemas/sitemap/0.9" in body
     assert response.headers.get("content-type", "").startswith("application/xml; charset=utf-8")
     assert "<lastmod>" in body
@@ -220,9 +222,18 @@ def test_faq_llms_manifest_and_icons_are_public():
     assert "Co to jest RCN?" in faq.text
     assert "FAQPage" in faq.text
 
+    pricing = client.get("/cennik")
+    assert "Zobacz przykładowy raport" in pricing.text
     report = client.get("/przykladowy-raport")
-    assert "nie jest jeszcze publikowany" in report.text
-    assert "application/pdf" not in report.headers.get("content-type", "")
+    assert "Pobierz przykładowy raport PDF" in report.text
+    assert "Sprawdź swoją działkę" in report.text
+    assert "1 stycznia 2027" in report.text
+    assert "39 zł brutto" in report.text
+    assert "Raport-Radar-Gruntow-Zakrzewska-Wola-26.pdf" in report.text
+    pdf = client.get("/static/przyklad/Raport-Radar-Gruntow-Zakrzewska-Wola-26.pdf")
+    assert pdf.status_code == 200
+    assert pdf.headers.get("content-type", "").startswith("application/pdf")
+    assert pdf.content.startswith(b"%PDF")
 
     llms = client.get("/llms.txt")
     assert llms.status_code == 200
