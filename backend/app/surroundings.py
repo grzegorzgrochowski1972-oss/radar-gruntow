@@ -121,7 +121,7 @@ def refresh_surroundings(report: dict) -> dict:
         for source in updated.get("sources") or []:
             item = dict(source)
             if item.get("id") == "surroundings":
-                item["status"] = "ok"
+                item["status"] = "częściowy" if surroundings.get("partial") else "ok"
             sources.append(item)
         if sources:
             updated["sources"] = sources
@@ -145,6 +145,7 @@ def summarize_surroundings(payload: dict, parcel: BaseGeometry) -> dict:
     express_ways = []
     junctions = []
     narrow_rails = []
+    standard_rails = []
     found: dict[str, dict] = {}
     heritage = []
     shops_2km = 0
@@ -163,6 +164,8 @@ def summarize_surroundings(payload: dict, parcel: BaseGeometry) -> dict:
             express_ways.append((tags, geom))
         if tags.get("railway") == "narrow_gauge" or str(tags.get("gauge") or "") in {"750", "785", "1000"}:
             narrow_rails.append(geom)
+        elif tags.get("railway") == "rail":
+            standard_rails.append(geom)
 
     for element, tags, geom in parsed:
         kind = _kind(tags)
@@ -183,7 +186,7 @@ def summarize_surroundings(payload: dict, parcel: BaseGeometry) -> dict:
             bus_distance = distance if bus_distance is None else min(bus_distance, distance)
         if kind in {"national_road", "regional_road", "expressway"}:
             busy_distance = distance if busy_distance is None else min(busy_distance, distance)
-        if kind == "rail" and (_near_narrow_gauge(geom, narrow_rails) or _narrow_station(tags)):
+        if kind == "rail" and not _standard_station(tags, geom, standard_rails, narrow_rails):
             continue
         heritage_name = (tags.get("name") or "").strip()
         if (tags.get("historic") or tags.get("heritage")) and heritage_name and distance <= 3000:
@@ -431,6 +434,11 @@ out geom;
   nwr["amenity"~"^(school|kindergarten|clinic|doctors|pharmacy)$"](around:6000,{lat},{lon});
 );
 out center;
+(
+  way["railway"="rail"](around:18000,{lat},{lon});
+  way["railway"="narrow_gauge"](around:18000,{lat},{lon});
+);
+out geom;
 """.strip()
     land = f"""
 [out:json][timeout:25][maxsize:64000000];
@@ -451,30 +459,33 @@ out geom;
 
 def _fetch_query(client: httpx.Client, query: str, expect_ways: bool) -> tuple[dict | None, str | None]:
     last = "brak serwera Overpass"
-    for endpoint in OVERPASS_ENDPOINTS:
-        try:
-            response = _post_overpass(client, endpoint, query)
-        except Exception as exc:
-            last = f"{endpoint}: {exc}"
-            log.warning("Overpass okolicy niedostępny (%s): %s", endpoint, exc)
-            continue
-        body = (response.text or "").lstrip()
-        if response.status_code != 200 or not body.startswith("{"):
-            last = f"{endpoint} HTTP {response.status_code}"
-            log.warning("Overpass okolicy HTTP %s z %s", response.status_code, endpoint)
-            continue
-        try:
-            payload = response.json()
-        except Exception as exc:
-            last = f"{endpoint} JSON: {exc}"
-            log.warning("Overpass okolicy nieczytelna odpowiedź z %s: %s", endpoint, exc)
-            continue
-        problem = _payload_problem(payload, expect_ways)
-        if problem:
-            last = f"{endpoint}: {problem}"
-            log.warning("Overpass okolicy odrzucony (%s): %s", endpoint, problem)
-            continue
-        return payload, None
+    for attempt in range(3):
+        if attempt:
+            time.sleep(attempt)
+        for endpoint in OVERPASS_ENDPOINTS:
+            try:
+                response = _post_overpass(client, endpoint, query)
+            except Exception as exc:
+                last = f"{endpoint}: {exc}"
+                log.warning("Overpass okolicy niedostępny (%s): %s", endpoint, exc)
+                continue
+            body = (response.text or "").lstrip()
+            if response.status_code != 200 or not body.startswith("{"):
+                last = f"{endpoint} HTTP {response.status_code}"
+                log.warning("Overpass okolicy HTTP %s z %s", response.status_code, endpoint)
+                continue
+            try:
+                payload = response.json()
+            except Exception as exc:
+                last = f"{endpoint} JSON: {exc}"
+                log.warning("Overpass okolicy nieczytelna odpowiedź z %s: %s", endpoint, exc)
+                continue
+            problem = _payload_problem(payload, expect_ways)
+            if problem:
+                last = f"{endpoint}: {problem}"
+                log.warning("Overpass okolicy odrzucony (%s): %s", endpoint, problem)
+                continue
+            return payload, None
     return None, last
 
 
@@ -663,11 +674,7 @@ def _express_item(junctions, express_ways, parcel: BaseGeometry, places: list[di
         junction_name = (tags.get("name") or "").strip()
         if not junction_name:
             junction_name = _nearest_place_name(places, marker, {"village", "town", "city", "suburb", "hamlet"}) or ""
-        title = f"wjazd na {ref}"
-        if junction_name:
-            title = f"{title} — węzeł {junction_name}"
-        else:
-            title = f"{title} — węzeł"
+        title = f"{ref}, węzeł {junction_name}" if junction_name else f"{ref}, węzeł"
         item = _item("expressway", title, distance, marker, KIND_LABELS["expressway"])
         if best is None or distance < best["distance_m"]:
             best = item
@@ -828,6 +835,15 @@ def _nearest_place_name(places: list[dict], origin: BaseGeometry, kinds: set[str
 
 def _near_narrow_gauge(geom: BaseGeometry, narrow_rails: list[BaseGeometry]) -> bool:
     return any(float(geom.distance(rail)) <= 250 for rail in narrow_rails)
+
+
+def _standard_station(tags: dict, geom: BaseGeometry, standard_rails: list, narrow_rails: list) -> bool:
+    if _narrow_station(tags) or _near_narrow_gauge(geom, narrow_rails):
+        return False
+    if standard_rails:
+        return any(float(geom.distance(rail)) <= 250 for rail in standard_rails)
+    operator = f"{tags.get('operator') or ''} {tags.get('network') or ''}".upper()
+    return tags.get("train") == "yes" or "PKP" in operator
 
 
 def _narrow_station(tags: dict) -> bool:

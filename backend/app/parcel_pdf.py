@@ -124,6 +124,12 @@ def build_parcel_pdf(report: dict) -> bytes:
     if _FONT in {"Helvetica", "Helvetica-Bold"} or not font_covers_polish(_FONT):
         raise RuntimeError("Brak czcionki z polskimi znakami do raportu PDF.")
     report = dict(report or {})
+    surroundings = report.get("surroundings")
+    if isinstance(surroundings, dict):
+        from app.surroundings import _incomplete_surroundings, refresh_surroundings
+
+        if surroundings.get("partial") or _incomplete_surroundings(surroundings):
+            report = refresh_surroundings(report)
     asking = _asking_comparison(report)
     if asking and not report.get("asking"):
         report["asking"] = asking
@@ -208,6 +214,7 @@ def _styles() -> dict[str, ParagraphStyle]:
             textColor=_BRAND,
             spaceBefore=2.2 * mm,
             spaceAfter=1.2 * mm,
+            keepWithNext=True,
         ),
         "body": ParagraphStyle(
             "body",
@@ -615,7 +622,7 @@ def _surroundings_section(report: dict, styles: dict) -> list:
 
         with PILImage.open(io.BytesIO(picture)) as preview:
             aspect = preview.size[1] / max(preview.size[0], 1)
-        story.append(Image(io.BytesIO(picture), width=168 * mm, height=168 * mm * aspect))
+        story.append(Image(io.BytesIO(picture), width=132 * mm, height=132 * mm * aspect))
         story.append(Paragraph("Rysunek pokazuje działkę w środku i ponumerowane obiekty. Podkład: © OpenStreetMap contributors. Odległości na rysunku są orientacyjne.", styles["small"]))
     return story
 
@@ -628,7 +635,7 @@ def _method_section(report: dict, styles: dict) -> list:
     story = [Paragraph("Szczegóły metody", styles["h2"])]
     story.append(
         Paragraph(
-            "Typowa (środkowa) stawka oznacza stawkę środkową z porównanych transakcji: połowa była tańsza, połowa droższa.",
+            "Typowa (środkowa) stawka: połowa porównanych transakcji była tańsza, połowa droższa.",
             styles["small"],
         )
     )
@@ -693,7 +700,7 @@ def _utilities_section(report: dict, styles: dict) -> list:
         rows.append([
             Paragraph(escape(str(item.get("label") or "")), styles["cell"]),
             Paragraph(escape(labels.get(item.get("status"), item.get("status") or "")), styles["cell"]),
-            Paragraph(_nbsp(_meters(item.get("distance_m"))) if item.get("distance_m") is not None else "—", styles["cell"]),
+            Paragraph(_utility_distance(item.get("distance_m")), styles["cell"]),
             Paragraph(escape(str(attr)), styles["cell"]),
         ])
     if len(rows) > 1:
@@ -1055,6 +1062,15 @@ def _m2(value) -> str:
     if number is None:
         return "brak danych"
     return f"{_group_int(round(number))}{_NBSP}m²"
+
+
+def _utility_distance(value) -> str:
+    number = _as_float(value)
+    if number is None:
+        return "—"
+    if abs(number) < 0.05:
+        return f"0{_NBSP}m"
+    return _nbsp(_meters(number))
 
 
 def _meters(value) -> str:
@@ -1487,6 +1503,8 @@ def _source_status(source: dict, report: dict) -> str:
         return "brak danych"
     if source_id == "plan_ogolny" and (report.get("zoning") or {}).get("pog_zones"):
         return "pobrano z WFS gminy"
+    if raw in {"partial", "częściowy", "czesciowy"}:
+        return "częściowy"
     if raw in {"ok", "pobrano"}:
         return "pobrano"
     if raw in {"empty", "brak danych"}:

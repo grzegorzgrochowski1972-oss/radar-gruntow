@@ -88,14 +88,30 @@ def test_surroundings_uses_geometry_names_and_junction():
                 ],
             },
             {"type": "node", "tags": {"railway": "halt", "name": "Grójec"}, "lat": 51.86, "lon": 20.86},
-            {"type": "node", "tags": {"railway": "station", "name": "Tarczyn Wąskotorowy"}, "lat": 51.90, "lon": 20.95},
+            {
+                "type": "way",
+                "tags": {"railway": "rail"},
+                "geometry": [
+                    {"lat": 51.859, "lon": 20.859},
+                    {"lat": 51.861, "lon": 20.861},
+                ],
+            },
+            {"type": "node", "tags": {"railway": "station", "name": "Szczaki Złotokłos"}, "lat": 51.90, "lon": 20.95},
+            {
+                "type": "way",
+                "tags": {"railway": "narrow_gauge"},
+                "geometry": [
+                    {"lat": 51.899, "lon": 20.949},
+                    {"lat": 51.901, "lon": 20.951},
+                ],
+            },
         ]
     }
     summary = summarize_surroundings(payload, parcel)
     assert summary["available"] is True
     kinds = {item["kind"]: item for item in summary["items"]}
-    assert "wjazd na S7" in kinds["expressway"]["name"]
-    assert "węzeł Grójec" in kinds["expressway"]["name"]
+    assert kinds["expressway"]["name"] == "S7, węzeł Grójec"
+    assert "wjazd na" not in kinds["expressway"]["name"]
     assert kinds["national_road"]["name"] == "DK50"
     assert kinds["regional_road"]["name"] == "DW 722 (Grójecka)"
     assert kinds["forest"]["adjacent"] is True

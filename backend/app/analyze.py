@@ -153,7 +153,11 @@ def _build(http, raw: dict) -> dict:
         {
             "id": "surroundings",
             "name": "OpenStreetMap — okolica",
-            "status": "ok" if surroundings.get("available") else "error",
+            "status": (
+                "częściowy"
+                if surroundings.get("available") and surroundings.get("partial")
+                else "ok" if surroundings.get("available") else "error"
+            ),
             "detail": "Położenie i okolica: OpenStreetMap contributors, licencja ODbL. Odległości w linii prostej.",
         }
     )
