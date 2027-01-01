@@ -337,8 +337,9 @@ def test_zone_valuation_skips_built_up_and_falls_back_when_area_is_thin():
     assert headline["low_tys"] == 268
     assert headline["high_tys"] == 483
     assert "jak gruntu rolnego" not in headline["note"]
-    assert "ogólnej mediany" in headline["note"]
-    assert "cenach gruntu budowlanego" in headline["note"]
+    assert "średniej stawce z okolicy" in headline["note"]
+    assert "części budowlanej i rolnej" in headline["note"]
+    assert "percentyl" not in headline["note"]
     sparse = customer_headline(
         {
             "ready": True,

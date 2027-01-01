@@ -435,6 +435,7 @@ function renderCard(report) {
     ${section("Planowanie", planBlock(report))}
     ${zoningBlock(report.zoning)}
     ${section("Droga i sąsiedztwo", roadBlock(road, neighbors))}
+    ${surroundingsSection(report.surroundings)}
     ${section("Uzbrojenie terenu", utilitiesBlock(utilities))}
     ${section("Powódź i przyroda", `<p>${escapeHtml((report.flood && report.flood.note) || "brak danych")}</p><p>${escapeHtml((report.natura && report.natura.note) || "brak danych")}</p><p>${escapeHtml((report.kowr && report.kowr.note) || "")}</p>`)}
     ${valuationDetails(valuation, report)}
@@ -1881,7 +1882,7 @@ function valuationHero(valuation, report) {
     return `<div class="estimate">
       <small>Szacowana wartość</small>
       <strong>ok. ${headline.low_tys}–${headline.high_tys} tys. zł</strong>
-      <div class="range">ostrożnie ${money.format(headline.conservative)} zł · z planem ${money.format(headline.optimistic)} zł</div>
+      <div class="range">${escapeHtml(headline.note || "")}</div>
     </div>`;
   }
   if (headline && headline.mode === "single") {
@@ -1921,7 +1922,7 @@ function valuationDetails(valuation, report) {
     : 0;
   const headline = report && report.headline;
   const zoneBand = headline && headline.mode === "two_methods"
-    ? `<p>Szacowana wartość: ok. ${headline.low_tys}–${headline.high_tys} tys. zł. ${escapeHtml(headline.note || "")}</p><p>Szczegóły rozrzutu: wycena według przeznaczenia ${money.format(zone.value_low)}–${money.format(zone.value_high)} zł.</p>`
+    ? `<p>Szacowana wartość: ok. ${headline.low_tys}–${headline.high_tys} tys. zł. ${escapeHtml(headline.note || "")}</p>${valuation.p25_per_m2 != null ? `<p>Połowa transakcji w okolicy mieściła się w przedziale ${rateFmt.format(valuation.p25_per_m2)}–${rateFmt.format(valuation.p75_per_m2)} zł/m².</p>` : ""}`
     : zone
     ? `<p>Szacowana wartość (wg przeznaczenia terenu): ${money.format(zone.value_median)} zł. Widełki tej wyceny: ${money.format(zone.value_low)}–${money.format(zone.value_high)} zł.</p>`
     : "";
@@ -1933,9 +1934,7 @@ function valuationDetails(valuation, report) {
       <td>${deal.distance_m != null ? deal.distance_m : ""}</td>
       <td>${deal.in_median ? "tak" : escapeHtml(deal.reject_reason || "nie")}</td>
     </tr>`).join("");
-  const band = valuation.ready
-    ? `<p>Stawki porównawcze ${rateFmt.format(valuation.p25_per_m2)}–${rateFmt.format(valuation.p75_per_m2)} zł/m², mediana ${rateFmt.format(valuation.median_per_m2)} zł/m². Środek widełek ${money.format(valuation.value_median)} zł.</p>`
-    : "";
+  const band = "";
   return section("Cena — szacunek z RCN", `
       ${zoneBand}
       ${band}
@@ -1969,6 +1968,26 @@ function sourcesBlock(sources) {
 
 function section(title, html) {
   return `<section class="section"><h3>${title}</h3>${html}</section>`;
+}
+
+function surroundingsSection(data) {
+  if (!data) return "";
+  if (!data.available) {
+    return `<details class="section"><summary>Położenie i okolica</summary><p>${escapeHtml(data.note || "Danych o okolicy nie pobrano.")}</p></details>`;
+  }
+  const rows = (data.items || []).map((item) => {
+    const distance = item.adjacent ? "przylega" : `${item.distance_m} m w linii prostej`;
+    const drive = item.drive_min ? `, ok. ${item.drive_min} min jazdy` : "";
+    return `<p>${escapeHtml(item.name || "obiekt")}: ${escapeHtml(distance + drive)}</p>`;
+  }).join("");
+  const heritage = (data.heritage || []).map((item) => `<li>${escapeHtml(item.name)} — ${item.adjacent ? "przylega" : item.distance_m + " m"}</li>`).join("");
+  return `<details class="section"><summary>Położenie i okolica</summary>
+    <p class="note">${escapeHtml(data.note || "Odległości są w linii prostej od obrysu działki.")}</p>
+    ${rows}
+    ${heritage ? `<p>Zabytki i obiekty w promieniu 3 km:</p><ul>${heritage}</ul>` : ""}
+    ${data.character ? `<p>${escapeHtml(data.character)}</p>` : ""}
+    <p class="note">Źródło: OpenStreetMap contributors, ODbL.</p>
+  </details>`;
 }
 
 function chipNatura(natura) {
