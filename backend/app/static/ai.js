@@ -16,6 +16,10 @@ async function loadAiStatus() {
   const listingBtn = document.getElementById("listing-ai-btn");
   if (search) search.hidden = !aiStatus.enabled;
   if (listingBtn) listingBtn.hidden = !aiStatus.enabled;
+  if (aiStatus.enabled) {
+    window.RadarVoice?.attachDictation(document.getElementById("ai-search-query"), "Podyktuj pytanie");
+    window.RadarVoice?.attachDictation(document.querySelector("#listing-form textarea[name='text']"), "Podyktuj pytanie");
+  }
   bindAiCard(window.currentReport || null);
 }
 
@@ -34,6 +38,7 @@ function bindAiCard(report) {
   chatEl.hidden = false;
   if (report.ai_summary) {
     summaryEl.innerHTML = `<h3>Podsumowanie</h3><p>${escapeHtml(report.ai_summary)}</p>`;
+    window.RadarVoice?.attachListen(summaryEl, () => report.ai_summary || "");
   } else {
     summaryEl.innerHTML = `<h3>Podsumowanie</h3><button type="button" class="filterbtn" id="ai-summary-btn">Podsumuj prostym językiem</button><p id="ai-summary-status" class="note" hidden></p>`;
     document.getElementById("ai-summary-btn")?.addEventListener("click", () => requestAiSummary(report.teryt));
@@ -54,6 +59,7 @@ function bindAiCard(report) {
       <button type="submit" class="filterbtn accent">Zapytaj</button>
     </form>
     <p id="ai-chat-status" class="note" hidden></p>`;
+  window.RadarVoice?.attachDictation(document.getElementById("ai-chat-input"), "Podyktuj pytanie");
   chatEl.querySelectorAll("[data-ai-hint]").forEach((button) => {
     button.addEventListener("click", () => {
       const input = document.getElementById("ai-chat-input");
@@ -80,7 +86,10 @@ async function requestAiSummary(teryt) {
     });
     const body = await response.json();
     if (!response.ok) throw new Error(body.detail || "Podsumowanie jest teraz niedostępne.");
-    if (summaryEl) summaryEl.innerHTML = `<h3>Podsumowanie</h3><p>${escapeHtml(body.summary || "")}</p>`;
+    if (summaryEl) {
+      summaryEl.innerHTML = `<h3>Podsumowanie</h3><p>${escapeHtml(body.summary || "")}</p>`;
+      window.RadarVoice?.attachListen(summaryEl, () => body.summary || "");
+    }
   } catch (error) {
     if (status) status.textContent = error.message;
   }
@@ -135,6 +144,7 @@ async function sendAiQuestion(event) {
     aiHistory.push({ role: "user", content: question.slice(0, 800) });
     if (text) aiHistory.push({ role: "assistant", content: text.slice(0, 800) });
     aiHistory = aiHistory.slice(-6);
+    if (text) window.RadarVoice?.attachListen(answer, () => text);
     if (status) status.hidden = true;
   } catch (error) {
     if (status) {
@@ -218,13 +228,15 @@ document.getElementById("listing-ai-btn")?.addEventListener("click", async () =>
       return;
     }
     const extracted = body.extracted || {};
-    result.textContent = [
+    const spoken = [
       body.message || body.assessment || "",
       extracted.location_text ? `Lokalizacja: ${extracted.location_text}` : "Lokalizacja: brak danych",
       extracted.teryt ? `TERYT: ${extracted.teryt}` : "TERYT: brak danych",
       extracted.area_m2 ? `Powierzchnia: ${extracted.area_m2} m²` : "Powierzchnia: brak danych",
       extracted.price_pln ? `Cena: ${extracted.price_pln} zł` : "Cena: brak danych",
     ].join(" ");
+    result.textContent = spoken;
+    window.RadarVoice?.attachListen(result, () => spoken);
   } catch (error) {
     result.textContent = error.message;
   }
