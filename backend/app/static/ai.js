@@ -4,6 +4,16 @@ let aiStatus = { enabled: false };
 let aiCardTeryt = null;
 let aiHistory = [];
 
+function renderAiMarkdown(text) {
+  if (window.RadarMarkdown?.renderAiMarkdown) return window.RadarMarkdown.renderAiMarkdown(text);
+  return escapeHtml(text);
+}
+
+function renderAiInline(text) {
+  if (window.RadarMarkdown?.renderAiInline) return window.RadarMarkdown.renderAiInline(text);
+  return escapeHtml(text);
+}
+
 async function loadAiStatus() {
   try {
     const response = await fetch("/api/ai/status", { credentials: "same-origin" });
@@ -37,7 +47,7 @@ function bindAiCard(report) {
   summaryEl.hidden = false;
   chatEl.hidden = false;
   if (report.ai_summary) {
-    summaryEl.innerHTML = `<h3>Podsumowanie</h3><p>${escapeHtml(report.ai_summary)}</p>`;
+    summaryEl.innerHTML = `<h3>Podsumowanie</h3><div class="ai-md">${renderAiMarkdown(report.ai_summary)}</div>`;
     window.RadarVoice?.attachListen(summaryEl, () => report.ai_summary || "");
   } else {
     summaryEl.innerHTML = `<h3>Podsumowanie</h3><button type="button" class="filterbtn" id="ai-summary-btn">Podsumuj prostym językiem</button><p id="ai-summary-status" class="note" hidden></p>`;
@@ -87,7 +97,7 @@ async function requestAiSummary(teryt) {
     const body = await response.json();
     if (!response.ok) throw new Error(body.detail || "Podsumowanie jest teraz niedostępne.");
     if (summaryEl) {
-      summaryEl.innerHTML = `<h3>Podsumowanie</h3><p>${escapeHtml(body.summary || "")}</p>`;
+      summaryEl.innerHTML = `<h3>Podsumowanie</h3><div class="ai-md">${renderAiMarkdown(body.summary || "")}</div>`;
       window.RadarVoice?.attachListen(summaryEl, () => body.summary || "");
     }
   } catch (error) {
@@ -105,8 +115,9 @@ async function sendAiQuestion(event) {
   const userLine = document.createElement("p");
   userLine.innerHTML = `<b>Pytanie.</b> ${escapeHtml(question)}`;
   log.appendChild(userLine);
-  const answer = document.createElement("p");
-  answer.innerHTML = "<b>Odpowiedź.</b> ";
+  const answer = document.createElement("div");
+  answer.className = "ai-chat-answer";
+  answer.innerHTML = "<p><b>Odpowiedź.</b></p>";
   log.appendChild(answer);
   if (input) input.value = "";
   try {
@@ -137,7 +148,7 @@ async function sendAiQuestion(event) {
         if (payload.error) throw new Error(payload.error);
         if (payload.delta) {
           text += payload.delta;
-          answer.innerHTML = `<b>Odpowiedź.</b> ${escapeHtml(text)}`;
+          answer.innerHTML = `<p><b>Odpowiedź.</b></p><div class="ai-md">${renderAiMarkdown(text)}</div>`;
         }
       }
     }
@@ -197,7 +208,7 @@ document.getElementById("ai-search-form")?.addEventListener("submit", async (eve
     if (notes) {
       const items = (body.filters && body.filters.notes) || [];
       notes.hidden = items.length === 0;
-      notes.innerHTML = items.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+      notes.innerHTML = items.map((item) => `<li>${renderAiInline(item)}</li>`).join("");
     }
     if (status) status.textContent = "Rozpoznane filtry można poprawić przed filtrowaniem listy.";
   } catch (error) {
@@ -235,7 +246,13 @@ document.getElementById("listing-ai-btn")?.addEventListener("click", async () =>
       extracted.area_m2 ? `Powierzchnia: ${extracted.area_m2} m²` : "Powierzchnia: brak danych",
       extracted.price_pln ? `Cena: ${extracted.price_pln} zł` : "Cena: brak danych",
     ].join(" ");
-    result.textContent = spoken;
+    const facts = [
+      extracted.location_text ? `Lokalizacja: ${extracted.location_text}` : "Lokalizacja: brak danych",
+      extracted.teryt ? `TERYT: ${extracted.teryt}` : "TERYT: brak danych",
+      extracted.area_m2 ? `Powierzchnia: ${extracted.area_m2} m²` : "Powierzchnia: brak danych",
+      extracted.price_pln ? `Cena: ${extracted.price_pln} zł` : "Cena: brak danych",
+    ];
+    result.innerHTML = `<div class="ai-md">${renderAiMarkdown(body.message || body.assessment || "")}</div><p>${facts.map((item) => escapeHtml(item)).join("<br>")}</p>`;
     window.RadarVoice?.attachListen(result, () => spoken);
   } catch (error) {
     result.textContent = error.message;
