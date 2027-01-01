@@ -151,6 +151,7 @@ PLAN_CATALOG = (
             "Lista przetargów bez oznaczeń okazji RCN",
             "Bez alertów e-mail i Telegram",
             "Raport PDF działki za 39 zł",
+            "5 pytań AI dziennie, gdy funkcje AI są włączone",
         ],
     },
     {
@@ -170,6 +171,7 @@ PLAN_CATALOG = (
             "Alerty Telegram i e-mail w maksymalnie 2 gminach",
             "Bez adresu do przekazywania alertów z portali",
             "Raport PDF działki za 39 zł",
+            "30 pytań AI dziennie, gdy funkcje AI są włączone",
         ],
     },
     {
@@ -191,6 +193,7 @@ PLAN_CATALOG = (
             "Adres do przekazywania alertów e-mail z portali",
             "Promocja na start: pierwsze 30 dni za 49 zł, raz na konto",
             "Raport PDF działki za 39 zł",
+            "100 pytań AI dziennie, gdy funkcje AI są włączone",
         ],
     },
     {
@@ -207,6 +210,7 @@ PLAN_CATALOG = (
             "Wszystko z planu Inwestor",
             "Raporty PDF działek bez limitu",
             "Zespół do 3 użytkowników — zaproszenia wkrótce",
+            "300 pytań AI dziennie, gdy funkcje AI są włączone",
         ],
     },
 )

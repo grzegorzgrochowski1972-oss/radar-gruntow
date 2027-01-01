@@ -74,6 +74,8 @@ pytest
 
 Test bazy jest pomijany, gdy Postgres nie działa. Reszta liczy kształt, gleby, oś współrzędnych RCN i widełki na danych przykładowych, bez sieci.
 
+Funkcje AI włączają się po ustawieniu `AI_API_KEY` albo `NEON_AI_GATEWAY_TOKEN` oraz `AI_MODEL`. Adres bramki to `AI_BASE_URL` albo `NEON_AI_GATEWAY_BASE_URL` z dopisanym `/v1`. Lista modeli: `python -m app.ai_models`. Token nie jest wypisywany.
+
 ## Skąd biorą się dane
 
 | Warstwa | Usługa | Co z niej jest brane |

@@ -711,3 +711,34 @@ CREATE TABLE IF NOT EXISTS newsletter_events (
 CREATE UNIQUE INDEX IF NOT EXISTS newsletter_events_provider_uidx
     ON newsletter_events (provider_email_id, event_type)
     WHERE provider_email_id IS NOT NULL;
+
+-- Dzienne zużycie funkcji AI. subject_key to konto albo skrót adresu niezalogowanego.
+CREATE TABLE IF NOT EXISTS ai_usage_daily (
+    subject_key TEXT NOT NULL,
+    day DATE NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (subject_key, day)
+);
+
+-- Log tokenów i szacunkowego kosztu. Bez treści pytań i bez kluczy.
+CREATE TABLE IF NOT EXISTS ai_usage_log (
+    id BIGSERIAL PRIMARY KEY,
+    subject_key TEXT NOT NULL,
+    feature TEXT NOT NULL,
+    model TEXT,
+    prompt_tokens INTEGER,
+    completion_tokens INTEGER,
+    cost_usd NUMERIC,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_usage_log_created ON ai_usage_log (created_at);
+
+-- Podsumowanie raportu, jedno na działkę i moment analizy.
+CREATE TABLE IF NOT EXISTS ai_report_summaries (
+    teryt TEXT PRIMARY KEY,
+    analyzed_at TIMESTAMPTZ,
+    summary TEXT NOT NULL,
+    model TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
