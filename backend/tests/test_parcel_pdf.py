@@ -310,6 +310,9 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert "Szacowana wartość" in compact
     assert "tys. zł" in compact
     assert "typowej (środkowej) stawce z okolicy" in compact
+    assert "Typowa (środkowa) stawka oznacza" in compact
+    assert "Raport wygenerowano" in compact
+    assert "Raport złożono" not in compact
     assert "percentyl" not in compact
     assert "Połowa transakcji w okolicy" in compact
     assert "Szczegóły metody" in compact

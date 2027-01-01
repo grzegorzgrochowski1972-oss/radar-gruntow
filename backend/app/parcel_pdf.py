@@ -297,7 +297,7 @@ def _story(report: dict, styles: dict, generated: datetime) -> list:
     analyzed = _format_dt(report.get("analyzed_at"))
     story.append(
         Paragraph(
-            f"Data analizy: {escape(analyzed)}. Raport złożono: {escape(_format_dt(generated))}.",
+            f"Data analizy: {escape(analyzed)}. Raport wygenerowano: {escape(_format_dt(generated))}.",
             styles["small"],
         )
     )
@@ -535,8 +535,7 @@ def _rcn_section(report: dict, styles: dict) -> list:
         )
     table = _comparable_table(valuation, styles)
     if table is not None:
-        story.append(Paragraph("Najbliższe porównywalne transakcje", styles["body"]))
-        story.append(table)
+        story.append(KeepTogether([Paragraph("Najbliższe porównywalne transakcje", styles["body"]), table]))
     story.append(Paragraph(_humanize(DISCLAIMER), styles["small"]))
     if valuation.get("spread_note"):
         note = str(valuation["spread_note"]).replace(
@@ -629,7 +628,7 @@ def _method_section(report: dict, styles: dict) -> list:
     story = [Paragraph("Szczegóły metody", styles["h2"])]
     story.append(
         Paragraph(
-            "Średnia stawka oznacza tu stawkę środkową z porównanych transakcji: połowa była tańsza, połowa droższa.",
+            "Typowa (środkowa) stawka oznacza stawkę środkową z porównanych transakcji: połowa była tańsza, połowa droższa.",
             styles["small"],
         )
     )
@@ -1062,6 +1061,8 @@ def _meters(value) -> str:
     number = _as_float(value)
     if number is None:
         return "brak danych"
+    if abs(number) < 0.05:
+        return "przecina działkę"
     if abs(number - round(number)) < 0.05:
         return f"{_group_int(round(number))}{_NBSP}m"
     return f"{_decimal(number, 1)}{_NBSP}m"

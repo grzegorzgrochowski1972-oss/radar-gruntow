@@ -73,18 +73,25 @@ def analyze_surroundings(http: httpx.Client, parcel: BaseGeometry, lat: float, l
         return empty
     key = f"{lat:.4f},{lon:.4f}"
     cached = _CACHE.get(key)
-    if cached and time.time() - cached[0] < CACHE_TTL_S and cached[1].get("elements"):
+    if cached and time.time() - cached[0] < CACHE_TTL_S and cached[1].get("elements") and not cached[1].get("partial"):
         payload = cached[1]
     else:
         payload = _fetch(lat, lon)
         if payload is None or not payload.get("elements"):
             return empty
-        _CACHE[key] = (time.time(), payload)
+        if not payload.get("partial"):
+            _CACHE[key] = (time.time(), payload)
     try:
         summary = summarize_surroundings(payload, parcel)
     except Exception as exc:
         log.warning("Okolica OSM pominięta: %s", exc)
         return empty
+    if payload.get("partial"):
+        summary["partial"] = True
+        summary["note"] = (
+            "Okolica z OpenStreetMap jest częściowa: część obiektów nie została pobrana. "
+            "Odległości podano w linii prostej od obrysu działki do obiektu, nie wzdłuż drogi."
+        )
     if not summary.get("items") and not summary.get("heritage"):
         log.warning("Okolica OSM bez obiektów dla %.4f,%.4f", lat, lon)
     return summary
@@ -93,7 +100,7 @@ def analyze_surroundings(http: httpx.Client, parcel: BaseGeometry, lat: float, l
 def refresh_surroundings(report: dict) -> dict:
     """Ponawia pobranie okolicy, gdy zapisana analiza nie ma danych OSM."""
     current = report.get("surroundings") or {}
-    if current.get("available") and (current.get("items") or current.get("heritage")):
+    if current.get("available") and not _incomplete_surroundings(current) and (current.get("items") or current.get("heritage")):
         return report
     try:
         from app.parcel_map import TO_2180 as MAP_TO_2180
@@ -177,19 +184,13 @@ def summarize_surroundings(payload: dict, parcel: BaseGeometry) -> dict:
         if kind in {"national_road", "regional_road", "expressway"}:
             busy_distance = distance if busy_distance is None else min(busy_distance, distance)
         if kind == "rail" and (_near_narrow_gauge(geom, narrow_rails) or _narrow_station(tags)):
-            kind = "rail_narrow"
+            continue
         heritage_name = (tags.get("name") or "").strip()
         if (tags.get("historic") or tags.get("heritage")) and heritage_name and distance <= 3000:
             heritage.append(_item("heritage", heritage_name, distance, marker, "Zabytek"))
         if kind == "heritage":
             continue
         if kind == "settlement" and (tags.get("historic") or tags.get("heritage") or tags.get("tourism")):
-            continue
-        if kind == "rail_narrow":
-            name = "kolej wąskotorowa, turystyczna"
-            current = found.get("rail")
-            if current is None:
-                found["rail_narrow"] = _item("rail", name, distance, marker, KIND_LABELS["rail"])
             continue
         name = _feature_name(kind, tags, places, marker)
         current = found.get(kind)
@@ -214,10 +215,6 @@ def summarize_surroundings(payload: dict, parcel: BaseGeometry) -> dict:
         ref = _road_ref(tags, "expressway") or "droga ekspresowa"
         found["expressway"] = _item("expressway", ref, distance, marker, KIND_LABELS["expressway"])
         busy_distance = distance if busy_distance is None else min(busy_distance, distance)
-
-    if "rail" not in found and "rail_narrow" in found:
-        found["rail"] = found["rail_narrow"]
-    found.pop("rail_narrow", None)
 
     if "settlement" in found:
         village = _nearest_place_name(places, parcel, {"village", "hamlet", "suburb"})
@@ -318,11 +315,14 @@ def render_surroundings_map(report: dict) -> bytes | None:
         font = _font(15, bold=True)
         small = _font(13)
         shown = []
+        placed = []
         for index, item in enumerate(markers[:18], start=1):
             px, py = project(item["x"], item["y"])
             if not (8 <= px <= width - 8 and 8 <= py <= height - 8):
                 shown.append((index, item, False))
                 continue
+            px, py = _spread_marker(px, py, placed, width, height)
+            placed.append((px, py))
             draw.ellipse((px - 11, py - 11, px + 11, py + 11), fill=(20, 70, 110), outline=(255, 255, 255))
             label = str(index)
             bbox = draw.textbbox((0, 0), label, font=font)
@@ -335,10 +335,11 @@ def render_surroundings_map(report: dict) -> bytes | None:
         draw.rectangle((0, height, width, height + legend_h), fill=(255, 255, 255))
         draw.text((12, height + 6), "Legenda  ·  © OpenStreetMap contributors", font=small, fill=(40, 50, 50))
         col_w = width // 2
-        for i, (index, item, _visible) in enumerate(shown):
+        for i, (index, item, visible) in enumerate(shown):
             col = i % 2
             row = i // 2
-            text = f"{index}. {item.get('label') or item.get('name') or 'obiekt'}"
+            outside = "" if visible else " (poza kadrem)"
+            text = f"{index}. {item.get('label') or item.get('name') or 'obiekt'}{outside}"
             draw.text((12 + col * col_w, height + 26 + row * 20), text, font=small, fill=(20, 30, 40))
 
         buf = BytesIO()
@@ -355,6 +356,8 @@ def format_distance_m(distance_m, *, adjacent: bool = False) -> str:
     if distance_m is None:
         return "brak danych"
     metres = float(distance_m)
+    if round(metres) <= 0:
+        return "0 m"
     if metres >= 1000:
         km = metres / 1000
         text = f"{km:.1f}".replace(".", ",").replace(",0", "")
@@ -376,72 +379,124 @@ def _empty() -> dict:
 
 
 def _fetch(lat: float, lon: float) -> dict | None:
-    query = f"""
-[out:json][timeout:25];
-(
-  node["highway"="motorway_junction"](around:20000,{lat},{lon});
-  node["highway"="bus_stop"](around:5000,{lat},{lon});
-  node["railway"~"^(station|halt)$"](around:18000,{lat},{lon});
-  node["place"~"^(city|town|village|hamlet|suburb)$"](around:25000,{lat},{lon});
-  node["shop"~"^(supermarket|convenience|mall)$"](around:6000,{lat},{lon});
-  node["amenity"~"^(school|kindergarten|clinic|doctors|pharmacy)$"](around:6000,{lat},{lon});
-  node["historic"](around:3000,{lat},{lon});
-);
-out;
-(
-  way["highway"~"^(motorway|motorway_link|trunk|trunk_link)$"](around:20000,{lat},{lon});
-  way["highway"="primary"](around:12000,{lat},{lon});
-  way["highway"="secondary"](around:10000,{lat},{lon});
-  way["railway"="narrow_gauge"](around:18000,{lat},{lon});
-  way["shop"~"^(supermarket|convenience|mall)$"](around:6000,{lat},{lon});
-  way["amenity"~"^(school|kindergarten|clinic|doctors|pharmacy)$"](around:6000,{lat},{lon});
-  way["building"](around:900,{lat},{lon});
-  way["landuse"="residential"](around:4000,{lat},{lon});
-  way["landuse"="forest"](around:4000,{lat},{lon});
-  way["natural"="wood"](around:4000,{lat},{lon});
-  way["natural"="water"](around:4000,{lat},{lon});
-  way["leisure"~"^(park|nature_reserve)$"](around:4000,{lat},{lon});
-  way["historic"](around:3000,{lat},{lon});
-  relation["landuse"="forest"](around:3000,{lat},{lon});
-);
-out geom tags;
-""".strip()
     headers = {
         "User-Agent": OVERPASS_UA or USER_AGENT,
         "Accept": "application/json",
     }
+    merged = []
+    partial = False
     last = "brak serwera Overpass"
     transport = httpx.HTTPTransport(local_address="0.0.0.0", retries=1)
     with httpx.Client(timeout=OVERPASS_TIMEOUT, follow_redirects=True, transport=transport, headers=headers) as client:
-        for endpoint in OVERPASS_ENDPOINTS:
-            try:
-                response = _post_overpass(client, endpoint, query)
-            except Exception as exc:
-                last = f"{endpoint}: {exc}"
-                log.warning("Overpass okolicy niedostępny (%s): %s", endpoint, exc)
+        for name, query, expect_ways in _queries(lat, lon):
+            payload, error = _fetch_query(client, query, expect_ways)
+            if payload is None:
+                partial = True
+                last = error or last
+                log.warning("Overpass okolicy, część %s, niepobrana: %s", name, last)
                 continue
-            body = (response.text or "").lstrip()
-            if response.status_code != 200 or not body.startswith("{"):
-                last = f"{endpoint} HTTP {response.status_code}"
-                log.warning("Overpass okolicy HTTP %s z %s: %s", response.status_code, endpoint, body[:180])
-                continue
-            try:
-                payload = response.json()
-            except Exception as exc:
-                last = f"{endpoint} JSON: {exc}"
-                log.warning("Overpass okolicy nieczytelna odpowiedź z %s: %s", endpoint, exc)
-                continue
-            if isinstance(payload, dict) and payload.get("elements"):
-                log.info("Okolica OSM pobrana z %s (%s obiektów)", endpoint, len(payload["elements"]))
-                return payload
-            last = f"{endpoint} bez obiektów"
-            log.warning("Overpass okolicy bez obiektów z %s", endpoint)
+            merged.extend(payload.get("elements") or [])
+            log.info("Okolica OSM, część %s: %s obiektów", name, len(payload.get("elements") or []))
+    if merged and not partial:
+        return {"elements": merged, "partial": False}
+    if merged:
+        return {"elements": merged, "partial": True}
     fallback = _fetch_osm_map(lat, lon)
     if fallback and fallback.get("elements"):
+        fallback["partial"] = True
         log.info("Okolica OSM pobrana z API mapy OSM (%s obiektów)", len(fallback["elements"]))
         return fallback
     log.warning("Okolica OSM niepobrana: %s", last)
     return None
+
+
+def _queries(lat: float, lon: float) -> list[tuple[str, str, bool]]:
+    roads = f"""
+[out:json][timeout:25][maxsize:64000000];
+(
+  node["highway"="motorway_junction"](around:12000,{lat},{lon});
+  way["highway"~"^(motorway|trunk)$"](around:12000,{lat},{lon});
+  way["highway"="primary"](around:8000,{lat},{lon});
+  way["highway"="secondary"](around:6000,{lat},{lon});
+);
+out geom;
+""".strip()
+    services = f"""
+[out:json][timeout:25][maxsize:32000000];
+(
+  node["highway"="bus_stop"](around:5000,{lat},{lon});
+  node["railway"~"^(station|halt)$"](around:18000,{lat},{lon});
+  node["place"~"^(city|town|village|hamlet|suburb)$"](around:25000,{lat},{lon});
+  nwr["shop"~"^(supermarket|convenience|mall)$"](around:6000,{lat},{lon});
+  nwr["amenity"~"^(school|kindergarten|clinic|doctors|pharmacy)$"](around:6000,{lat},{lon});
+);
+out center;
+""".strip()
+    land = f"""
+[out:json][timeout:25][maxsize:64000000];
+(
+  way["building"](around:700,{lat},{lon});
+  way["landuse"="residential"](around:2500,{lat},{lon});
+  way["landuse"="forest"](around:3000,{lat},{lon});
+  way["natural"="wood"](around:3000,{lat},{lon});
+  way["natural"="water"](around:3000,{lat},{lon});
+  way["leisure"~"^(park|nature_reserve)$"](around:3000,{lat},{lon});
+  node["historic"](around:3000,{lat},{lon});
+  way["historic"](around:3000,{lat},{lon});
+);
+out geom;
+""".strip()
+    return [("drogi", roads, True), ("usługi", services, False), ("tereny", land, True)]
+
+
+def _fetch_query(client: httpx.Client, query: str, expect_ways: bool) -> tuple[dict | None, str | None]:
+    last = "brak serwera Overpass"
+    for endpoint in OVERPASS_ENDPOINTS:
+        try:
+            response = _post_overpass(client, endpoint, query)
+        except Exception as exc:
+            last = f"{endpoint}: {exc}"
+            log.warning("Overpass okolicy niedostępny (%s): %s", endpoint, exc)
+            continue
+        body = (response.text or "").lstrip()
+        if response.status_code != 200 or not body.startswith("{"):
+            last = f"{endpoint} HTTP {response.status_code}"
+            log.warning("Overpass okolicy HTTP %s z %s", response.status_code, endpoint)
+            continue
+        try:
+            payload = response.json()
+        except Exception as exc:
+            last = f"{endpoint} JSON: {exc}"
+            log.warning("Overpass okolicy nieczytelna odpowiedź z %s: %s", endpoint, exc)
+            continue
+        problem = _payload_problem(payload, expect_ways)
+        if problem:
+            last = f"{endpoint}: {problem}"
+            log.warning("Overpass okolicy odrzucony (%s): %s", endpoint, problem)
+            continue
+        return payload, None
+    return None, last
+
+
+def _payload_problem(payload: dict, expect_ways: bool) -> str | None:
+    if not isinstance(payload, dict):
+        return "odpowiedź nie jest obiektem"
+    remark = str(payload.get("remark") or "").lower()
+    if remark and any(word in remark for word in ("timeout", "runtime error", "out of memory", "maxsize", "error")):
+        return f"remark: {payload.get('remark')}"
+    elements = payload.get("elements")
+    if not isinstance(elements, list) or not elements:
+        return "brak obiektów"
+    if expect_ways and not any(item.get("type") in {"way", "relation"} for item in elements if isinstance(item, dict)):
+        return "brak linii i obszarów"
+    return None
+
+
+def _incomplete_surroundings(data: dict) -> bool:
+    if data.get("partial"):
+        return True
+    kinds = {item.get("kind") for item in data.get("items") or []}
+    return not ({"expressway", "national_road", "regional_road", "forest", "settlement", "water", "park"} & kinds)
 
 
 def _post_overpass(client: httpx.Client, endpoint: str, query: str) -> httpx.Response:
@@ -776,8 +831,32 @@ def _near_narrow_gauge(geom: BaseGeometry, narrow_rails: list[BaseGeometry]) -> 
 
 
 def _narrow_station(tags: dict) -> bool:
-    blob = " ".join(str(tags.get(key) or "") for key in ("name", "network", "operator", "station")).lower()
-    return "wąskotor" in blob or "waskotor" in blob or tags.get("station") == "narrow_gauge" or str(tags.get("gauge") or "") in {"750", "785", "1000"}
+    blob = " ".join(str(tags.get(key) or "") for key in ("name", "network", "operator", "station", "usage")).lower()
+    return (
+        "wąskotor" in blob
+        or "waskotor" in blob
+        or tags.get("station") == "narrow_gauge"
+        or tags.get("usage") == "tourism"
+        or str(tags.get("gauge") or "") in {"750", "785", "1000"}
+    )
+
+
+def _spread_marker(px: float, py: float, placed: list[tuple[float, float]], width: int, height: int) -> tuple[float, float]:
+    def free(x, y):
+        if not (14 <= x <= width - 14 and 14 <= y <= height - 14):
+            return False
+        return all((x - ox) ** 2 + (y - oy) ** 2 >= 26 ** 2 for ox, oy in placed)
+
+    if free(px, py):
+        return px, py
+    for radius in (18, 28, 38, 48):
+        for step in range(8):
+            angle = step * math.pi / 4
+            x = px + radius * math.cos(angle)
+            y = py + radius * math.sin(angle)
+            if free(x, y):
+                return x, y
+    return px, py
 
 
 def _character(busy_distance: float | None, shops: int, schools: int, bus_distance: float | None) -> str:
