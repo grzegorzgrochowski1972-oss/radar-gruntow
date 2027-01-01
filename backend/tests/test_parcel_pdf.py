@@ -139,6 +139,8 @@ def _sample_report(**overrides) -> dict:
             "ready": True,
             "n": 15,
             "median_per_m2": 8.0,
+            "p25_per_m2": 5.5,
+            "p75_per_m2": 14.2,
             "value_low": 64759,
             "value_high": 355040,
             "value_median": 98400,
@@ -282,7 +284,7 @@ def test_pdf_keeps_polish_letters_disclaimer_and_verdict_reason():
     assert "Ar — Radar gruntów" not in text
     assert "kontakt" in text
     reader = PdfReader(BytesIO(payload))
-    assert 2 <= len(reader.pages) <= 4
+    assert 2 <= len(reader.pages) <= 5
 
 
 def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
@@ -307,8 +309,10 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert "IVa, IVb" in compact or "V, IVb" in compact
     assert "Szacowana wartość" in compact
     assert "tys. zł" in compact
-    assert "Scenariusz ostrożny" in compact
-    assert "Scenariusz z planem" in compact
+    assert "średniej stawce z okolicy" in compact
+    assert "Połowa transakcji w okolicy" in compact
+    assert "Szczegóły metody" in compact
+    assert "Scenariusz ostrożny" not in compact
     assert "nagłówkiem jest szacunek strefowy" not in compact
     assert "Szacunek strefowy (nagłówek)" not in compact
     assert "Dobór porównań" not in compact
@@ -322,7 +326,7 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert "Obszar uzupełnienia zabudowy: 1" in compact
     assert "m² leży w obszarze uzupełnienia zabudowy" not in compact
     assert "jak gruntu rolnego" not in compact
-    assert "ogólnej mediany" in compact
+    assert "ogólnej mediany" not in compact
     assert "7 777" not in compact and "7777" not in compact
     assert "RV, RIVb, Br/RV" in compact
     assert "Uzbrojenie terenu" in compact
@@ -332,7 +336,7 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert "Nie znaleziono: ciepłownicza, telekomunikacyjna" in compact
     assert "56,8" in compact or "57" in compact
     reader = PdfReader(BytesIO(build_parcel_pdf(_sample_report())))
-    assert len(reader.pages) <= 4
+    assert len(reader.pages) <= 5
     last = reader.pages[-1].extract_text() or ""
     assert "Źródła" in last
     assert "Dane mają charakter poglądowy" in last
@@ -340,7 +344,7 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert len(risks_pages) == 1
     assert "nie ma linii linia" not in compact
     assert "https://mapy.geoportal.gov.pl/imap/Imgp_2.html?identifyParcel=140605_5.0041.26" not in compact
-    assert "cenach gruntu budowlanego" in compact
+    assert "części budowlanej i rolnej" in compact
     raw = _extract(build_parcel_pdf(_sample_report()))
     assert "5\u00a0223\u00a0m²" in raw or "5 223 m²" in raw.replace("\u00a0", " ")
 
@@ -350,7 +354,7 @@ def test_pdf_formats_polish_numbers_and_warsaw_dates():
     compact = text.replace("\u00a0", " ").replace("\n", " ")
     assert "12 300 m²" in compact
     assert "12 122 m²" in compact or "12 123 m²" in compact
-    assert "98 400 zł" in compact
+    assert "tys. zł" in compact
     assert "Szacowana wartość" in compact or "98 400 zł" in compact
     assert "3 000" in compact or "3000" not in compact
     assert "8,00 zł/m²" in compact

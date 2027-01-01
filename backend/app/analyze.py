@@ -14,6 +14,7 @@ from app.gesut import DISCLAIMER as GESUT_DISCLAIMER
 from app.gesut import analyze_gesut
 from app.geometry import assess_vectors, as_multipolygon, shape_metrics
 from app.parsers import cadastral_area_consistent, interpret_mpzp, interpret_plan_gml
+from app.surroundings import analyze_surroundings
 from app.services import (
     TO_4326,
     centroid_wgs,
@@ -108,6 +109,7 @@ def _build(http, raw: dict) -> dict:
         "flood": lambda: fetch_flood_points(http, sample_lonlat(geom_4326)),
         "natura": lambda: fetch_natura(http, geom_4326),
         "osm": lambda: fetch_osm(http, lat, lon),
+        "surroundings": lambda: analyze_surroundings(http, geom, lat, lon),
         "rcn": lambda: fetch_rcn_with_meta(http, geom),
         "zoning": lambda: analyze_zoning(geom, parcel_teryt=raw.get("teryt") or "", http=http),
     }
@@ -139,6 +141,22 @@ def _build(http, raw: dict) -> dict:
     sources.append(natura_source)
     road, neighbors, power, osm_source = _osm(results["osm"], geom)
     sources.append(osm_source)
+    surroundings = results["surroundings"]["value"] if results["surroundings"].get("ok") else None
+    if not isinstance(surroundings, dict):
+        surroundings = {
+            "available": False,
+            "note": "Danych o okolicy z OpenStreetMap nie pobrano.",
+            "items": [],
+            "heritage": [],
+        }
+    sources.append(
+        {
+            "id": "surroundings",
+            "name": "OpenStreetMap — okolica",
+            "status": "ok" if surroundings.get("available") else "error",
+            "detail": "Położenie i okolica: OpenStreetMap contributors, licencja ODbL. Odległości w linii prostej.",
+        }
+    )
     utilities["dist_to_power_m"] = power["dist_to_power_m"]
     utilities["power_source"] = power["source"]
     utilities["power_note"] = power["note"]
@@ -229,6 +247,7 @@ def _build(http, raw: dict) -> dict:
         "natura": natura,
         "kowr": kowr,
         "valuation": valuation,
+        "surroundings": surroundings,
         "geojson": to_geojson(
             geom,
             {"teryt": raw.get("teryt"), "precinct": raw.get("region"), "parcel": raw.get("parcel")},

@@ -375,6 +375,8 @@ def _story(report: dict, styles: dict, generated: datetime) -> list:
     story.extend(_utilities_section(report, styles))
     story.extend(_risks_section(report, styles))
     story.extend(_asking_section(report, styles))
+    story.extend(_surroundings_section(report, styles))
+    story.extend(_method_section(report, styles))
     story.extend(_sources_section(report, styles, generated))
     return story
 
@@ -500,20 +502,16 @@ def _rcn_section(report: dict, styles: dict) -> list:
     headline = report.get("headline") or _headline_from_report(valuation, weighted)
     if headline and headline.get("mode") == "two_methods":
         story.append(
-            _kv_table(
-                [
-                    (
-                        "Szacowana wartość",
-                        f"ok. {_plain(headline.get('low_tys'))}–{_plain(headline.get('high_tys'))} tys. zł",
-                    ),
-                    ("Scenariusz ostrożny, cała działka", f"{_money(headline.get('conservative'))} zł"),
-                    ("Scenariusz z planem, przeznaczenie terenu", f"{_money(headline.get('optimistic'))} zł"),
-                ],
-                styles,
+            Paragraph(
+                f"Szacowana wartość: ok. {_plain(headline.get('low_tys'))}–{_plain(headline.get('high_tys'))} tys. zł.",
+                styles["body"],
             )
         )
         if headline.get("note"):
             story.append(Paragraph(_humanize(str(headline["note"])), styles["body"]))
+        spread = _spread_sentence(valuation)
+        if spread:
+            story.append(Paragraph(_humanize(spread), styles["body"]))
     elif headline:
         rows = [
             ("Szacowana wartość", f"{_money(headline.get('value_median'))} zł"),
@@ -535,36 +533,6 @@ def _rcn_section(report: dict, styles: dict) -> list:
                 styles["body"],
             )
         )
-    building = zone_rcn.get("building") or {}
-    farm = zone_rcn.get("agricultural") or {}
-    zone_block = [
-        Paragraph("Mediany według stref", styles["body"]),
-        _kv_table(
-            [
-                ("Część budowlana", _zone_median_text(building)),
-                ("Część rolna / niebudowlana", _zone_median_text(farm)),
-            ],
-            styles,
-        ),
-    ]
-    if weighted:
-        zone_block.append(Paragraph(_humanize(_zone_estimate_sentence(weighted, zoning, zone_rcn)), styles["body"]))
-        zone_block.append(
-            Paragraph(
-                _humanize(
-                    "Szczegóły rozrzutu: wycena według przeznaczenia "
-                    f"{_money(weighted.get('value_low'))}–{_money(weighted.get('value_high'))} zł "
-                    "(25. i 75. percentyl stawek stref). "
-                    + (
-                        f"Wycena całej działki {_money(valuation.get('value_low'))}–{_money(valuation.get('value_high'))} zł."
-                        if valuation.get("ready")
-                        else ""
-                    )
-                ),
-                styles["small"],
-            )
-        )
-    story.append(KeepTogether(zone_block))
     table = _comparable_table(valuation, styles)
     if table is not None:
         story.append(KeepTogether([Paragraph("Najbliższe porównywalne transakcje", styles["body"]), table]))
@@ -576,6 +544,103 @@ def _rcn_section(report: dict, styles: dict) -> list:
             "warto zestawić ją z tabelą najbliższych sprzedaży, nie tylko z jedną liczbą.",
         )
         story.append(Paragraph(_humanize(note), styles["small"]))
+    return story
+
+
+def _spread_sentence(valuation: dict) -> str | None:
+    low = valuation.get("p25_per_m2")
+    high = valuation.get("p75_per_m2")
+    if low is None or high is None:
+        return None
+    return (
+        f"Połowa transakcji w okolicy mieściła się w przedziale {_rate(low)}–{_rate(high)} zł/m²."
+    )
+
+
+def _surroundings_section(report: dict, styles: dict) -> list:
+    data = report.get("surroundings") or {}
+    story = [Paragraph("Położenie i okolica", styles["h2"])]
+    if not data.get("available"):
+        story.append(Paragraph(escape(data.get("note") or "Danych o okolicy nie pobrano."), styles["body"]))
+        return story
+    story.append(Paragraph(escape(data.get("note") or "Odległości są w linii prostej od obrysu działki."), styles["small"]))
+    rows = []
+    labels = {
+        "expressway": "Droga ekspresowa lub główna",
+        "national_road": "Droga krajowa",
+        "regional_road": "Droga wojewódzka",
+        "bus_stop": "Przystanek autobusowy",
+        "rail": "Kolej",
+        "shop": "Sklep",
+        "school": "Szkoła",
+        "kindergarten": "Przedszkole",
+        "clinic": "Przychodnia",
+        "pharmacy": "Apteka",
+        "settlement": "Zabudowa",
+        "town": "Miasto",
+        "forest": "Las",
+        "water": "Woda",
+        "park": "Teren zielony",
+    }
+    for item in data.get("items") or []:
+        distance = "przylega" if item.get("adjacent") else _meters(item.get("distance_m"))
+        drive = f", ok. {item['drive_min']} min jazdy" if item.get("drive_min") else ""
+        rows.append((labels.get(item.get("kind"), item.get("kind")), f"{item.get('name') or 'bez nazwy'}, {distance}{drive}"))
+    if rows:
+        story.append(_kv_table(rows, styles))
+    heritage = data.get("heritage") or []
+    if heritage:
+        bits = [
+            f"{item.get('name')} ({'przylega' if item.get('adjacent') else _meters(item.get('distance_m'))})"
+            for item in heritage
+        ]
+        story.append(Paragraph(_humanize("Zabytki i obiekty w promieniu 3 km: " + "; ".join(bits) + "."), styles["body"]))
+    if data.get("character"):
+        story.append(Paragraph(escape(str(data["character"])), styles["body"]))
+    from app.surroundings import render_surroundings_map
+
+    picture = render_surroundings_map(report)
+    if picture:
+        story.append(Image(io.BytesIO(picture), width=160 * mm, height=78 * mm))
+        story.append(Paragraph("Rysunek pokazuje działkę i wybrane obiekty. Odległości na rysunku są orientacyjne.", styles["small"]))
+    return story
+
+
+def _method_section(report: dict, styles: dict) -> list:
+    valuation = report.get("valuation") or {}
+    zone_rcn = report.get("zone_rcn") or {}
+    zoning = report.get("zoning") or {}
+    weighted = (zone_rcn.get("estimate") or None) or _zone_weighted_from_report(zoning, zone_rcn)
+    story = [Paragraph("Szczegóły metody", styles["h2"])]
+    story.append(
+        Paragraph(
+            "Średnia stawka oznacza tu stawkę środkową z porównanych transakcji: połowa była tańsza, połowa droższa.",
+            styles["small"],
+        )
+    )
+    building = zone_rcn.get("building") or {}
+    farm = zone_rcn.get("agricultural") or {}
+    if building or farm:
+        story.append(
+            _kv_table(
+                [
+                    ("Część budowlana", _zone_median_text(building)),
+                    ("Część rolna / niebudowlana", _zone_median_text(farm)),
+                ],
+                styles,
+            )
+        )
+    if weighted:
+        story.append(Paragraph(_humanize(_zone_estimate_sentence(weighted, zoning, zone_rcn)), styles["small"]))
+    if valuation.get("ready"):
+        story.append(
+            Paragraph(
+                _humanize(
+                    f"Przy wycenie całej działki środkowa stawka wynosi {_rate(valuation.get('median_per_m2'))} zł/m²."
+                ),
+                styles["small"],
+            )
+        )
     return story
 
 

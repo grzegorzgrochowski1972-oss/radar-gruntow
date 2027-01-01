@@ -494,24 +494,16 @@ def customer_headline(valuation: dict, zone_estimate: dict | None) -> dict | Non
 
 
 def _two_method_note(valuation: dict, whole: float, zone: float) -> str:
-    rate = valuation.get("median_per_m2")
-    rate_bit = ""
-    if rate is not None:
-        rate_bit = " (" + f"{float(rate):.2f}".replace(".", ",") + " zł/m²)"
-    basis = valuation.get("basis") or "ogólnej mediany cen gruntu w okolicy"
-    whole_desc = (
-        "wycena całej działki według ogólnej mediany cen gruntu w okolicy"
-        f"{rate_bit}, która łączy transakcje rolne i budowlane"
+    lower_whole = float(whole) <= float(zone)
+    if lower_whole:
+        return (
+            "Niższa kwota to cała działka wyceniona po średniej stawce z okolicy. "
+            "Wyższa to osobna wycena części budowlanej i rolnej."
+        )
+    return (
+        "Niższa kwota to osobna wycena części budowlanej i rolnej. "
+        "Wyższa to cała działka wyceniona po średniej stawce z okolicy."
     )
-    if "podobny metraż" in basis:
-        whole_desc += ", z działek o podobnej powierzchni"
-    zone_desc = (
-        "wycena, w której część budowlana sprzedaje się po cenach gruntu budowlanego, "
-        "a reszta po cenach gruntu rolnego, zgodnie z planem"
-    )
-    if float(whole) <= float(zone):
-        return f"Niższa kwota to {whole_desc}. Wyższa to {zone_desc}."
-    return f"Niższa kwota to {zone_desc}. Wyższa to {whole_desc}."
 
 
 def _inner_band(deals: list[dict], area_m2: float | None) -> dict:
