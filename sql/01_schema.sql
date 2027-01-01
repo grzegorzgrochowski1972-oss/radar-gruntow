@@ -742,3 +742,46 @@ CREATE TABLE IF NOT EXISTS ai_report_summaries (
     model TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Potwierdzenie adresu i ochrona okresu próbnego.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS canonical_email TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_sent_at TIMESTAMPTZ;
+ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS canonical_email TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_canonical_email_uidx
+    ON users (canonical_email)
+    WHERE canonical_email IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    name TEXT PRIMARY KEY,
+    applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS email_verification_tokens (
+    token_hash TEXT PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_verification_tokens_user
+    ON email_verification_tokens (user_id, created_at DESC);
+
+-- Skróty identyfikatora przeglądarki i adresu IP. Surowe wartości nie są zapisywane.
+CREATE TABLE IF NOT EXISTS trial_claims (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT REFERENCES users (id) ON DELETE SET NULL,
+    canonical_email TEXT NOT NULL,
+    device_hash TEXT,
+    ip_hash TEXT,
+    claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_trial_claims_canonical
+    ON trial_claims (canonical_email, claimed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_trial_claims_device
+    ON trial_claims (device_hash, claimed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_trial_claims_ip
+    ON trial_claims (ip_hash, claimed_at DESC);

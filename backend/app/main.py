@@ -75,7 +75,22 @@ from app.config import (
     resend_inbound_webhook_secret,
     resend_webhook_secret,
 )
-from app.email_service import send_password_reset_email, send_welcome_email
+from app.email_identity import canonical_email, is_disposable_email
+from app.email_service import send_password_reset_email, send_verification_email, send_welcome_email
+from app.trial_guard import (
+    ALREADY_VERIFIED_MESSAGE,
+    DEVICE_COOKIE_NAME,
+    DEVICE_HEADER,
+    DEVICE_MAX_AGE,
+    DISPOSABLE_TRIAL_MESSAGE,
+    TRIAL_CLAIM_DAYS,
+    TRIAL_STARTED_MESSAGE,
+    TRIAL_USED_MESSAGE,
+    device_hash,
+    ip_hash,
+    new_device_id,
+    valid_device_id,
+)
 from app.inbound import InboundRejected, process_inbound_email
 from app.inbound_mail import mailbox_instructions
 from app.inbound_store import (
@@ -110,9 +125,18 @@ from app.seo import homepage_json_ld, llms_full_txt, site_verification_tags
 from app.db import (
     activate_subscriber_plan,
     create_link_code,
+    count_recent_verification_tokens,
+    create_email_verification_token,
     create_password_reset_token,
     create_session,
     create_user,
+    get_email_verification_token,
+    get_user_by_canonical_email,
+    mark_email_verification_used,
+    mark_email_verified,
+    record_trial_claim,
+    start_subscriber_trial,
+    trial_claim_blocks,
     delete_private_listing,
     delete_session,
     delete_user_sessions,
@@ -165,7 +189,7 @@ from app.listings import (
     seller_badge,
 )
 from app.identity import hash_secret, new_access_token
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from app.notify import deliver, notify_saved_asking_price
 from app.telegram import (
     TEST_COOLDOWN_SECONDS,
@@ -436,6 +460,11 @@ class RegisterIn(BaseModel):
     password: str = Field(min_length=1, max_length=200)
     accepted_terms: bool = False
     newsletter_opt_in: bool = False
+    device_id: str | None = Field(default=None, max_length=128)
+
+
+class VerifyEmailIn(BaseModel):
+    token: str = Field(min_length=8, max_length=200)
 
 
 class NewsletterPrefIn(BaseModel):
@@ -513,12 +542,13 @@ def auth_register(body: RegisterIn, request: Request):
     if len(password) < PASSWORD_MIN_LENGTH:
         raise HTTPException(status_code=400, detail="Hasło musi mieć co najmniej 8 znaków.")
     try:
-        existing = get_user_by_email(email)
+        existing = get_user_by_email(email) or get_user_by_canonical_email(email)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
     if existing:
         raise HTTPException(status_code=409, detail="Konto z tym adresem e-mail już istnieje.")
     now = datetime.now(timezone.utc)
+    device_id = _resolve_device_id(request, body.device_id)
     try:
         user = create_user(email, hash_password(password), now)
         saved = _ensure_subscriber_for_user(user)
@@ -526,6 +556,7 @@ def auth_register(body: RegisterIn, request: Request):
             set_consent(user["id"], opt_in=True, source="registration", now=now)
         raw_token, token_hash = new_session_token()
         create_session(user["id"], token_hash, session_expiry(now))
+        verify_raw = _issue_verification_token(user["id"], now)
     except HTTPException:
         raise
     except Exception as exc:
@@ -536,17 +567,107 @@ def auth_register(body: RegisterIn, request: Request):
         send_welcome_email(email)
     except Exception:
         log.warning("Wiadomość powitalna nie została wysłana.")
+    try:
+        send_verification_email(email, verify_raw)
+    except Exception:
+        log.warning("Link aktywacyjny nie został wysłany.")
+    message = (
+        "Konto zostało utworzone na planie Darmowy. Link aktywacyjny został wysłany. "
+        "Okres próbny rozpocznie się po potwierdzeniu adresu e-mail."
+    )
+    if is_disposable_email(email):
+        message = (
+            "Konto zostało utworzone na planie Darmowy. Link aktywacyjny został wysłany. "
+            "Dla adresów z tymczasową pocztą okres próbny nie jest uruchamiany."
+        )
     payload = {
         "ok": True,
         "authenticated": True,
-        "message": "Konto zostało utworzone. Uruchomiono 7-dniowy okres próbny.",
+        "message": message,
         "user": _public_user(user),
         "subscription": _subscription_payload(saved) if saved else None,
         "newsletter": public_prefs(user["id"]),
     }
     response = JSONResponse(payload)
     set_session_cookie(response, request, raw_token)
+    _set_device_cookie(response, request, device_id)
     return response
+
+
+@app.get("/api/auth/device")
+def auth_device(request: Request):
+    device_id = _resolve_device_id(request, request.headers.get(DEVICE_HEADER))
+    response = JSONResponse({"ok": True, "device_id": device_id})
+    _set_device_cookie(response, request, device_id)
+    return response
+
+
+@app.get("/api/auth/verify-email")
+def auth_verify_email_link(request: Request, token: str = Query(min_length=8, max_length=200)):
+    result = _confirm_email(request, token)
+    target = "/?aktywacja=blad" if not result["ok"] else "/?aktywacja=ok"
+    response = RedirectResponse(target, status_code=303)
+    device_id = _resolve_device_id(request, request.headers.get(DEVICE_HEADER))
+    _set_device_cookie(response, request, device_id)
+    response.set_cookie(
+        key="rg_activation",
+        value=result["code"],
+        httponly=False,
+        samesite="lax",
+        max_age=120,
+        path="/",
+    )
+    return response
+
+
+@app.post("/api/auth/verify-email")
+def auth_verify_email(body: VerifyEmailIn, request: Request):
+    result = _confirm_email(request, body.token)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["message"])
+    device_id = _resolve_device_id(request, request.headers.get(DEVICE_HEADER))
+    response = JSONResponse(result)
+    _set_device_cookie(response, request, device_id)
+    return response
+
+
+@app.post("/api/auth/resend-verification")
+def auth_resend_verification(request: Request):
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Brak zalogowanego konta.")
+    if user.get("email_verified"):
+        return {"ok": True, "message": ALREADY_VERIFIED_MESSAGE}
+    now = datetime.now(timezone.utc)
+    sent_at = user.get("email_verification_sent_at")
+    if sent_at:
+        try:
+            previous = datetime.fromisoformat(sent_at)
+        except ValueError:
+            previous = None
+        if previous is not None:
+            if previous.tzinfo is None:
+                previous = previous.replace(tzinfo=timezone.utc)
+            if (now - previous).total_seconds() < 60:
+                raise HTTPException(
+                    status_code=429,
+                    detail="Kolejny link aktywacyjny można wysłać po minucie.",
+                )
+    try:
+        recent = count_recent_verification_tokens(user["id"], now - timedelta(hours=24))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if recent >= 5:
+        raise HTTPException(
+            status_code=429,
+            detail="Limit ponownego wysłania linku aktywacyjnego został wyczerpany. Kolejna próba będzie możliwa później.",
+        )
+    try:
+        raw = _issue_verification_token(user["id"], now)
+        send_verification_email(user["email"], raw)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return {"ok": True, "message": "Link aktywacyjny został wysłany."}
 
 
 @app.post("/api/auth/login")
@@ -846,7 +967,6 @@ def post_subscriber(body: SubscriberIn):
     area = (body.area or "").strip() or None
     filters = _clean_filters(body.filters)
     raw_token, token_hash = new_access_token()
-    started_at, ends_at = trial_window()
     try:
         saved = upsert_subscriber(
             email,
@@ -854,8 +974,8 @@ def post_subscriber(body: SubscriberIn):
             area,
             filters,
             token_hash,
-            started_at,
-            ends_at,
+            None,
+            None,
         )
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
@@ -864,8 +984,9 @@ def post_subscriber(body: SubscriberIn):
     threshold = _format_threshold(saved["discount_threshold_pct"])
     if saved["inserted"]:
         message = (
-            f"Adres został zapisany. Uruchomiono 7-dniowy okres próbny. {trial['message']} "
-            f"Próg rabatu to {threshold}%. Po trialu konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start, Inwestor albo Pro."
+            f"Adres został zapisany. Konto działa na planie Darmowy. "
+            f"Okres próbny rozpoczyna się po założeniu konta i potwierdzeniu adresu e-mail. "
+            f"Próg rabatu to {threshold}%."
         )
     else:
         message = (
@@ -2355,7 +2476,7 @@ def _subscriber_from_request(request: Request, authorization: str | None) -> dic
     if saved is None:
         raise HTTPException(
             status_code=401,
-            detail="Najpierw zaloguj się albo zapisz adres e-mail. To uruchamia okres próbny.",
+            detail="Najpierw zaloguj się albo zapisz adres e-mail.",
         )
     return saved
 
@@ -2376,17 +2497,118 @@ def _ensure_subscriber_for_user(user: dict) -> dict:
             return link_subscriber_user(existing["id"], user["id"])
         return existing
     raw_token, token_hash = new_access_token()
-    started_at, ends_at = trial_window()
     saved = upsert_subscriber(
         user["email"],
         30,
         None,
         None,
         token_hash,
-        started_at,
-        ends_at,
+        None,
+        None,
     )
     return link_subscriber_user(saved["id"], user["id"])
+
+
+def _issue_verification_token(user_id: int, now: datetime) -> str:
+    raw, token_hash = new_access_token()
+    create_email_verification_token(user_id, token_hash, now + timedelta(hours=48))
+    return raw
+
+
+def _resolve_device_id(request: Request, presented: str | None) -> str:
+    cookie_id = valid_device_id(request.cookies.get(DEVICE_COOKIE_NAME))
+    if cookie_id:
+        return cookie_id
+    header_id = valid_device_id(presented) or valid_device_id(request.headers.get(DEVICE_HEADER))
+    if header_id:
+        return header_id
+    return new_device_id()
+
+
+def _set_device_cookie(response: Response, request: Request, device_id: str) -> None:
+    from app.auth import cookie_secure
+
+    response.set_cookie(
+        key=DEVICE_COOKIE_NAME,
+        value=device_id,
+        httponly=True,
+        samesite="lax",
+        secure=cookie_secure(request),
+        max_age=DEVICE_MAX_AGE,
+        path="/",
+    )
+
+
+def _confirm_email(request: Request, token: str) -> dict:
+    raw = (token or "").strip()
+    if len(raw) < 8:
+        return {"ok": False, "code": "blad", "message": "Link aktywacyjny jest nieprawidłowy."}
+    now = datetime.now(timezone.utc)
+    try:
+        stored = get_email_verification_token(hash_secret(raw))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    if stored is None:
+        return {"ok": False, "code": "blad", "message": "Link aktywacyjny jest nieprawidłowy."}
+    if stored.get("used_at") is not None:
+        return {"ok": False, "code": "blad", "message": "Ten link aktywacyjny został już wykorzystany."}
+    expires = stored.get("expires_at")
+    if expires is not None:
+        aware = expires if expires.tzinfo else expires.replace(tzinfo=timezone.utc)
+        if aware <= now:
+            return {"ok": False, "code": "blad", "message": "Link aktywacyjny wygasł. Można wysłać nowy link."}
+    try:
+        user = get_user_by_id(int(stored["user_id"]))
+        if user is None:
+            return {"ok": False, "code": "blad", "message": "Link aktywacyjny jest nieprawidłowy."}
+        mark_email_verification_used(stored["token_hash"], now)
+        verified = mark_email_verified(user["id"], now) or user
+        saved = _ensure_subscriber_for_user(verified)
+        message, code = _activate_trial_after_verification(request, verified, saved, now)
+        saved = get_subscriber_for_user(verified) or saved
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Baza niedostępna: {exc}") from exc
+    return {
+        "ok": True,
+        "code": code,
+        "message": message,
+        "user": _public_user(verified),
+        "subscription": _subscription_payload(saved) if saved else None,
+    }
+
+
+def _activate_trial_after_verification(request: Request, user: dict, saved: dict, now: datetime) -> tuple[str, str]:
+    if saved.get("trial_started_at") is not None:
+        return ALREADY_VERIFIED_MESSAGE, "juz"
+    email = user.get("email") or ""
+    if is_disposable_email(email):
+        return DISPOSABLE_TRIAL_MESSAGE, "tymczasowa"
+    device_id = _resolve_device_id(request, request.headers.get(DEVICE_HEADER))
+    ip = _client_ip(request)
+    device_digest = device_hash(device_id)
+    ip_digest = None if not ip or ip == "unknown" else ip_hash(ip)
+    canonical = user.get("canonical_email") or canonical_email(email)
+    since = now - timedelta(days=TRIAL_CLAIM_DAYS)
+    blocked = trial_claim_blocks(
+        canonical=canonical,
+        device_digest=device_digest,
+        ip_digest=ip_digest,
+        since=since,
+    )
+    if blocked:
+        return TRIAL_USED_MESSAGE, "wykorzystany"
+    started_at, ends_at = trial_window(now)
+    start_subscriber_trial(saved["id"], started_at, ends_at)
+    record_trial_claim(
+        user_id=user["id"],
+        canonical=canonical,
+        device_digest=device_digest,
+        ip_digest=ip_digest,
+        claimed_at=now,
+    )
+    return TRIAL_STARTED_MESSAGE, "ok"
 
 
 def _public_user(user: dict) -> dict:
@@ -2395,6 +2617,7 @@ def _public_user(user: dict) -> dict:
         "email": user["email"],
         "created_at": user.get("created_at"),
         "accepted_terms_at": user.get("accepted_terms_at"),
+        "email_verified": bool(user.get("email_verified")),
     }
 
 
@@ -2405,7 +2628,7 @@ def _is_unique_violation(exc: Exception) -> bool:
 
 def _bearer(authorization: str | None) -> str:
     if not authorization or not authorization.strip():
-        raise HTTPException(status_code=401, detail="Najpierw zapisz adres e-mail. To uruchamia okres próbny.")
+        raise HTTPException(status_code=401, detail="Najpierw zapisz adres e-mail.")
     scheme, _, value = authorization.strip().partition(" ")
     if scheme.lower() != "bearer" or not value.strip():
         raise HTTPException(status_code=401, detail="Ten zapis nie został rozpoznany. Zapisz adres jeszcze raz.")

@@ -103,7 +103,9 @@ def test_privacy_policy_covers_rodo_and_cookies(monkeypatch):
     assert "Fakturownia" in html
     assert "fakturownia.pl" in html
     assert "Prezesa" in html
-    assert "cookies sesyjnych" in html
+    assert "cookie sesji" in html
+    assert "identyfikatorem przeglądarki" in html
+    assert "Surowe wartości nie są przechowywane" in html
     assert "tracker" in html.lower()
     assert "href=\"/\"" in html
 

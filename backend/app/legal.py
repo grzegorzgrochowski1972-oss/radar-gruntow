@@ -212,7 +212,7 @@ def _regulamin_body(legal: dict[str, str]) -> str:
         <li><strong>Usługodawca</strong> — podmiot wskazany powyżej, świadczący usługi drogą elektroniczną.</li>
         <li><strong>Usługobiorca</strong> — osoba korzystająca z Serwisu, w tym posiadacz Konta.</li>
         <li><strong>Konto</strong> — indywidualny dostęp do funkcji Serwisu po rejestracji adresu e-mail i hasła.</li>
-        <li><strong>Okres próbny</strong> — 7-dniowy bezpłatny dostęp do funkcji planu Inwestor, bez opłaty i bez podawania karty.</li>
+        <li><strong>Okres próbny</strong> — 7-dniowy bezpłatny dostęp do funkcji planu Inwestor, bez opłaty i bez podawania karty. Okres próbny rozpoczyna się po potwierdzeniu adresu e-mail, o ile nie został wcześniej wykorzystany.</li>
         <li><strong>Plan</strong> — Darmowy, Start, Inwestor albo Pro, zgodnie z cennikiem.</li>
       </ul>
 
@@ -224,7 +224,7 @@ def _regulamin_body(legal: dict[str, str]) -> str:
 
       <h2>3. Wymagania techniczne, rejestracja konta i zasady korzystania</h2>
       <p>Do korzystania z Serwisu potrzebne są: urządzenie z dostępem do Internetu, aktualna przeglądarka z włączoną obsługą JavaScript oraz cookies niezbędnych do sesji po zalogowaniu.</p>
-      <p>Rejestracja Konta wymaga podania adresu e-mail, hasła o długości co najmniej 8 znaków oraz akceptacji Regulaminu i Polityki prywatności. Konto jest aktywowane po poprawnym utworzeniu. Zakazane jest korzystanie z Serwisu w sposób sprzeczny z prawem, próba nieuprawnionego dostępu do Kont innych osób oraz zakłócanie działania Serwisu.</p>
+      <p>Rejestracja Konta wymaga podania adresu e-mail, hasła o długości co najmniej 8 znaków oraz akceptacji Regulaminu i Polityki prywatności. Po utworzeniu Konto działa na planie Darmowy. Link aktywacyjny jest ważny przez 48 godzin. Okres próbny rozpoczyna się po potwierdzeniu adresu e-mail, jeżeli nie został wcześniej wykorzystany. Zakazane jest korzystanie z Serwisu w sposób sprzeczny z prawem, próba nieuprawnionego dostępu do Kont innych osób oraz zakłócanie działania Serwisu.</p>
       <p>Hasło jest przechowywane wyłącznie w postaci skrótu. Link do zmiany hasła jest ważny przez 60 minut.</p>
 
       <h2>4. Plany, ceny i płatności</h2>
@@ -278,7 +278,9 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>ustawienia obserwacji ogłoszeń z rynku: obszar, widełki ceny i powierzchni oraz to, czy alerty automatyczne są włączone;</li>
         <li>adres odbiorczy do przekazywania alertów z portali, wyodrębnione pola ogłoszeń oraz kod albo link potwierdzenia przekazywania, jeśli skrzynka go przyśle;</li>
         <li>logi techniczne niezbędne do działania i bezpieczeństwa Serwisu;</li>
-        <li>zgoda na bezpłatny cotygodniowy newsletter: znacznik czasu, źródło zgody i wersja tekstu zgody, a także data wypisania.</li>
+        <li>zgoda na bezpłatny cotygodniowy newsletter: znacznik czasu, źródło zgody i wersja tekstu zgody, a także data wypisania;</li>
+        <li>kanoniczny adres e-mail używany do rozpoznania tego samego Konta;</li>
+        <li>skrót identyfikatora przeglądarki i skrót adresu IP, zapisane przy uruchomieniu okresu próbnego. Surowe wartości nie są przechowywane.</li>
       </ul>
 
       <h2>3. Cele i podstawy prawne przetwarzania</h2>
@@ -288,7 +290,7 @@ def _privacy_body(legal: dict[str, str]) -> str:
         <li>wysyłka wiadomości transakcyjnych, w tym potwierdzenia rejestracji, płatności i linku do zmiany hasła — art. 6 ust. 1 lit. b RODO;</li>
         <li>wysyłka bezpłatnego cotygodniowego newslettera o gruntach, przepisach i inwestycjach — art. 6 ust. 1 lit. a RODO (zgoda) oraz art. 10 ustawy o świadczeniu usług drogą elektroniczną. Zgoda jest dobrowolna, niezależna od założenia Konta i może być wycofana w każdej chwili w panelu Konta albo przez link wypisu w wiadomości. Wycofanie zgody nie wpływa na zgodność z prawem wcześniejszej wysyłki;</li>
         <li>obowiązki prawne, w tym rozliczenia i reklamacje — art. 6 ust. 1 lit. c RODO;</li>
-        <li>zapewnienie bezpieczeństwa Serwisu, dochodzenie roszczeń i zapobieganie nadużyciom — art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes administratora).</li>
+        <li>zapewnienie bezpieczeństwa Serwisu, dochodzenie roszczeń i zapobieganie nadużyciom, w tym ograniczenie wielokrotnego korzystania z okresu próbnego — art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes administratora).</li>
       </ul>
 
       <h2>4. Odbiorcy danych</h2>
@@ -304,10 +306,10 @@ def _privacy_body(legal: dict[str, str]) -> str:
       <p>Dane nie są sprzedawane. Przekazanie poza Europejski Obszar Gospodarczy następuje wyłącznie wtedy, gdy dany dostawca stosuje mechanizm zgodny z RODO.</p>
 
       <h2>5. Okres przechowywania i prawa osoby, której dane dotyczą</h2>
-      <p>Dane Konta są przechowywane przez czas posiadania Konta, a po jego usunięciu przez okres przedawnienia ewentualnych roszczeń. Dane płatności są przechowywane przez okres wymagany przepisami o rachunkowości i przedawnieniu roszczeń. Logi techniczne są przechowywane przez okres niezbędny do bezpieczeństwa Serwisu. Token sesji i token zmiany hasła wygasają zgodnie z czasem ważności zapisanym w Serwisie.</p>
+      <p>Dane Konta są przechowywane przez czas posiadania Konta, a po jego usunięciu przez okres przedawnienia ewentualnych roszczeń. Dane płatności są przechowywane przez okres wymagany przepisami o rachunkowości i przedawnieniu roszczeń. Logi techniczne są przechowywane przez okres niezbędny do bezpieczeństwa Serwisu. Token sesji i token zmiany hasła wygasają zgodnie z czasem ważności zapisanym w Serwisie. Link aktywacyjny jest ważny przez 48 godzin. Skróty identyfikatora przeglądarki i adresu IP służące ochronie okresu próbnego są przechowywane przez 90 dni od uruchomienia okresu próbnego, a skrót powiązany z kanonicznym adresem e-mail przez czas potrzebny do rozpoznania, że okres próbny został już wykorzystany.</p>
       <p>Przysługuje prawo dostępu do danych, sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia danych, sprzeciwu wobec przetwarzania opartego na prawnie uzasadnionym interesie oraz wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych. Żądanie można złożyć na adres <a href="mailto:{email}">{email}</a>.</p>
 
       <h2>6. Pliki cookies</h2>
-      <p>Serwis korzysta wyłącznie z niezbędnych technicznych plików cookies sesyjnych, służących do uwierzytelniania i bezpieczeństwa sesji po zalogowaniu. Nie są stosowane reklamowe trackery stron trzecich. Cookies sesyjne można usunąć w ustawieniach przeglądarki; po wylogowaniu cookie sesji jest czyszczone.</p>
+      <p>Serwis korzysta z niezbędnych technicznych plików cookies: cookie sesji po zalogowaniu oraz cookie z losowym identyfikatorem przeglądarki, potrzebnym do ochrony okresu próbnego. Ten sam identyfikator może być zapisany w pamięci lokalnej przeglądarki. Nie są stosowane reklamowe trackery stron trzecich. Cookies można usunąć w ustawieniach przeglądarki; po wylogowaniu cookie sesji jest czyszczone.</p>
       <p>Niniejsza Polityka obowiązuje od {EFFECTIVE_DATE}</p>
     """

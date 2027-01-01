@@ -169,8 +169,9 @@ def send_welcome_email(to: str) -> dict[str, Any]:
     subject = "Konto w serwisie Radar Gruntów zostało utworzone"
     text = (
         "Konto w serwisie Radar Gruntów zostało utworzone.\n\n"
-        "Uruchomiono 7-dniowy bezpłatny okres próbny (0 zł, bez podawania karty). "
-        "W tym czasie dostępne są prześwietlenia działek i alerty Telegram.\n\n"
+        "Konto działa na planie Darmowy. Link aktywacyjny został wysłany w osobnej wiadomości. "
+        "Po potwierdzeniu adresu e-mail może zostać uruchomiony 7-dniowy bezpłatny okres próbny "
+        "(0 zł, bez podawania karty).\n\n"
         f"Serwis: {base}/\n"
         "Po okresie próbnym konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start, Inwestor albo Pro. "
         "Ceny brutto: Start 49 zł / 30 dni, Inwestor 99 zł / 30 dni, Pro 199 zł / 30 dni. "
@@ -180,12 +181,37 @@ def send_welcome_email(to: str) -> dict[str, Any]:
     <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
       {email_brand_header()}
       <h1 style="font-size:20px;margin:0 0 12px">Konto zostało utworzone</h1>
-      <p>Uruchomiono 7-dniowy bezpłatny okres próbny (0 zł, bez podawania karty).
-      W tym czasie dostępne są prześwietlenia działek i alerty Telegram.</p>
+      <p>Konto działa na planie Darmowy. Link aktywacyjny został wysłany w osobnej wiadomości.
+      Po potwierdzeniu adresu e-mail może zostać uruchomiony 7-dniowy bezpłatny okres próbny
+      (0 zł, bez podawania karty).</p>
       <p><a href="{base}/" style="color:#0D5C5C">Otwórz serwis</a></p>
       <p>Po okresie próbnym konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start, Inwestor albo Pro.
       Ceny brutto: Start 49 zł / 30 dni, Inwestor 99 zł / 30 dni, Pro 199 zł / 30 dni.
       Każdy okres jest opłacany osobno.</p>
+    </div>
+    """
+    return send_email(to=to, subject=subject, html=html, text=text)
+
+
+def send_verification_email(to: str, token: str) -> dict[str, Any]:
+    base = public_base_url()
+    link = f"{base}/api/auth/verify-email?token={token}"
+    subject = "Link aktywacyjny do konta w serwisie Radar Gruntów"
+    text = (
+        "Link aktywacyjny został wysłany.\n\n"
+        "Konto działa na planie Darmowy do czasu potwierdzenia adresu e-mail. "
+        "Link jest ważny przez 48 godzin i działa tylko raz.\n\n"
+        f"Potwierdzenie adresu: {link}\n\n"
+        "Jeśli konto nie było zakładane, wiadomość można pominąć.\n"
+    )
+    html = f"""
+    <div style="font-family:Inter,Segoe UI,sans-serif;color:#101820;line-height:1.5">
+      {email_brand_header()}
+      <h1 style="font-size:20px;margin:0 0 12px">Link aktywacyjny został wysłany</h1>
+      <p>Konto działa na planie Darmowy do czasu potwierdzenia adresu e-mail.
+      Link jest ważny przez 48 godzin i działa tylko raz.</p>
+      <p><a href="{link}" style="color:#0D5C5C">Potwierdź adres e-mail</a></p>
+      <p>Jeśli konto nie było zakładane, wiadomość można pominąć.</p>
     </div>
     """
     return send_email(to=to, subject=subject, html=html, text=text)

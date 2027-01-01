@@ -222,7 +222,8 @@
         <p class="hint">Filtr ceny używa mediany z RCN dopiero wtedy, gdy są co najmniej 3 porównywalne transakcje. Działka bez rozstrzygnięcia MPZP nie wpada w filtr „bez MPZP”.</p>
         <section class="subscribe" id="subscribe">
           <h2>Abonament i Telegram</h2>
-          <p class="note">Zapis adresu albo założenie konta uruchamia 7-dniowy trial z funkcjami planu Inwestor. Potem konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start (49 zł / 30 dni), Inwestor (99 zł / 30 dni) albo Pro (199 zł / 30 dni). Ceny są brutto. Po zalogowaniu adres, trial, Telegram i alerty są powiązane z kontem. Płatności online obsługuje Paynow (mBank).</p>
+          <p class="note">Po założeniu konta dostępny jest plan Darmowy. 7-dniowy trial z funkcjami planu Inwestor rozpoczyna się po potwierdzeniu adresu e-mail, jeżeli nie został wcześniej wykorzystany. Potem konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start (49 zł / 30 dni), Inwestor (99 zł / 30 dni) albo Pro (199 zł / 30 dni). Ceny są brutto. Po zalogowaniu adres, trial, Telegram i alerty są powiązane z kontem. Płatności online obsługuje Paynow (mBank).</p>
+          <div id="verify-banner" class="payment-banner wait" hidden></div>
           <div id="payment-banner" class="payment-banner" hidden></div>
           <button type="button" id="plans-open-panel" class="filterbtn">Zobacz cennik planów</button>
           <form id="subscribe-form">
@@ -418,7 +419,7 @@
             <input type="checkbox" name="newsletter_opt_in" />
             <span>Chcę otrzymywać bezpłatny cotygodniowy newsletter o gruntach, przepisach i inwestycjach</span>
           </label>
-          <button type="submit" class="filterbtn accent">Załóż konto i uruchom trial 7 dni</button>
+          <button type="submit" class="filterbtn accent">Załóż konto</button>
         </form>
         <form id="forgot-form" class="auth-form" hidden>
           <label class="field">E-mail konta<input type="email" name="email" autocomplete="email" required maxlength="254" /></label>

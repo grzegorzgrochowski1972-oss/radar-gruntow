@@ -483,7 +483,28 @@ def _signup(client, email, threshold=30):
         json={"email": email, "discount_threshold_pct": threshold, "area": "powiat grójecki"},
     )
     assert response.status_code == 200, response.text
-    return response.json()
+    _activate_trial(email)
+    refreshed = client.get("/api/subscription", headers=_auth(response.json()["access_token"]))
+    assert refreshed.status_code == 200, refreshed.text
+    payload = response.json()
+    payload.update(refreshed.json())
+    payload["access_token"] = response.json()["access_token"]
+    return payload
+
+
+def _activate_trial(email):
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE subscribers
+            SET trial_started_at = NOW(),
+                trial_ends_at = NOW() + INTERVAL '7 days',
+                plan_code = 'trial'
+            WHERE LOWER(email) = LOWER(%s)
+            """,
+            (email,),
+        )
+        conn.commit()
 
 
 def _auth(token):
@@ -491,16 +512,19 @@ def _auth(token):
 
 
 def test_signup_starts_seven_day_trial_and_does_not_extend_it(client):
-    first = _signup(client, "Test-Trial@Example.com")
+    created = client.post(
+        "/api/subscribers",
+        json={"email": "Test-Trial@Example.com", "discount_threshold_pct": 30, "area": "powiat grójecki"},
+    )
+    assert created.status_code == 200, created.text
+    first = created.json()
     assert first["updated"] is False
     assert "email" not in first
     assert first["access_token"]
-    assert first["trial"]["active"] is True
-    assert first["trial"]["days_remaining"] == 7
-    assert first["trial"]["state"] == "active"
-    assert "Okres próbny jest aktywny" in first["trial"]["message"]
-    assert "zostało 7 dni" in first["trial"]["message"]
-    assert "7-dniowy" in first["message"]
+    assert first["trial"]["active"] is False
+    assert first["trial"]["state"] == "none"
+    assert first["plan"]["plan_code"] == "free"
+    assert "planem Darmowy" in first["message"] or "planie Darmowy" in first["message"]
     assert first["telegram"]["configured"] is False
     assert "nie jest jeszcze podłączony" in first["telegram"]["message"]
 
@@ -526,20 +550,27 @@ def test_signup_starts_seven_day_trial_and_does_not_extend_it(client):
     assert row["access_token_hash"] == hash_secret(first["access_token"])
     assert row["access_token_hash"] != first["access_token"]
     assert row["telegram_chat_id"] is None
-    assert row["trial_ends_at"] - row["trial_started_at"] == timedelta(days=7)
+    assert row["trial_started_at"] is None
+    assert row["trial_ends_at"] is None
 
     status = client.get("/api/subscription", headers=_auth(first["access_token"]))
     assert status.status_code == 200
-    assert status.json()["trial"]["days_remaining"] == 7
+    assert status.json()["trial"]["active"] is False
     assert "email" not in status.json()
 
     missing = client.get("/api/subscription")
     assert missing.status_code == 401
 
-    second = _signup(client, "test-trial@example.com", threshold=25)
+    second_response = client.post(
+        "/api/subscribers",
+        json={"email": "test-trial@example.com", "discount_threshold_pct": 25, "area": "powiat grójecki"},
+    )
+    assert second_response.status_code == 200, second_response.text
+    second = second_response.json()
     assert second["updated"] is True
     assert second["trial"]["ends_at"] == first["trial"]["ends_at"]
     assert second["trial"]["started_at"] == first["trial"]["started_at"]
+    assert second["plan"]["plan_code"] == "free"
     assert second["access_token"] != first["access_token"]
     assert client.get("/api/subscription", headers=_auth(first["access_token"])).status_code == 401
     current = client.get("/api/subscription", headers=_auth(second["access_token"]))
@@ -788,6 +819,7 @@ def test_alert_skips_flood_and_foreign_area_but_keeps_empty_area(client, monkeyp
             json={"email": email, "discount_threshold_pct": 30, "area": area},
         )
         assert response.status_code == 200, response.text
+        _activate_trial(email)
         return response.json()
 
     def link(token, chat_id):

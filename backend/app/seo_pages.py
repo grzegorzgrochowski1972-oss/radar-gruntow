@@ -193,7 +193,7 @@ def pricing_html() -> str:
           <tr><td>Raport PDF działki</td><td>39 zł jednorazowo</td><td>Zapisane prześwietlenie działki w pliku PDF, także na planie Darmowy i Start. <a href="/przykladowy-raport">Zobacz przykładowy raport</a>.</td></tr>
         </tbody>
       </table>
-      <p>Rejestracja uruchamia 7-dniowy trial z funkcjami planu Inwestor, bez opłaty i bez podawania karty. Potem konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start, Inwestor albo Pro.</p>
+      <p>Po rejestracji konto działa na planie Darmowy. 7-dniowy trial z funkcjami planu Inwestor, bez opłaty i bez podawania karty, rozpoczyna się po potwierdzeniu adresu e-mail, jeżeli nie został wcześniej wykorzystany. Potem konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start, Inwestor albo Pro.</p>
       <p><a href="/?cennik=1">Otwórz cennik na mapie i wybierz plan</a>.</p>
     """
     json_ld = page_json_ld(
