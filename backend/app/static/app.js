@@ -474,7 +474,7 @@ function utilitiesBlock(utilities) {
       missing.push(item.label || key);
       return "";
     }
-    const dist = item.distance_m != null ? `${item.distance_m} m` : "—";
+    const dist = item.distance_m != null ? (Number(item.distance_m) === 0 ? "przecina działkę" : `${item.distance_m}\u00a0m`) : "—";
     const attr = item.attributes && (item.attributes.summary || item.attributes.label) ? (item.attributes.summary || item.attributes.label) : "brak atrybutu";
     return `<tr><td>${escapeHtml(item.label || key)}</td><td>${escapeHtml(labels[item.status] || item.status || "")}</td><td>${escapeHtml(dist)}</td><td>${escapeHtml(attr)}</td></tr>`;
   }).join("");
@@ -568,7 +568,7 @@ function zoningBlock(zoning) {
 }
 
 function roadBlock(road, neighbors) {
-  const dist = road.dist_to_public_road_m != null ? road.dist_to_public_road_m + " m" : "brak danych";
+  const dist = road.dist_to_public_road_m != null ? `${road.dist_to_public_road_m}\u00a0m` : "brak danych";
   const name = road.nearest_public_road
     ? `${road.nearest_public_road.name || "bez nazwy"} (${road.nearest_public_road.highway || "droga"})`
     : "brak osi w pobranym otoczeniu";
@@ -2001,11 +2001,12 @@ function formatSurroundingsDistance(item) {
   if (item.distance_label) return item.distance_label;
   const metres = Number(item.distance_m);
   if (!Number.isFinite(metres)) return "brak danych";
+  if (Math.round(metres) <= 0) return "0\u00a0m";
   if (metres >= 1000) {
     const km = (metres / 1000).toFixed(1).replace(".", ",").replace(",0", "");
-    return `${km} km`;
+    return `${km}\u00a0km`;
   }
-  return `${Math.round(metres).toLocaleString("pl-PL")} m`;
+  return `${Math.round(metres).toLocaleString("pl-PL")}\u00a0m`;
 }
 
 function surroundingsSection(data) {

@@ -211,6 +211,23 @@ from app.valuation import OPPORTUNITY_DISCOUNT_PCT, asking_context, compare_aski
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+
+class _RedactSecrets(logging.Filter):
+    _telegram = re.compile(r"/bot[^/\s]+/")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        if "/bot" in message:
+            record.msg = self._telegram.sub("/bot***/", message)
+            record.args = ()
+        return True
+
+
+for _handler in logging.getLogger().handlers:
+    _handler.addFilter(_RedactSecrets())
 log = logging.getLogger(__name__)
 
 app = FastAPI(title="Radar Gruntów", version="0.1.0")

@@ -135,10 +135,20 @@ def test_unnamed_and_narrow_gauge_and_distance_format():
     }
     summary = summarize_surroundings(payload, parcel)
     kinds = {item["kind"]: item for item in summary["items"]}
-    assert kinds["rail"]["name"] == "kolej wąskotorowa, turystyczna"
+    assert "rail" not in kinds
     assert format_distance_m(2500) == "2,5 km"
     assert format_distance_m(890) == "890 m"
+    assert format_distance_m(0) == "0 m"
     assert format_distance_m(12, adjacent=True) == "przylega do działki"
+
+
+def test_overpass_rejects_remark_and_nodes_only_when_ways_expected():
+    from app.surroundings import _payload_problem
+
+    assert _payload_problem({"remark": "runtime error: Query timed out", "elements": [{"type": "node"}]}, True)
+    assert _payload_problem({"elements": [{"type": "node", "id": 1}]}, True) == "brak linii i obszarów"
+    assert _payload_problem({"elements": [{"type": "way", "id": 2}]}, True) is None
+    assert _payload_problem({"elements": [{"type": "node", "id": 1}]}, False) is None
 
 
 def test_surroundings_failure_payload_is_not_required():
