@@ -206,8 +206,8 @@ def _styles() -> dict[str, ParagraphStyle]:
             fontSize=12,
             leading=15,
             textColor=_BRAND,
-            spaceBefore=3.2 * mm,
-            spaceAfter=1.6 * mm,
+            spaceBefore=2.2 * mm,
+            spaceAfter=1.2 * mm,
         ),
         "body": ParagraphStyle(
             "body",
@@ -508,7 +508,7 @@ def _rcn_section(report: dict, styles: dict) -> list:
             )
         )
         if headline.get("note"):
-            story.append(Paragraph(_humanize(str(headline["note"])), styles["body"]))
+            story.append(Paragraph(_humanize(_current_headline_note(str(headline["note"]))), styles["body"]))
         spread = _spread_sentence(valuation)
         if spread:
             story.append(Paragraph(_humanize(spread), styles["body"]))
@@ -535,9 +535,9 @@ def _rcn_section(report: dict, styles: dict) -> list:
         )
     table = _comparable_table(valuation, styles)
     if table is not None:
-        story.append(KeepTogether([Paragraph("Najbliższe porównywalne transakcje", styles["body"]), table]))
-    disclaimer = valuation.get("disclaimer") or DISCLAIMER
-    story.append(Paragraph(_humanize(str(disclaimer)), styles["small"]))
+        story.append(Paragraph("Najbliższe porównywalne transakcje", styles["body"]))
+        story.append(table)
+    story.append(Paragraph(_humanize(DISCLAIMER), styles["small"]))
     if valuation.get("spread_note"):
         note = str(valuation["spread_note"]).replace(
             "patrz na tabelę, nie tylko na jedną liczbę.",
@@ -545,6 +545,10 @@ def _rcn_section(report: dict, styles: dict) -> list:
         )
         story.append(Paragraph(_humanize(note), styles["small"]))
     return story
+
+
+def _current_headline_note(note: str) -> str:
+    return note.replace("po średniej stawce z okolicy", "po typowej (środkowej) stawce z okolicy")
 
 
 def _spread_sentence(valuation: dict) -> str | None:
@@ -566,7 +570,7 @@ def _surroundings_section(report: dict, styles: dict) -> list:
     story.append(Paragraph(escape(data.get("note") or "Odległości są w linii prostej od obrysu działki."), styles["small"]))
     rows = []
     labels = {
-        "expressway": "Droga ekspresowa lub główna",
+        "expressway": "Wjazd na drogę ekspresową",
         "national_road": "Droga krajowa",
         "regional_road": "Droga wojewódzka",
         "bus_stop": "Przystanek autobusowy",
@@ -582,16 +586,23 @@ def _surroundings_section(report: dict, styles: dict) -> list:
         "water": "Woda",
         "park": "Teren zielony",
     }
+    from app.surroundings import format_distance_m
+
     for item in data.get("items") or []:
-        distance = "przylega" if item.get("adjacent") else _meters(item.get("distance_m"))
-        drive = f", ok. {item['drive_min']} min jazdy" if item.get("drive_min") else ""
-        rows.append((labels.get(item.get("kind"), item.get("kind")), f"{item.get('name') or 'bez nazwy'}, {distance}{drive}"))
+        distance = item.get("distance_label") or format_distance_m(item.get("distance_m"), adjacent=bool(item.get("adjacent")))
+        extra = ""
+        if item.get("drive_min"):
+            extra = f", ok. {item['drive_min']} min jazdy"
+        elif item.get("walk_min"):
+            extra = f", ok. {item['walk_min']} min pieszo"
+        label = item.get("label") or labels.get(item.get("kind"), item.get("kind"))
+        rows.append((label, f"{item.get('name') or 'bez nazwy'}, {distance}{extra}"))
     if rows:
         story.append(_kv_table(rows, styles))
     heritage = data.get("heritage") or []
     if heritage:
         bits = [
-            f"{item.get('name')} ({'przylega' if item.get('adjacent') else _meters(item.get('distance_m'))})"
+            f"{item.get('name')} ({item.get('distance_label') or format_distance_m(item.get('distance_m'), adjacent=bool(item.get('adjacent')))})"
             for item in heritage
         ]
         story.append(Paragraph(_humanize("Zabytki i obiekty w promieniu 3 km: " + "; ".join(bits) + "."), styles["body"]))
@@ -601,8 +612,12 @@ def _surroundings_section(report: dict, styles: dict) -> list:
 
     picture = render_surroundings_map(report)
     if picture:
-        story.append(Image(io.BytesIO(picture), width=160 * mm, height=78 * mm))
-        story.append(Paragraph("Rysunek pokazuje działkę i wybrane obiekty. Odległości na rysunku są orientacyjne.", styles["small"]))
+        from PIL import Image as PILImage
+
+        with PILImage.open(io.BytesIO(picture)) as preview:
+            aspect = preview.size[1] / max(preview.size[0], 1)
+        story.append(Image(io.BytesIO(picture), width=168 * mm, height=168 * mm * aspect))
+        story.append(Paragraph("Rysunek pokazuje działkę w środku i ponumerowane obiekty. Podkład: © OpenStreetMap contributors. Odległości na rysunku są orientacyjne.", styles["small"]))
     return story
 
 
@@ -856,24 +871,44 @@ def _sources_section(report: dict, styles: dict, generated: datetime) -> list:
     return story
 
 
+def _draw_brand_mark(canvas, x: float, y: float, size: float) -> None:
+    """Pełny znak: turkusowy zaokrąglony kwadrat, białe łuki i kropka."""
+    canvas.saveState()
+    canvas.setFillColor(_BRAND)
+    canvas.setStrokeColor(colors.white)
+    canvas.setLineWidth(0.7)
+    radius = size * 0.24
+    canvas.roundRect(x, y, size, size, radius, fill=1, stroke=1)
+    canvas.setStrokeColor(colors.white)
+    canvas.setFillColor(colors.white)
+    canvas.setLineWidth(max(0.7, size * 0.07))
+    canvas.setLineCap(1)
+    scale = size / 64.0
+
+    def px(sx: float) -> float:
+        return x + sx * scale
+
+    def py(sy: float) -> float:
+        return y + (64.0 - sy) * scale
+
+    # Łuki SVG są ćwiartkami okręgu wokół kropki (17, 47).
+    cx, cy = px(17), py(47)
+    for radius_svg in (9.5, 20.0, 30.5):
+        r = radius_svg * scale
+        canvas.arc(cx - r, cy - r, cx + r, cy + r, 0, 90)
+    canvas.circle(cx, cy, 4.0 * scale, fill=1, stroke=0)
+    canvas.restoreState()
+
+
 def _draw_page(canvas, doc, report: dict, generated: datetime) -> None:
     canvas.saveState()
     width, height = A4
     canvas.setFillColor(_BRAND)
     canvas.rect(0, height - 12 * mm, width, 12 * mm, fill=1, stroke=0)
     canvas.setFillColor(colors.white)
-    logo_path = Path(__file__).resolve().parent / "static" / "icon-192.png"
     logo_size = 8 * mm
-    if logo_path.exists():
-        canvas.drawImage(
-            str(logo_path),
-            16 * mm,
-            height - 10.1 * mm,
-            logo_size,
-            logo_size,
-            mask="auto",
-            preserveAspectRatio=True,
-        )
+    _draw_brand_mark(canvas, 16 * mm, height - 10.1 * mm, logo_size)
+    canvas.setFillColor(colors.white)
     canvas.setFont(_FONT_BOLD, 10)
     canvas.drawString(16 * mm + logo_size + 2.4 * mm, height - 7.6 * mm, "Radar Gruntów")
     canvas.setFont(_FONT, 8)

@@ -71,6 +71,16 @@ def upsert_parcel(summary: dict, report: dict, wkt: str) -> None:
         conn.commit()
 
 
+def update_parcel_report(teryt: str, report: dict) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            "UPDATE parcels SET report = %s WHERE teryt = %s",
+            (Json(report), teryt),
+        )
+        conn.commit()
+
+
 def get_parcel(teryt: str) -> dict | None:
     ensure_db()
     with connect() as conn:

@@ -309,7 +309,8 @@ def test_pdf_does_not_label_partial_ouz_as_whole_parcel():
     assert "IVa, IVb" in compact or "V, IVb" in compact
     assert "Szacowana wartość" in compact
     assert "tys. zł" in compact
-    assert "średniej stawce z okolicy" in compact
+    assert "typowej (środkowej) stawce z okolicy" in compact
+    assert "percentyl" not in compact
     assert "Połowa transakcji w okolicy" in compact
     assert "Szczegóły metody" in compact
     assert "Scenariusz ostrożny" not in compact
