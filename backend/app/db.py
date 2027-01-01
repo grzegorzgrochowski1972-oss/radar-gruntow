@@ -121,6 +121,42 @@ def list_parcels(filters: dict[str, Any]) -> list[dict]:
     if filters.get("min_neighbors") is not None:
         clauses.append("neighbors_100m IS NOT NULL AND neighbors_100m >= %(min_neighbors)s")
         params["min_neighbors"] = filters["min_neighbors"]
+    if filters.get("commune"):
+        clauses.append("LOWER(COALESCE(commune, '')) LIKE %(commune)s")
+        params["commune"] = f"%{str(filters['commune']).strip().lower()}%"
+    if filters.get("county"):
+        clauses.append("LOWER(COALESCE(county, '')) LIKE %(county)s")
+        params["county"] = f"%{str(filters['county']).strip().lower()}%"
+    if filters.get("near_forest"):
+        clauses.append(
+            """
+            EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements(COALESCE(report->'surroundings'->'items', '[]'::jsonb)) AS item
+                WHERE item->>'kind' = 'forest'
+                  AND COALESCE((item->>'distance_m')::float, 999999) <= 1000
+            )
+            """
+        )
+    if filters.get("require_power"):
+        clauses.append(
+            "report->'utilities'->'gesut'->'networks'->'power'->>'status' IN ('crosses', 'boundary', 'nearby')"
+        )
+    if filters.get("radius_km") and filters.get("commune"):
+        clauses.append(
+            """
+            ST_DWithin(
+                geom::geography,
+                (
+                    SELECT ST_Centroid(ST_Collect(geom))::geography
+                    FROM parcels AS place
+                    WHERE LOWER(COALESCE(place.commune, '')) LIKE %(commune)s
+                ),
+                %(radius_m)s
+            )
+            """
+        )
+        params["radius_m"] = float(filters["radius_km"]) * 1000
     query = f"""
         SELECT
             teryt, county, commune, precinct, parcel_number,

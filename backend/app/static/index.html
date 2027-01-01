@@ -203,6 +203,13 @@
               <label class="toggle"><input type="checkbox" name="require_road" /> styk z drogą</label>
             </div>
             <label class="field">Min. budynków w 100 m<input name="min_neighbors" inputmode="numeric" /></label>
+            <label class="field">Gmina<input name="commune" maxlength="80" /></label>
+            <label class="field">Powiat<input name="county" maxlength="80" /></label>
+            <label class="field">Promień od gminy, km<input name="radius_km" inputmode="decimal" /></label>
+            <div class="toggles">
+              <label class="toggle"><input type="checkbox" name="near_forest" /> las w okolicy</label>
+              <label class="toggle"><input type="checkbox" name="require_power" /> prąd w danych GESUT</label>
+            </div>
             <button type="submit" class="filterbtn">Filtruj listę</button>
           </form>
           <button type="button" id="filters-apply" class="filterbtn accent filters-apply">Pokaż wyniki</button>

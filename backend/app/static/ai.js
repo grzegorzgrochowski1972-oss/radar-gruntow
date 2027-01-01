@@ -2,6 +2,7 @@
 
 let aiStatus = { enabled: false };
 let aiCardTeryt = null;
+let aiHistory = [];
 
 async function loadAiStatus() {
   try {
@@ -27,31 +28,15 @@ function bindAiCard(report) {
     chatEl.hidden = true;
     return;
   }
+  if (aiCardTeryt !== report.teryt) aiHistory = [];
   aiCardTeryt = report.teryt;
   summaryEl.hidden = false;
   chatEl.hidden = false;
   if (report.ai_summary) {
     summaryEl.innerHTML = `<h3>Podsumowanie</h3><p>${escapeHtml(report.ai_summary)}</p>`;
   } else {
-    summaryEl.innerHTML = `<h3>Podsumowanie</h3><p class="note">Trwa przygotowanie krótkiego podsumowania.</p>`;
-    fetch("/api/ai/summary", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ teryt: report.teryt }),
-    })
-      .then((response) => response.json().then((body) => ({ ok: response.ok, body })))
-      .then(({ ok, body }) => {
-        if (aiCardTeryt !== report.teryt) return;
-        if (!ok) {
-          summaryEl.innerHTML = `<p class="note">${escapeHtml(body.detail || "Podsumowanie jest teraz niedostępne.")}</p>`;
-          return;
-        }
-        summaryEl.innerHTML = `<h3>Podsumowanie</h3><p>${escapeHtml(body.summary || "")}</p>`;
-      })
-      .catch(() => {
-        summaryEl.innerHTML = `<p class="note">Podsumowanie jest teraz niedostępne.</p>`;
-      });
+    summaryEl.innerHTML = `<h3>Podsumowanie</h3><button type="button" class="filterbtn" id="ai-summary-btn">Podsumuj prostym językiem</button><p id="ai-summary-status" class="note" hidden></p>`;
+    document.getElementById("ai-summary-btn")?.addEventListener("click", () => requestAiSummary(report.teryt));
   }
   chatEl.innerHTML = `
     <h3>Zapytaj o działkę</h3>
@@ -79,6 +64,28 @@ function bindAiCard(report) {
   document.getElementById("ai-chat-form")?.addEventListener("submit", sendAiQuestion);
 }
 
+async function requestAiSummary(teryt) {
+  const summaryEl = document.getElementById("ai-summary");
+  const status = document.getElementById("ai-summary-status");
+  if (status) {
+    status.hidden = false;
+    status.textContent = "Trwa przygotowanie podsumowania.";
+  }
+  try {
+    const response = await fetch("/api/ai/summary", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teryt }),
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.detail || "Podsumowanie jest teraz niedostępne.");
+    if (summaryEl) summaryEl.innerHTML = `<h3>Podsumowanie</h3><p>${escapeHtml(body.summary || "")}</p>`;
+  } catch (error) {
+    if (status) status.textContent = error.message;
+  }
+}
+
 async function sendAiQuestion(event) {
   event.preventDefault();
   const input = document.getElementById("ai-chat-input");
@@ -98,7 +105,7 @@ async function sendAiQuestion(event) {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ teryt: aiCardTeryt, message: question }),
+      body: JSON.stringify({ teryt: aiCardTeryt, message: question, history: aiHistory.slice(-6) }),
     });
     if (!response.ok || !response.body) {
       const body = await response.json().catch(() => ({}));
@@ -125,6 +132,9 @@ async function sendAiQuestion(event) {
         }
       }
     }
+    aiHistory.push({ role: "user", content: question.slice(0, 800) });
+    if (text) aiHistory.push({ role: "assistant", content: text.slice(0, 800) });
+    aiHistory = aiHistory.slice(-6);
     if (status) status.hidden = true;
   } catch (error) {
     if (status) {
@@ -145,7 +155,10 @@ function applyRecognizedFilters(filters) {
   setValue("max_area", filters.max_area);
   setValue("max_price_m2", filters.max_price_m2);
   setValue("min_neighbors", filters.min_neighbors);
-  ["only_no_mpzp", "exclude_soil_1_3", "require_road"].forEach((name) => {
+  setValue("commune", filters.commune);
+  setValue("county", filters.county);
+  setValue("radius_km", filters.radius_km);
+  ["only_no_mpzp", "exclude_soil_1_3", "require_road", "near_forest", "require_power"].forEach((name) => {
     const field = form.elements.namedItem(name);
     if (field && "checked" in field) field.checked = Boolean(filters[name]);
   });
