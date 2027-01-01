@@ -36,6 +36,7 @@ from app.ai import (
     parcel_context,
     parse_json_object,
     plan_code_for,
+    refund_daily,
     status_payload,
     store_summary,
     stream_chat,
@@ -741,6 +742,11 @@ def parcels(
     exclude_soil_1_3: bool = False,
     require_road: bool = False,
     min_neighbors: int | None = Query(default=None, ge=0),
+    commune: str | None = None,
+    county: str | None = None,
+    radius_km: float | None = Query(default=None, ge=0, le=100),
+    near_forest: bool = False,
+    require_power: bool = False,
 ):
     try:
         rows = list_parcels(
@@ -752,6 +758,11 @@ def parcels(
                 "exclude_soil_1_3": exclude_soil_1_3,
                 "require_road": require_road,
                 "min_neighbors": min_neighbors,
+                "commune": commune,
+                "county": county,
+                "radius_km": radius_km,
+                "near_forest": near_forest,
+                "require_power": require_power,
             }
         )
     except Exception as exc:
@@ -1402,10 +1413,25 @@ def market_watch_put(
     }
 
 
+def _valid_ip(value: str) -> bool:
+    import ipaddress
+
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
+
+
 def _client_ip(request: Request) -> str:
-    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    if forwarded:
-        return forwarded
+    """Adres klienta z zaufanego nagłówka. Pierwszy wpis X-Forwarded-For może być podrobiony."""
+    for header in ("cf-connecting-ip", "true-client-ip"):
+        value = (request.headers.get(header) or "").strip()
+        if _valid_ip(value):
+            return value
+    forwarded = [part.strip() for part in (request.headers.get("x-forwarded-for") or "").split(",") if part.strip()]
+    if forwarded and _valid_ip(forwarded[-1]):
+        return forwarded[-1]
     return request.client.host if request.client else "unknown"
 
 
@@ -1433,6 +1459,13 @@ def _ai_guard(request: Request) -> dict:
     except AiError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     return actor
+
+
+def _refund_ai(actor: dict) -> None:
+    try:
+        refund_daily(actor["subject"])
+    except Exception:
+        log.warning("Nie udało się zwrócić dziennego limitu AI po nieudanym wywołaniu modelu.")
 
 
 class AiChatIn(BaseModel):
@@ -1501,6 +1534,7 @@ def ai_chat(body: AiChatIn, request: Request):
             )
             yield "data: {\"done\": true}\n\n"
         except AiError as exc:
+            _refund_ai(actor)
             yield f"data: {json.dumps({'error': str(exc)}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(events(), media_type="text/event-stream")
@@ -1526,6 +1560,7 @@ def ai_search(body: AiSearchIn, request: Request):
         )
         filters = normalize_filters(parse_json_object(result["text"]))
     except AiError as exc:
+        _refund_ai(actor)
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     log_usage(actor["subject"], "search", result["model"], result["usage"])
     return {"filters": filters, "query": body.query.strip()}
@@ -1544,6 +1579,7 @@ def ai_listing(body: AiListingIn, request: Request):
         except ListingUrlError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except ListingFetchError as exc:
+            _refund_ai(actor)
             return {
                 "need_text": True,
                 "message": str(exc) + " Można wkleić tekst ogłoszenia.",
@@ -1573,6 +1609,7 @@ def ai_listing(body: AiListingIn, request: Request):
         )
         extracted = parse_json_object(result["text"])
     except AiError as exc:
+        _refund_ai(actor)
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     log_usage(actor["subject"], "listing", result["model"], result["usage"])
     parsed = parse_listing_text(clipped, source_url=link)
@@ -1643,6 +1680,23 @@ def _listing_assessment(parsed: dict, comparison: dict, parcel: dict | None) -> 
     )
 
 
+@app.post("/api/ai/diagnose")
+def ai_diagnose(request: Request):
+    user = current_user(request)
+    if not user or int(user.get("id") or 0) != 1:
+        raise HTTPException(status_code=403, detail="Diagnostyka AI jest dostępna tylko dla administratora.")
+    if not ai_available():
+        return {"ok": False, "status": 503, "message": "Funkcje AI są teraz wyłączone."}
+    try:
+        result = chat_completion(
+            [{"role": "user", "content": "Odpowiedz jednym słowem: ok"}],
+            max_tokens=32,
+        )
+    except AiError as exc:
+        return {"ok": False, "status": exc.status_code, "message": str(exc)}
+    return {"ok": True, "status": 200, "model": result["model"], "message": (result["text"] or "")[:80]}
+
+
 @app.post("/api/ai/summary")
 def ai_summary(body: AiSummaryIn, request: Request):
     report = _load_report(_clean_teryt(body.teryt))
@@ -1659,6 +1713,7 @@ def ai_summary(body: AiSummaryIn, request: Request):
             max_tokens=350,
         )
     except AiError as exc:
+        _refund_ai(actor)
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     summary = result["text"][:1200]
     store_summary(str(report.get("teryt")), report.get("analyzed_at"), summary, result["model"])
