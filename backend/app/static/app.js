@@ -394,8 +394,8 @@ function renderCard(report) {
   const neighbors = report.neighbors || {};
   const utilities = report.utilities || {};
   const valuation = report.valuation || {};
-  const ewid = area.ewid_m2 != null ? `${areaFmt.format(area.ewid_m2)} m²` : "brak danych";
-  const geom = area.geom_m2 != null ? `${areaFmt.format(area.geom_m2)} m²` : "brak danych";
+  const ewid = area.ewid_m2 != null ? `${areaFmt.format(area.ewid_m2)}\u00a0m²` : "brak danych";
+  const geom = area.geom_m2 != null ? `${areaFmt.format(area.geom_m2)}\u00a0m²` : "brak danych";
   const place = [report.commune, report.county, report.voivodeship].filter(Boolean).join(", ");
   return `
     <p class="kicker">TERYT ${escapeHtml(report.teryt || "")}</p>
@@ -474,7 +474,7 @@ function utilitiesBlock(utilities) {
       missing.push(item.label || key);
       return "";
     }
-    const dist = item.distance_m != null ? (Number(item.distance_m) === 0 ? "przecina działkę" : `${item.distance_m}\u00a0m`) : "—";
+    const dist = item.distance_m != null ? `${item.distance_m}\u00a0m` : "—";
     const attr = item.attributes && (item.attributes.summary || item.attributes.label) ? (item.attributes.summary || item.attributes.label) : "brak atrybutu";
     return `<tr><td>${escapeHtml(item.label || key)}</td><td>${escapeHtml(labels[item.status] || item.status || "")}</td><td>${escapeHtml(dist)}</td><td>${escapeHtml(attr)}</td></tr>`;
   }).join("");
@@ -506,7 +506,7 @@ function planBlock(report) {
     ? "nie sprawdzono"
     : plan.in_ouz
       ? (zoning.ouz_m2 != null
-        ? `tak — ${areaFmt.format(zoning.ouz_m2)} m² działki jest w obszarze uzupełnienia zabudowy`
+        ? `tak — ${areaFmt.format(zoning.ouz_m2)}\u00a0m² działki jest w obszarze uzupełnienia zabudowy`
         : "tak — działka przecina obszar uzupełnienia zabudowy")
       : "działka jest poza obszarem uzupełnienia zabudowy";
   const planState = plan.in_ouz == null && !(plan.zones && plan.zones.length)
@@ -527,10 +527,10 @@ function zoningSummary(zoning) {
     return `<p class="note">${escapeHtml(item.note || "Plan nie pokazuje mieszanego przeznaczenia na tej działce.")}</p>`;
   }
   return `<div class="metrics zoning-metrics" id="zoning-summary">
-      <div class="metric zone-tile zone-building"><b>${areaFmt.format(item.building_m2)} m²</b><span>${zoneDot("building")}strefa budowlana</span></div>
-      <div class="metric zone-tile zone-farm"><b>${areaFmt.format(item.agricultural_m2)} m²</b><span>${zoneDot("farm")}strefa rolna / niebudowlana</span></div>
-      <div class="metric zone-tile zone-road"><b>${areaFmt.format(item.road_m2)} m²</b><span>${zoneDot("road")}droga</span></div>
-      <div class="metric zone-tile zone-ouz"><b>${areaFmt.format(item.ouz_m2 || 0)} m²</b><span>${zoneDot("ouz")}OUZ${item.ouz_pct != null ? " · " + pctFmt.format(item.ouz_pct) + "%" : ""}</span></div>
+      <div class="metric zone-tile zone-building"><b>${areaFmt.format(item.building_m2)}\u00a0m²</b><span>${zoneDot("building")}strefa budowlana</span></div>
+      <div class="metric zone-tile zone-farm"><b>${areaFmt.format(item.agricultural_m2)}\u00a0m²</b><span>${zoneDot("farm")}strefa rolna / niebudowlana</span></div>
+      <div class="metric zone-tile zone-road"><b>${areaFmt.format(item.road_m2)}\u00a0m²</b><span>${zoneDot("road")}droga</span></div>
+      <div class="metric zone-tile zone-ouz"><b>${areaFmt.format(item.ouz_m2 || 0)}\u00a0m²</b><span>${zoneDot("ouz")}OUZ${item.ouz_pct != null ? " · " + pctFmt.format(item.ouz_pct) + "%" : ""}</span></div>
     </div>`;
 }
 
@@ -549,14 +549,14 @@ function zoningBlock(zoning) {
       <td>${zone.pct != null ? pctFmt.format(zone.pct) + "%" : ""}</td>
     </tr>`;
   }).join("");
-  const pog = (item.pog_zones || []).map((zone) => `${zone.code || zone.symbol} (${areaFmt.format(zone.area_m2)} m²)`).join(", ");
-  const mpzp = (item.mpzp_zones || []).map((zone) => `${zone.code} (${areaFmt.format(zone.area_m2)} m²)`).join(", ");
+  const pog = (item.pog_zones || []).map((zone) => `${zone.code || zone.symbol} (${areaFmt.format(zone.area_m2)}\u00a0m²)`).join(", ");
+  const mpzp = (item.mpzp_zones || []).map((zone) => `${zone.code} (${areaFmt.format(zone.area_m2)}\u00a0m²)`).join(", ");
   return section("Podział stref na działce", `
     <div class="offer-rows">
-      ${offerRow("Strefa budowlana", item.building_m2 != null ? `${areaFmt.format(item.building_m2)} m²` : "brak danych", "building")}
-      ${offerRow("Strefa rolna / niebudowlana", item.agricultural_m2 != null ? `${areaFmt.format(item.agricultural_m2)} m²` : "brak danych", "farm")}
-      ${offerRow("Droga", item.road_m2 != null ? `${areaFmt.format(item.road_m2)} m²` : "brak danych", "road")}
-      ${offerRow("OUZ", item.ouz_m2 != null ? `${areaFmt.format(item.ouz_m2)} m² (${pctFmt.format(item.ouz_pct || 0)}%)` : "brak danych", "ouz")}
+      ${offerRow("Strefa budowlana", item.building_m2 != null ? `${areaFmt.format(item.building_m2)}\u00a0m²` : "brak danych", "building")}
+      ${offerRow("Strefa rolna / niebudowlana", item.agricultural_m2 != null ? `${areaFmt.format(item.agricultural_m2)}\u00a0m²` : "brak danych", "farm")}
+      ${offerRow("Droga", item.road_m2 != null ? `${areaFmt.format(item.road_m2)}\u00a0m²` : "brak danych", "road")}
+      ${offerRow("OUZ", item.ouz_m2 != null ? `${areaFmt.format(item.ouz_m2)}\u00a0m² (${pctFmt.format(item.ouz_pct || 0)}%)` : "brak danych", "ouz")}
     </div>
     <p class="note">POG: ${escapeHtml(pog || "brak strefy w WFS")}. MPZP: ${escapeHtml(mpzp || "brak wektora na działce")}.</p>
     <div class="table-wrap"><table class="zone-table">
@@ -588,7 +588,7 @@ function offerBlock(report) {
   const valuation = report.valuation || {};
   const ready = Boolean(valuation.ready && valuation.median_per_m2 != null);
   const hint = ready
-    ? `Porównanie z medianą RCN ${rateFmt.format(valuation.median_per_m2)} zł/m². Okazja to cena za m² co najmniej 30% poniżej tej mediany.`
+    ? `Porównanie z medianą RCN ${rateFmt.format(valuation.median_per_m2)}\u00a0zł/m². Okazja to cena za\u00a0m² co najmniej 30% poniżej tej mediany.`
     : "Porównanie zostanie włączone dopiero przy co najmniej 3 porównywalnych transakcjach. Bez tego rabat nie jest liczony.";
   return `
     <section class="section offer" id="offer">
@@ -622,17 +622,17 @@ function mixedRateFields(report) {
   if (!zoning.available || !zoning.split) return "";
   const zoneRcn = report.zone_rcn || {};
     const buildingHint = zoneRcn.building && zoneRcn.building.ready
-    ? `RCN budowlane: ${rateFmt.format(zoneRcn.building.median_per_m2)} zł/m² (${zoneRcn.building.n} ${plural(zoneRcn.building.n, "transakcja", "transakcje", "transakcji")})`
+    ? `RCN budowlane: ${rateFmt.format(zoneRcn.building.median_per_m2)}\u00a0zł/m² (${zoneRcn.building.n} ${plural(zoneRcn.building.n, "transakcja", "transakcje", "transakcji")})`
     : "RCN budowlane: brak 5 porównywalnych transakcji";
   const farmHint = zoneRcn.agricultural && zoneRcn.agricultural.ready
-    ? `RCN rolne: ${rateFmt.format(zoneRcn.agricultural.median_per_m2)} zł/m² (${zoneRcn.agricultural.n} ${plural(zoneRcn.agricultural.n, "transakcja", "transakcje", "transakcji")})`
+    ? `RCN rolne: ${rateFmt.format(zoneRcn.agricultural.median_per_m2)}\u00a0zł/m² (${zoneRcn.agricultural.n} ${plural(zoneRcn.agricultural.n, "transakcja", "transakcje", "transakcji")})`
     : "RCN rolne: brak 5 porównywalnych transakcji";
   return `
-        <label class="field zone-field zone-building">${zoneDot("building")}Stawka części budowlanej, zł/m²
+        <label class="field zone-field zone-building">${zoneDot("building")}Stawka części budowlanej,\u00a0zł/m²
           <input name="building_rate_per_m2" inputmode="decimal" placeholder="puste = RCN, jeśli jest" maxlength="12" />
         </label>
         <p class="note">${escapeHtml(buildingHint)}. Puste pole zostawia medianę RCN. Wpisana stawka jest założeniem użytkownika.</p>
-        <label class="field zone-field zone-farm">${zoneDot("farm")}Stawka części rolnej, zł/m²
+        <label class="field zone-field zone-farm">${zoneDot("farm")}Stawka części rolnej,\u00a0zł/m²
           <input name="agricultural_rate_per_m2" inputmode="decimal" placeholder="puste = RCN, jeśli jest" maxlength="12" />
         </label>
         <p class="note">${escapeHtml(farmHint)}. Bez mediany i bez wpisu wartość tej części nie jest liczona.</p>`;
@@ -694,7 +694,7 @@ async function submitOffer(event, teryt) {
     return;
   }
   if ((buildingRaw && (buildingRate == null || buildingRate <= 0)) || (farmRaw && (farmRate == null || farmRate <= 0))) {
-    result.innerHTML = `<p class="offer-flag wait">Stawkę za m² podaj jako liczbę większą od zera albo zostaw puste pole.</p>`;
+    result.innerHTML = `<p class="offer-flag wait">Stawkę za\u00a0m² podaj jako liczbę większą od zera albo zostaw puste pole.</p>`;
     return;
   }
   button.disabled = true;
@@ -759,18 +759,18 @@ function renderSubdivision(subdivision) {
   const item = subdivision || {};
   const plots = item.status === "ok" && item.plots != null ? String(item.plots) : "brak szacunku";
   const share = item.road_share_pct != null ? `${pctFmt.format(item.road_share_pct)}%` : "brak wyliczenia";
-  const road = item.road_area_m2 != null ? `${areaFmt.format(item.road_area_m2)} m²` : "brak wyliczenia";
+  const road = item.road_area_m2 != null ? `${areaFmt.format(item.road_area_m2)}\u00a0m²` : "brak wyliczenia";
   const assumptions = (item.assumptions || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
   const mixed = item.scope === "strefa_budowlana";
   return `
     <section class="section" id="subdivision">
       <h3>Symulator podziału</h3>
       <div class="offer-rows">
-        ${offerRow("Docelowa działka", "1000–1200 m², liczba od 1100 m²")}
+        ${offerRow("Docelowa działka", "1000–1200\u00a0m², liczba od 1100\u00a0m²")}
         ${mixed ? offerRow("Zakres podziału", "tylko strefa budowlana", "building") : ""}
-        ${mixed && item.building_area_m2 != null ? offerRow("Część budowlana", `${areaFmt.format(item.building_area_m2)} m²`, "building") : ""}
-        ${mixed && item.agricultural_area_m2 != null ? offerRow("Część rolna / niebudowlana", `${areaFmt.format(item.agricultural_area_m2)} m²`, "farm") : ""}
-        ${mixed && item.zoning_road_m2 != null ? offerRow("Pas drogowy ze stref", `${areaFmt.format(item.zoning_road_m2)} m²`, "road") : ""}
+        ${mixed && item.building_area_m2 != null ? offerRow("Część budowlana", `${areaFmt.format(item.building_area_m2)}\u00a0m²`, "building") : ""}
+        ${mixed && item.agricultural_area_m2 != null ? offerRow("Część rolna / niebudowlana", `${areaFmt.format(item.agricultural_area_m2)}\u00a0m²`, "farm") : ""}
+        ${mixed && item.zoning_road_m2 != null ? offerRow("Pas drogowy ze stref", `${areaFmt.format(item.zoning_road_m2)}\u00a0m²`, "road") : ""}
         ${offerRow("Szerokość drogi", "6,5 m (przedział 5–8 m)")}
         ${offerRow("Powierzchnia drogi", road)}
         ${offerRow("Udział drogi", share)}
@@ -787,7 +787,7 @@ function renderFlip(flip) {
   if (item.purchase_pln != null) rows.push(offerRow("Cena zakupu", formatMoney(item.purchase_pln)));
   if (item.mixed) {
     (item.parts || []).forEach((part) => {
-      const rate = part.rate_per_m2 != null ? `${rateFmt.format(part.rate_per_m2)} zł/m²` : "brak stawki";
+      const rate = part.rate_per_m2 != null ? `${rateFmt.format(part.rate_per_m2)}\u00a0zł/m²` : "brak stawki";
       const source = part.rate_source === "user" ? "wpis użytkownika" : part.rate_source === "rcn" ? "RCN" : (part.rate_label || "");
       const value = part.value_pln != null ? formatMoney(part.value_pln) : "brak wyliczenia";
       rows.push(offerRow(part.label, `${value} · ${rate}${source ? " · " + source : ""}`, zoneKindFromLabel(part.label)));
@@ -824,10 +824,10 @@ function formatSignedPercent(value) {
 function renderOfferResult(item) {
   const rows = [offerRow("Cena ofertowa", formatMoney(item.asking_price_pln))];
   if (item.asking_per_m2 != null) {
-    rows.push(offerRow("Cena ofertowa za m²", `${rateFmt.format(item.asking_per_m2)} zł/m²`));
+    rows.push(offerRow("Cena ofertowa za\u00a0m²", `${rateFmt.format(item.asking_per_m2)}\u00a0zł/m²`));
   }
   if (item.comparable) {
-    rows.push(offerRow("Mediana RCN", `${rateFmt.format(item.rcn_median_per_m2)} zł/m²`));
+    rows.push(offerRow("Mediana RCN", `${rateFmt.format(item.rcn_median_per_m2)}\u00a0zł/m²`));
     rows.push(offerRow("Rabat", formatDiscount(item.discount_pct)));
   }
   return `<div class="offer-rows">${rows.join("")}</div>${offerFlag(item)}<p class="note">To orientacja z Rejestru Cen Nieruchomości, a nie operat szacunkowy.</p>`;
@@ -869,7 +869,7 @@ function offerFlag(item) {
   }
   const threshold = pctFmt.format(item.threshold_pct ?? 30);
   if (item.meets_threshold) {
-    return `<p class="offer-flag yes">Spełnia próg: cena za m² jest co najmniej ${threshold}% poniżej mediany RCN.</p>`;
+    return `<p class="offer-flag yes">Spełnia próg: cena za\u00a0m² jest co najmniej ${threshold}% poniżej mediany RCN.</p>`;
   }
   return `<p class="offer-flag no">Nie spełnia progu ${threshold}% poniżej mediany RCN.</p>`;
 }
@@ -1904,7 +1904,7 @@ function valuationHero(valuation, report) {
     return `<div class="estimate">
       <small>Orientacja z RCN · ${valuation.n ?? 0} ${plural(valuation.n ?? 0, "transakcja", "transakcje", "transakcji")}</small>
       <strong>${money.format(valuation.value_median)} zł</strong>
-      <div class="range">mediana ${rateFmt.format(valuation.median_per_m2)} zł/m² · widełki ${money.format(valuation.value_low)}–${money.format(valuation.value_high)} zł</div>
+      <div class="range">mediana ${rateFmt.format(valuation.median_per_m2)}\u00a0zł/m² · widełki ${money.format(valuation.value_low)}–${money.format(valuation.value_high)} zł</div>
     </div>`;
   }
   const deals = (valuation && valuation.deals) || [];
@@ -1922,7 +1922,7 @@ function valuationDetails(valuation, report) {
     : 0;
   const headline = report && report.headline;
   const zoneBand = headline && headline.mode === "two_methods"
-    ? `<p>Szacowana wartość: ok. ${headline.low_tys}–${headline.high_tys} tys. zł. ${escapeHtml(currentHeadlineNote(headline.note || ""))}</p>${valuation.p25_per_m2 != null ? `<p>Połowa transakcji w okolicy mieściła się w przedziale ${rateFmt.format(valuation.p25_per_m2)}–${rateFmt.format(valuation.p75_per_m2)} zł/m².</p>` : ""}`
+    ? `<p>Szacowana wartość: ok. ${headline.low_tys}–${headline.high_tys} tys. zł. ${escapeHtml(currentHeadlineNote(headline.note || ""))}</p>${valuation.p25_per_m2 != null ? `<p>Połowa transakcji w okolicy mieściła się w przedziale ${rateFmt.format(valuation.p25_per_m2)}–${rateFmt.format(valuation.p75_per_m2)}\u00a0zł/m².</p>` : ""}`
     : zone
     ? `<p>Szacowana wartość (wg przeznaczenia terenu): ${money.format(zone.value_median)} zł. Widełki tej wyceny: ${money.format(zone.value_low)}–${money.format(zone.value_high)} zł.</p>`
     : "";
@@ -1963,7 +1963,14 @@ function plural(count, one, few, many) {
 }
 
 function sourcesBlock(sources) {
-  return sources.map((source) => `<p><strong>${escapeHtml(source.name)}</strong> — ${escapeHtml(source.status)}<br><span class="note">${escapeHtml(source.detail || "")}</span></p>`).join("");
+  return sources.map((source) => `<p><strong>${escapeHtml(source.name)}</strong> — ${escapeHtml(sourceStatusLabel(source.status))}<br><span class="note">${escapeHtml(source.detail || "")}</span></p>`).join("");
+}
+
+function sourceStatusLabel(status) {
+  if (status === "partial" || status === "częściowy") return "częściowy";
+  if (status === "ok" || status === "pobrano") return "pobrano";
+  if (status === "error" || status === "niedostępne") return "niedostępne";
+  return status || "brak danych";
 }
 
 function section(title, html) {
@@ -2114,9 +2121,9 @@ async function loadList(activeTeryt) {
     button.className = "row" + (item.teryt === activeTeryt ? " active" : "");
     button.dataset.teryt = item.teryt;
     const price = item.rcn_median_per_m2 != null
-      ? `<span class="price">${rateFmt.format(item.rcn_median_per_m2)} zł/m²</span>`
+      ? `<span class="price">${rateFmt.format(item.rcn_median_per_m2)}\u00a0zł/m²</span>`
       : `<span class="price muted">bez mediany RCN</span>`;
-    const area = item.area_m2 != null ? `${areaFmt.format(item.area_m2)} m²` : "brak powierzchni";
+    const area = item.area_m2 != null ? `${areaFmt.format(item.area_m2)}\u00a0m²` : "brak powierzchni";
     button.innerHTML = `<strong>${escapeHtml(item.precinct || item.teryt)} ${escapeHtml(item.parcel_number || "")}</strong><span class="meta">${escapeHtml(item.commune || "")} · ${area}</span>${price}`;
     button.addEventListener("click", () => {
       revealMobileMap();
@@ -2211,7 +2218,7 @@ function renderTenders() {
   const sourceLine = `Aktywne źródła: ${payload.sources_ok ?? 0} z ${payload.sources_total ?? (payload.sources || []).length}. Ostatnie odświeżenie: ${refreshed}.`;
   const cards = items.map((item) => {
     const price = item.price_total != null ? formatMoney(item.price_total) : "brak ceny w ogłoszeniu";
-    const area = item.area_m2 != null ? `${areaFmt.format(item.area_m2)} m²` : "brak powierzchni w ogłoszeniu";
+    const area = item.area_m2 != null ? `${areaFmt.format(item.area_m2)}\u00a0m²` : "brak powierzchni w ogłoszeniu";
     const deadline = item.deadline || "brak terminu w ogłoszeniu";
     const place = [item.gmina, item.powiat || item.county].filter(Boolean).join(", ") || "obszar niepodany w źródle";
     const kind = item.kind || "przetarg";
@@ -2219,9 +2226,9 @@ function renderTenders() {
     const analyze = item.teryt
       ? `<button type="button" class="filterbtn" data-tender-teryt="${escapeAttr(item.teryt)}">Prześwietl działkę</button>`
       : "";
-    const perM2 = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)} zł/m²` : "";
+    const perM2 = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)}\u00a0zł/m²` : "";
     const rcnLine = item.rcn_median_per_m2 != null && item.discount_pct != null
-      ? `${perM2} · mediana RCN ${rateFmt.format(item.rcn_median_per_m2)} zł/m² · ${pctFmt.format(item.discount_pct)}% względem mediany · ${item.rcn_basis_label || ""}`
+      ? `${perM2} · mediana RCN ${rateFmt.format(item.rcn_median_per_m2)}\u00a0zł/m² · ${pctFmt.format(item.discount_pct)}% względem mediany · ${item.rcn_basis_label || ""}`
       : `${perM2 ? `${perM2} · ` : ""}Brak danych do porównania z RCN`;
     const thresholdLabel = pctFmt.format(item.opportunity_threshold_pct ?? opportunityThreshold);
     const badge = item.is_opportunity ? `<span class="chip opportunity">Okazja ≥ ${thresholdLabel}%</span>` : "";
@@ -2662,9 +2669,9 @@ function renderListingReview(item, totalCount) {
   box.hidden = false;
   const badgeClass = item.seller_type === "prywatne" ? "private" : item.seller_type === "biuro" ? "agency" : "unknown";
   const price = item.price_pln != null ? formatMoney(item.price_pln) : "brak ceny w tekście";
-  const area = item.area_m2 != null ? `${areaFmt.format(item.area_m2)} m²` : "brak powierzchni w tekście";
-  const rate = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)} zł/m²` : "brak zł/m²";
-  const rcn = item.rcn_median_per_m2 != null ? `${rateFmt.format(item.rcn_median_per_m2)} zł/m²` : "brak danych";
+  const area = item.area_m2 != null ? `${areaFmt.format(item.area_m2)}\u00a0m²` : "brak powierzchni w tekście";
+  const rate = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)}\u00a0zł/m²` : "brak\u00a0zł/m²";
+  const rcn = item.rcn_median_per_m2 != null ? `${rateFmt.format(item.rcn_median_per_m2)}\u00a0zł/m²` : "brak danych";
   const discount = item.discount_pct != null ? `${pctFmt.format(item.discount_pct)}%` : "brak porównania";
   let flagClass = "wait";
   let flagText = item.rcn_note || "Brak porównania z RCN.";
@@ -2696,7 +2703,7 @@ function renderListingReview(item, totalCount) {
     <p class="offer-flag ${flagClass}">${escapeHtml(flagText)}</p>
     <form id="listing-review-form" class="listing-review-form">
       <label class="field">Cena w zł<input name="price_pln" inputmode="decimal" value="${item.price_pln != null ? escapeAttr(String(item.price_pln)) : ""}" /></label>
-      <label class="field">Powierzchnia m²<input name="area_m2" inputmode="decimal" value="${item.area_m2 != null ? escapeAttr(String(item.area_m2)) : ""}" /></label>
+      <label class="field">Powierzchnia\u00a0m²<input name="area_m2" inputmode="decimal" value="${item.area_m2 != null ? escapeAttr(String(item.area_m2)) : ""}" /></label>
       <label class="field">Lokalizacja<input name="location_text" maxlength="300" value="${escapeAttr(item.location_text || "")}" /></label>
       <label class="field">TERYT działki<input name="teryt" maxlength="80" value="${escapeAttr(item.teryt || "")}" placeholder="np. 140605_5.0041.26" /></label>
       <button type="submit" class="filterbtn">Przelicz po poprawkach</button>
@@ -2843,7 +2850,7 @@ async function loadListings() {
       li.className = "listing-item";
       const badgeClass = item.seller_type === "prywatne" ? "private" : item.seller_type === "biuro" ? "agency" : "unknown";
       const price = item.price_pln != null ? formatMoney(item.price_pln) : "brak ceny";
-      const rate = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)} zł/m²` : "brak zł/m²";
+      const rate = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)}\u00a0zł/m²` : "brak\u00a0zł/m²";
       const discount = item.discount_pct != null ? ` · rabat ${pctFmt.format(item.discount_pct)}%` : "";
       li.innerHTML = `
         <div class="chips">
@@ -3119,7 +3126,7 @@ async function loadMarketListings() {
       li.className = "listing-item market-item";
       li.id = "market-item-" + item.id;
       const price = item.price_pln != null ? formatMoney(item.price_pln) : "brak ceny";
-      const rate = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)} zł/m²` : "brak zł/m²";
+      const rate = item.price_per_m2 != null ? `${rateFmt.format(item.price_per_m2)}\u00a0zł/m²` : "brak\u00a0zł/m²";
       const discount = item.discount_pct != null ? ` · rabat ${pctFmt.format(item.discount_pct)}%` : "";
       const note = item.rcn_note || "";
       li.innerHTML = `
@@ -3557,11 +3564,11 @@ function parcelSheetSummaryFromReport(report) {
   const area = report.area || {};
   let figure = "";
   if (valuation.ready && valuation.median_per_m2 != null) {
-    figure = `${rateFmt.format(valuation.median_per_m2)} zł/m²`;
+    figure = `${rateFmt.format(valuation.median_per_m2)}\u00a0zł/m²`;
   } else if (area.ewid_m2 != null) {
-    figure = `${areaFmt.format(area.ewid_m2)} m²`;
+    figure = `${areaFmt.format(area.ewid_m2)}\u00a0m²`;
   } else if (area.geom_m2 != null) {
-    figure = `${areaFmt.format(area.geom_m2)} m²`;
+    figure = `${areaFmt.format(area.geom_m2)}\u00a0m²`;
   }
   return { name, figure };
 }

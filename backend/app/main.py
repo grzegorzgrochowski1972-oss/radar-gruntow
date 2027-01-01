@@ -211,8 +211,6 @@ from app.valuation import OPPORTUNITY_DISCOUNT_PCT, asking_context, compare_aski
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
 class _RedactSecrets(logging.Filter):
@@ -226,8 +224,20 @@ class _RedactSecrets(logging.Filter):
         return True
 
 
-for _handler in logging.getLogger().handlers:
-    _handler.addFilter(_RedactSecrets())
+def install_log_redaction() -> None:
+    filt = _RedactSecrets()
+    root = logging.getLogger()
+    root.addFilter(filt)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+    for name in ("", "httpx", "httpcore", "uvicorn", "uvicorn.error", "uvicorn.access"):
+        logger = logging.getLogger(name)
+        logger.addFilter(filt)
+        for handler in logger.handlers:
+            handler.addFilter(filt)
+
+
+install_log_redaction()
 log = logging.getLogger(__name__)
 
 app = FastAPI(title="Radar Gruntów", version="0.1.0")
@@ -431,6 +441,7 @@ class PlanWatchIn(BaseModel):
 
 @app.on_event("startup")
 def startup() -> None:
+    install_log_redaction()
     try:
         init_db()
     except Exception as exc:
