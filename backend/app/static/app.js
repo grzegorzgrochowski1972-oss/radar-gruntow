@@ -153,11 +153,6 @@ bindPlansPanel();
 loadMarketWatch();
 bindPlanChangesPanel();
 loadRegions();
-loadPlansCatalog();
-loadBillingConfig();
-if (new URLSearchParams(window.location.search).get("cennik") === "1") {
-  openPlansModal();
-}
 
 function parcelQueryUrl(path, teryt) {
   return path + "?teryt=" + encodeURIComponent(teryt);
@@ -1744,6 +1739,7 @@ function renderPlansCatalog(catalog) {
         <h3>Raport PDF działki</h3>
         <div class="plan-price"><span class="now">39 zł</span></div>
         <p class="note">Raport z karty działki dla dowolnego planu, także Darmowy i Start. Plan Pro zawiera raporty bez dodatkowej opłaty.</p>
+        <p><a href="/przykladowy-raport">Zobacz przykładowy raport</a></p>
       </article>`;
   cards.querySelectorAll("[data-product]").forEach((button) => {
     button.addEventListener("click", () => startCheckout(button, button.getAttribute("data-product")));
@@ -4196,4 +4192,10 @@ function detailText(detail) {
     return detail.map((item) => item.msg || item.detail || JSON.stringify(item)).join(" ");
   }
   return String(detail);
+}
+
+loadPlansCatalog();
+loadBillingConfig();
+if (new URLSearchParams(window.location.search).get("cennik") === "1") {
+  openPlansModal();
 }

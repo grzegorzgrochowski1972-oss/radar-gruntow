@@ -182,7 +182,7 @@ def pricing_html() -> str:
           <tr><td>Start</td><td>49 zł / 30 dni albo 490 zł / rok</td><td>Nielimitowane analizy, okazje i alerty w maksymalnie 2 gminach.</td></tr>
           <tr><td>Inwestor</td><td>99 zł / 30 dni albo 990 zł / rok</td><td>Pełne alerty, nielimitowane gminy i adres do przekazywania maili z portali. Pierwsze 30 dni może kosztować 49 zł raz na konto.</td></tr>
           <tr><td>Pro</td><td>199 zł / 30 dni albo 1990 zł / rok</td><td>Wszystko z planu Inwestor oraz raporty PDF działek bez limitu.</td></tr>
-          <tr><td>Raport PDF działki</td><td>39 zł jednorazowo</td><td>Zapisane prześwietlenie działki w pliku PDF, także na planie Darmowy i Start.</td></tr>
+          <tr><td>Raport PDF działki</td><td>39 zł jednorazowo</td><td>Zapisane prześwietlenie działki w pliku PDF, także na planie Darmowy i Start. <a href="/przykladowy-raport">Zobacz przykładowy raport</a>.</td></tr>
         </tbody>
       </table>
       <p>Rejestracja uruchamia 7-dniowy trial z funkcjami planu Inwestor, bez opłaty i bez podawania karty. Potem konto przechodzi na plan Darmowy, chyba że zostanie opłacony Start, Inwestor albo Pro.</p>
@@ -210,7 +210,16 @@ def sample_report_html() -> str:
     legal = legal_settings()
     body = f"""
       {_crumbs(("Przykładowy raport", "/przykladowy-raport"))}
-      <p>Raport PDF działki składa zapisane prześwietlenie w jednym dokumencie A4. Przykładowy plik PDF nie jest jeszcze publikowany. Poniżej jest zakres treści, który raport zawiera po zakupie albo w planie Pro.</p>
+      <p>Poniżej jest prawdziwy raport PDF działki Zakrzewska Wola 26 (TERYT 140605_5.0041.26) z 1 stycznia 2027 r. Raport dotyczy działki, nie jej właściciela. Raport dla własnej działki kosztuje 39 zł brutto albo jest bez limitu w planie Pro.</p>
+      <p class="sample-actions">
+        <a class="sample-btn" href="/static/przyklad/Raport-Radar-Gruntow-Zakrzewska-Wola-26.pdf">Pobierz przykładowy raport PDF</a>
+        <a class="sample-btn sample-btn-secondary" href="/">Sprawdź swoją działkę</a>
+      </p>
+      <div class="sample-gallery">
+        <figure><img src="/static/przyklad/raport-strona-1.png" alt="Pierwsza strona przykładowego raportu PDF" /><figcaption>Strona 1</figcaption></figure>
+        <figure><img src="/static/przyklad/raport-strona-2.png" alt="Druga strona przykładowego raportu PDF" /><figcaption>Strona 2</figcaption></figure>
+        <figure><img src="/static/przyklad/raport-strona-4.png" alt="Czwarta strona przykładowego raportu PDF" /><figcaption>Strona 4</figcaption></figure>
+      </div>
       <h2>Tożsamość działki</h2>
       <p>TERYT, obręb, numer, gmina, powiat, województwo, powierzchnia ewidencyjna i powierzchnia z geometrii oraz wymiary działki.</p>
       <h2>Mapa działki</h2>
@@ -233,6 +242,17 @@ def sample_report_html() -> str:
         path="/przykladowy-raport",
         title=meta["title"],
         crumbs=[("Strona główna", "/"), ("Przykładowy raport", "/przykladowy-raport")],
+        extra_nodes=[
+            {
+                "@type": "DigitalDocument",
+                "name": "Przykładowy raport PDF działki Zakrzewska Wola 26",
+                "url": "https://radargruntow.pl/static/przyklad/Raport-Radar-Gruntow-Zakrzewska-Wola-26.pdf",
+                "encodingFormat": "application/pdf",
+                "datePublished": "2027-01-01",
+                "inLanguage": "pl-PL",
+                "isAccessibleForFree": True,
+            }
+        ],
     )
     return render_public_page(
         title=meta["title"],
