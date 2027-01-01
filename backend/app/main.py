@@ -1896,7 +1896,9 @@ def _saved_parcel(teryt: str) -> dict:
     if isinstance(report.get("verdict"), dict):
         report = dict(report)
         report["verdict"] = refresh_verdict_wording(report["verdict"])
-    return report
+    from app.surroundings import refresh_surroundings
+
+    return refresh_surroundings(report)
 
 
 def _clean_teryt(value: str) -> str:

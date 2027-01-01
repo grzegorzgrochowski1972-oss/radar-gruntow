@@ -76,7 +76,14 @@ OVERPASS_ENDPOINTS = [
     item.strip()
     for item in os.environ.get(
         "OVERPASS_ENDPOINTS",
-        "https://overpass-api.de/api/interpreter",
+        ",".join(
+            [
+                "https://overpass-api.de/api/interpreter",
+                "https://overpass.kumi.systems/api/interpreter",
+                "https://overpass.private.coffee/api/interpreter",
+                "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+            ]
+        ),
     ).split(",")
     if item.strip()
 ]

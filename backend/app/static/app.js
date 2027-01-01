@@ -1882,7 +1882,7 @@ function valuationHero(valuation, report) {
     return `<div class="estimate">
       <small>Szacowana wartość</small>
       <strong>ok. ${headline.low_tys}–${headline.high_tys} tys. zł</strong>
-      <div class="range">${escapeHtml(headline.note || "")}</div>
+      <div class="range">${escapeHtml(currentHeadlineNote(headline.note || ""))}</div>
     </div>`;
   }
   if (headline && headline.mode === "single") {
@@ -1922,7 +1922,7 @@ function valuationDetails(valuation, report) {
     : 0;
   const headline = report && report.headline;
   const zoneBand = headline && headline.mode === "two_methods"
-    ? `<p>Szacowana wartość: ok. ${headline.low_tys}–${headline.high_tys} tys. zł. ${escapeHtml(headline.note || "")}</p>${valuation.p25_per_m2 != null ? `<p>Połowa transakcji w okolicy mieściła się w przedziale ${rateFmt.format(valuation.p25_per_m2)}–${rateFmt.format(valuation.p75_per_m2)} zł/m².</p>` : ""}`
+    ? `<p>Szacowana wartość: ok. ${headline.low_tys}–${headline.high_tys} tys. zł. ${escapeHtml(currentHeadlineNote(headline.note || ""))}</p>${valuation.p25_per_m2 != null ? `<p>Połowa transakcji w okolicy mieściła się w przedziale ${rateFmt.format(valuation.p25_per_m2)}–${rateFmt.format(valuation.p75_per_m2)} zł/m².</p>` : ""}`
     : zone
     ? `<p>Szacowana wartość (wg przeznaczenia terenu): ${money.format(zone.value_median)} zł. Widełki tej wyceny: ${money.format(zone.value_low)}–${money.format(zone.value_high)} zł.</p>`
     : "";
@@ -1970,17 +1970,57 @@ function section(title, html) {
   return `<section class="section"><h3>${title}</h3>${html}</section>`;
 }
 
+function currentHeadlineNote(note) {
+  return String(note || "").replaceAll("po średniej stawce z okolicy", "po typowej (środkowej) stawce z okolicy");
+}
+
+function surroundingsLabel(kind) {
+  const labels = {
+    expressway: "Wjazd na drogę ekspresową",
+    national_road: "Droga krajowa",
+    regional_road: "Droga wojewódzka",
+    bus_stop: "Przystanek autobusowy",
+    rail: "Kolej",
+    shop: "Sklep",
+    school: "Szkoła",
+    kindergarten: "Przedszkole",
+    clinic: "Przychodnia",
+    pharmacy: "Apteka",
+    settlement: "Zabudowa",
+    town: "Miasto",
+    forest: "Las",
+    water: "Woda",
+    park: "Teren zielony",
+  };
+  return labels[kind] || "Obiekt";
+}
+
+function formatSurroundingsDistance(item) {
+  if (!item) return "brak danych";
+  if (item.adjacent) return "przylega do działki";
+  if (item.distance_label) return item.distance_label;
+  const metres = Number(item.distance_m);
+  if (!Number.isFinite(metres)) return "brak danych";
+  if (metres >= 1000) {
+    const km = (metres / 1000).toFixed(1).replace(".", ",").replace(",0", "");
+    return `${km} km`;
+  }
+  return `${Math.round(metres).toLocaleString("pl-PL")} m`;
+}
+
 function surroundingsSection(data) {
   if (!data) return "";
   if (!data.available) {
     return `<details class="section"><summary>Położenie i okolica</summary><p>${escapeHtml(data.note || "Danych o okolicy nie pobrano.")}</p></details>`;
   }
   const rows = (data.items || []).map((item) => {
-    const distance = item.adjacent ? "przylega" : `${item.distance_m} m w linii prostej`;
+    const distance = formatSurroundingsDistance(item);
     const drive = item.drive_min ? `, ok. ${item.drive_min} min jazdy` : "";
-    return `<p>${escapeHtml(item.name || "obiekt")}: ${escapeHtml(distance + drive)}</p>`;
+    const walk = !item.drive_min && item.walk_min ? `, ok. ${item.walk_min} min pieszo` : "";
+    const label = item.label || surroundingsLabel(item.kind);
+    return `<p>${escapeHtml(label)}: ${escapeHtml(item.name || "obiekt")}, ${escapeHtml(distance + drive + walk)}</p>`;
   }).join("");
-  const heritage = (data.heritage || []).map((item) => `<li>${escapeHtml(item.name)} — ${item.adjacent ? "przylega" : item.distance_m + " m"}</li>`).join("");
+  const heritage = (data.heritage || []).map((item) => `<li>${escapeHtml(item.name)} — ${escapeHtml(formatSurroundingsDistance(item))}</li>`).join("");
   return `<details class="section"><summary>Położenie i okolica</summary>
     <p class="note">${escapeHtml(data.note || "Odległości są w linii prostej od obrysu działki.")}</p>
     ${rows}

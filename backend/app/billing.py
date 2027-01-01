@@ -28,6 +28,7 @@ from app.db import (
 from app.email_service import send_payment_confirmation_email
 from app.invoicing import on_payment_completed, public_invoice
 from app.parcel_pdf import build_parcel_pdf
+from app.surroundings import refresh_surroundings
 from app.paynow_service import (
     PAYMENT_STATUSES,
     PaynowError,
@@ -150,6 +151,7 @@ def start_checkout(user: dict, payload: dict | None = None) -> dict:
         report = get_parcel(teryt)
         if report is None:
             raise BillingError("Najpierw trzeba prześwietlić działkę, potem można kupić raport PDF.")
+        report = refresh_surroundings(report)
         ents = entitlements(subscriber) if subscriber else entitlements(None)
         if ents.get("pdf_reports_unlimited"):
             raise BillingError("Plan Pro zawiera raporty PDF bez dodatkowej opłaty.")
@@ -282,6 +284,7 @@ def fulfill_included_report(user: dict, subscriber: dict | None, teryt: str) -> 
     report = get_parcel(teryt)
     if report is None:
         raise BillingError("Najpierw trzeba prześwietlić działkę, potem można pobrać raport PDF.", status_code=404)
+    report = refresh_surroundings(report)
     pdf = build_parcel_pdf(report)
     saved = save_parcel_report(
         user_id=user["id"],
@@ -302,6 +305,7 @@ def _fulfill_report(user: dict, credited: dict) -> None:
     if report is None:
         log.warning("Brak prześwietlenia działki %s przy płatności raportu.", teryt)
         return
+    report = refresh_surroundings(report)
     try:
         pdf = build_parcel_pdf(report)
         save_parcel_report(

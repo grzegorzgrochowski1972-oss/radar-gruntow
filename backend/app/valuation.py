@@ -13,7 +13,7 @@ DISCLAIMER = (
     "a nie operat szacunkowy i nie cena, którą na pewno da się uzyskać. "
     "Do mediany wchodzą transakcje z wolnego rynku, dotyczące gruntu niezabudowanego, "
     "z udziałem 1/1 (albo bez podanego udziału), ze stawką od 1 do 2500 zł/m². "
-    "Widełki to 25. i 75. percentyl stawki pomnożony przez powierzchnię działki. "
+    "Widełki nagłówka wynikają z porównania dwóch sposobów wyceny tej samej działki. "
     "RCN nie mówi, czy działka ma warunki zabudowy ani czy leży w obszarze uzupełnienia zabudowy."
 )
 
@@ -497,12 +497,12 @@ def _two_method_note(valuation: dict, whole: float, zone: float) -> str:
     lower_whole = float(whole) <= float(zone)
     if lower_whole:
         return (
-            "Niższa kwota to cała działka wyceniona po średniej stawce z okolicy. "
+            "Niższa kwota to cała działka wyceniona po typowej (środkowej) stawce z okolicy. "
             "Wyższa to osobna wycena części budowlanej i rolnej."
         )
     return (
         "Niższa kwota to osobna wycena części budowlanej i rolnej. "
-        "Wyższa to cała działka wyceniona po średniej stawce z okolicy."
+        "Wyższa to cała działka wyceniona po typowej (środkowej) stawce z okolicy."
     )
 
 
