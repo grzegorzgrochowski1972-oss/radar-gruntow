@@ -94,7 +94,7 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "voice-btn voice-mic";
-    button.innerHTML = '<span class="voice-mic-icon" aria-hidden="true"></span><span class="voice-btn-label">Podyktuj</span>';
+    button.innerHTML = '<svg class="voice-mic-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M6 11a6 6 0 0 0 12 0"></path><path d="M12 17v4"></path></svg><span class="voice-btn-label">Podyktuj</span>';
     button.setAttribute("aria-label", label || "Podyktuj pytanie");
     button.setAttribute("aria-pressed", "false");
     const status = document.createElement("p");
