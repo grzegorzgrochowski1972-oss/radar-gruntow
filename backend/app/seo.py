@@ -379,6 +379,7 @@ def asset_version() -> str:
     for name in (
         "app.css",
         "app.js",
+        "ai.js",
         "pwa.js",
         "pages.css",
         "sw.js",
@@ -406,6 +407,7 @@ def apply_asset_version(html: str) -> str:
     for path in (
         "/static/app.css",
         "/static/app.js",
+        "/static/ai.js",
         "/static/pwa.js",
         "/static/pages.css",
         "/static/ar-logo.svg",
@@ -527,6 +529,8 @@ Base URL: {CANONICAL_ORIGIN}/
 
 Ceny brutto: Darmowy 0 zł; Start 49 zł / 30 dni albo 490 zł / rok; Inwestor 99 zł / 30 dni albo 990 zł / rok; Pro 199 zł / 30 dni albo 1990 zł / rok; raport PDF działki 39 zł.
 
+Gdy funkcje AI są włączone, karta odpowiada na pytania tylko z danych działki, a opis zwykłym językiem ustawia filtry listy. Limit dzienny: niezalogowani 2, Darmowy 5, Start 30, Inwestor 100, Pro 300. Odpowiedź nie zastępuje dokumentów z gminy.
+
 ## Strony
 
 - [Strona główna i mapa]({CANONICAL_ORIGIN}/): wyszukiwanie działki i mapa
@@ -568,10 +572,10 @@ Base URL: {CANONICAL_ORIGIN}/
 
 ## Cennik
 
-- Darmowy — 0 zł: 5 analiz działek w miesiącu kalendarzowym, lista przetargów bez okazji, bez alertów.
-- Start — 49 zł / 30 dni albo 490 zł / rok: nielimitowane analizy, okazje, alerty w maksymalnie 2 gminach.
-- Inwestor — 99 zł / 30 dni albo 990 zł / rok: pełne alerty, nielimitowane gminy, adres do przekazywania maili.
-- Pro — 199 zł / 30 dni albo 1990 zł / rok: wszystko z Inwestora, raporty PDF bez limitu.
+- Darmowy — 0 zł: 5 analiz działek w miesiącu kalendarzowym, lista przetargów bez okazji, bez alertów. AI, gdy włączone: 5 pytań dziennie.
+- Start — 49 zł / 30 dni albo 490 zł / rok: nielimitowane analizy, okazje, alerty w maksymalnie 2 gminach. AI, gdy włączone: 30 pytań dziennie.
+- Inwestor — 99 zł / 30 dni albo 990 zł / rok: pełne alerty, nielimitowane gminy, adres do przekazywania maili. AI, gdy włączone: 100 pytań dziennie.
+- Pro — 199 zł / 30 dni albo 1990 zł / rok: wszystko z Inwestora, raporty PDF bez limitu. AI, gdy włączone: 300 pytań dziennie.
 - Raport PDF działki — 39 zł jednorazowo.
 
 Płatność jest jednorazowa za okres i nie odnawia się automatycznie. Operatorem płatności jest Paynow.

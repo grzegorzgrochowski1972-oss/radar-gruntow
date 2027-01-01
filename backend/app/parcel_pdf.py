@@ -282,6 +282,17 @@ def _story(report: dict, styles: dict, generated: datetime) -> list:
     precinct = report.get("precinct") or "brak obrębu"
     number = report.get("parcel_number") or ""
     story.append(Paragraph("RAPORT PDF DZIAŁKI", styles["kicker"]))
+    summary = str(report.get("ai_summary") or "").strip()
+    if not summary and report.get("teryt"):
+        try:
+            from app.ai import cached_summary
+
+            summary = cached_summary(str(report.get("teryt")), report.get("analyzed_at")) or ""
+        except Exception:
+            summary = ""
+    if summary:
+        story.append(Paragraph("Podsumowanie", styles["h2"]))
+        story.append(Paragraph(escape(summary), styles["body"]))
     story.append(Paragraph(escape(f"{precinct} {number}".strip()), styles["h1"]))
     story.append(
         Paragraph(

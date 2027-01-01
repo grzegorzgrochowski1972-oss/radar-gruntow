@@ -183,6 +183,14 @@
             <h2 id="filters-sheet-title">Filtry listy</h2>
             <button type="button" id="filters-close" class="layer-toggle">Zamknij</button>
           </div>
+          <form id="ai-search-form" class="ai-search" hidden>
+            <label class="field">Opisz, czego szukasz
+              <input id="ai-search-query" maxlength="500" placeholder="np. działki do 80 zł/m² ze stykiem z drogą" />
+            </label>
+            <button type="submit" class="filterbtn">Rozpoznaj filtry</button>
+            <p id="ai-search-status" class="note" hidden></p>
+            <ul id="ai-search-notes" class="note" hidden></ul>
+          </form>
           <form id="filters" class="filters">
             <div class="pair">
               <label class="field">Powierzchnia od m²<input name="min_area" inputmode="decimal" /></label>
@@ -495,7 +503,9 @@
           <textarea name="text" rows="6" maxlength="50000" placeholder="Wklej opis, cenę, powierzchnię i ewentualny TERYT"></textarea>
         </label>
         <button type="submit" class="filterbtn accent" id="listing-eval-btn">Oceń ogłoszenie</button>
+        <button type="button" class="filterbtn" id="listing-ai-btn" hidden>Odczytaj ogłoszenie z AI</button>
       </form>
+      <div id="listing-ai-result" class="note" hidden></div>
       <p id="listing-status" class="note" hidden></p>
       <div id="listing-review" hidden></div>
       <section class="saved-listings">
@@ -566,6 +576,7 @@
   </div>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/ai.js" defer></script>
   <script src="/static/pwa.js" defer></script>
 </body>
 </html>

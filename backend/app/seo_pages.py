@@ -67,6 +67,14 @@ FAQ_ITEMS: list[tuple[str, str]] = [
         "Na iPhonie używa się polecenia Udostępnij → Do ekranu początkowego. "
         "Mapa i analizy nadal wymagają połączenia z internetem.",
     ),
+    (
+        "Czym są funkcje AI?",
+        "Gdy funkcje AI są włączone, na karcie działki można zadać pytanie o dane z tej karty, "
+        "a listę zapisanych działek można zawęzić opisem zwykłym językiem. "
+        "Ogłoszenie da się też odczytać z linku albo wklejonego tekstu i porównać z RCN, jeśli działkę da się ustalić. "
+        "Odpowiedź nie zastępuje dokumentów z gminy. Bez konfiguracji AI te funkcje są ukryte. "
+        "Limit dzienny zależy od planu: niezalogowani 2, Darmowy 5, Start 30, Inwestor 100, Pro 300.",
+    ),
 ]
 
 HOW_IT_WORKS_PLAIN = (
@@ -178,10 +186,10 @@ def pricing_html() -> str:
       <table class="cennik">
         <thead><tr><th>Plan</th><th>Cena</th><th>Zakres</th></tr></thead>
         <tbody>
-          <tr><td>Darmowy</td><td>0 zł</td><td>5 analiz działek w miesiącu kalendarzowym, lista przetargów bez okazji, bez alertów.</td></tr>
-          <tr><td>Start</td><td>49 zł / 30 dni albo 490 zł / rok</td><td>Nielimitowane analizy, okazje i alerty w maksymalnie 2 gminach.</td></tr>
-          <tr><td>Inwestor</td><td>99 zł / 30 dni albo 990 zł / rok</td><td>Pełne alerty, nielimitowane gminy i adres do przekazywania maili z portali. Pierwsze 30 dni może kosztować 49 zł raz na konto.</td></tr>
-          <tr><td>Pro</td><td>199 zł / 30 dni albo 1990 zł / rok</td><td>Wszystko z planu Inwestor oraz raporty PDF działek bez limitu.</td></tr>
+          <tr><td>Darmowy</td><td>0 zł</td><td>5 analiz działek w miesiącu kalendarzowym, lista przetargów bez okazji, bez alertów. Gdy AI jest włączone: 5 pytań dziennie.</td></tr>
+          <tr><td>Start</td><td>49 zł / 30 dni albo 490 zł / rok</td><td>Nielimitowane analizy, okazje i alerty w maksymalnie 2 gminach. Gdy AI jest włączone: 30 pytań dziennie.</td></tr>
+          <tr><td>Inwestor</td><td>99 zł / 30 dni albo 990 zł / rok</td><td>Pełne alerty, nielimitowane gminy i adres do przekazywania maili z portali. Pierwsze 30 dni może kosztować 49 zł raz na konto. Gdy AI jest włączone: 100 pytań dziennie.</td></tr>
+          <tr><td>Pro</td><td>199 zł / 30 dni albo 1990 zł / rok</td><td>Wszystko z planu Inwestor oraz raporty PDF działek bez limitu. Gdy AI jest włączone: 300 pytań dziennie.</td></tr>
           <tr><td>Raport PDF działki</td><td>39 zł jednorazowo</td><td>Zapisane prześwietlenie działki w pliku PDF, także na planie Darmowy i Start. <a href="/przykladowy-raport">Zobacz przykładowy raport</a>.</td></tr>
         </tbody>
       </table>

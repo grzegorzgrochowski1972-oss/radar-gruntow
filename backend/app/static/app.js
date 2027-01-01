@@ -365,6 +365,8 @@ function showReport(report) {
   cardEl.scrollTop = 0;
   if (report.teryt) queryEl.value = report.teryt;
   cardEl.innerHTML = renderCard(report);
+  window.currentReport = report;
+  if (typeof bindAiCard === "function") bindAiCard(report);
   parcelSheetMeta = parcelSheetSummaryFromReport(report);
   mountParcelSheet();
   bindOffer(report);
@@ -402,6 +404,7 @@ function renderCard(report) {
     </div>
     <p id="watch-parcel-status" class="note" hidden></p>
     <div id="parcel-plan-context"></div>
+    <div id="ai-summary" class="ai-summary" hidden></div>
     ${renderVerdict(report.verdict)}
     <div class="metrics">
       <div class="metric"><b>${ewid}</b><span>powierzchnia ewidencyjna</span></div>
@@ -435,6 +438,7 @@ function renderCard(report) {
     ${section("Powódź i przyroda", `<p>${escapeHtml((report.flood && report.flood.note) || "brak danych")}</p><p>${escapeHtml((report.natura && report.natura.note) || "brak danych")}</p><p>${escapeHtml((report.kowr && report.kowr.note) || "")}</p>`)}
     ${valuationDetails(valuation, report)}
     ${section("Skąd są te dane", sourcesBlock(report.sources || []))}
+    <div id="ai-chat" class="ai-chat" hidden></div>
     ${reportPdfBlock(report)}
   `;
 }

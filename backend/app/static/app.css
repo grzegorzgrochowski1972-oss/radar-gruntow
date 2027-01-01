@@ -2556,6 +2556,11 @@ th { color: var(--muted); font-weight: 500; }
   box-shadow: var(--shadow);
 }
 .pwa-banner[hidden] { display: none !important; }
+.ai-search, .ai-chat, .ai-summary { margin: 0 0 12px; }
+.ai-hints { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.ai-hints button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 10px; }
+.ai-chat-log { display: grid; gap: 6px; margin: 8px 0; }
+.ai-chat-log p { margin: 0; }
 .pwa-banner p { margin: 0; }
 @media (max-width: 768px) {
   .pwa-banner { bottom: calc(var(--mobile-tabbar-h, 58px) + 10px); }
