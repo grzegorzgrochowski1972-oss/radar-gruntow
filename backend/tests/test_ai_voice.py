@@ -28,3 +28,5 @@ def test_voice_script_is_linked_and_polish():
     assert "Trwa nasłuch" in body
     assert "Mikrofon jest niedostępny w tej przeglądarce" in body
     assert "interimResults" in body
+    assert "voice-mic-icon" in body
+    assert "<svg" in body
