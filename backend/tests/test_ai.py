@@ -264,6 +264,11 @@ def test_prompts_require_constraints_and_mpzp_wording():
     assert "sposób liczenia" in ai.CHAT_SYSTEM
     assert "sieci przecinające" in ai.SUMMARY_SYSTEM
     assert "nie wspominasz o warunkach zabudowy" in ai.SUMMARY_SYSTEM
+    for prompt in (ai.CHAT_SYSTEM, ai.SUMMARY_SYSTEM, ai.SEARCH_SYSTEM, ai.LISTING_SYSTEM):
+        assert "zwykłym tekstem" in prompt
+        assert "pogrubienia (**tekst**)" in prompt
+        assert "prostych list (- element)" in prompt
+        assert "surowego HTML ani linków" in prompt
     messages = ai.chat_messages(_zwola_report(), "Czy zmieszczę tu dom z garażem i jak daleko jest do S7?")
     payload = messages[1]["content"]
     assert "gazowa" in payload
