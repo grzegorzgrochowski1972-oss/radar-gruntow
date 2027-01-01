@@ -43,6 +43,7 @@ def test_register_requires_terms_and_password_length(client):
 def test_register_creates_trial_session_cookie_and_blocks_duplicate(client, monkeypatch):
     sent = []
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: sent.append(to) or {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
 
     created = client.post(
         "/api/auth/register",
@@ -52,9 +53,10 @@ def test_register_creates_trial_session_cookie_and_blocks_duplicate(client, monk
     body = created.json()
     assert body["ok"] is True
     assert body["user"]["email"] == "test-auth@example.com"
-    assert body["subscription"]["trial"]["active"] is True
-    assert body["subscription"]["trial"]["days_remaining"] == 7
-    assert "utworzone" in body["message"]
+    assert body["user"]["email_verified"] is False
+    assert body["subscription"]["trial"]["active"] is False
+    assert body["subscription"]["plan"]["plan_code"] == "free"
+    assert "Link aktywacyjny został wysłany" in body["message"]
     cookie = created.headers.get("set-cookie", "")
     assert "rg_session=" in cookie
     assert "HttpOnly" in cookie
@@ -78,7 +80,7 @@ def test_register_creates_trial_session_cookie_and_blocks_duplicate(client, monk
     assert user["accepted_terms_at"] is not None
     assert user["is_active"] is True
     assert subscriber["user_id"] is not None
-    assert subscriber["trial_ends_at"] is not None
+    assert subscriber["trial_ends_at"] is None
     assert sessions
     assert sessions[0]["token_hash"] != created.cookies.get("rg_session")
 
@@ -91,6 +93,7 @@ def test_register_creates_trial_session_cookie_and_blocks_duplicate(client, monk
 
 def test_register_links_existing_subscriber_without_resetting_trial(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True, "sent": False})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     saved = client.post(
         "/api/subscribers",
         json={"email": "Test-Link@Example.com", "discount_threshold_pct": 25, "area": "Grójec"},
@@ -126,6 +129,7 @@ def test_register_links_existing_subscriber_without_resetting_trial(client, monk
 
 def test_login_me_logout_and_invalid_credentials(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     client.post(
         "/api/auth/register",
         json={"email": "test-login@example.com", "password": PASSWORD, "accepted_terms": True},
@@ -153,12 +157,12 @@ def test_login_me_logout_and_invalid_credentials(client, monkeypatch):
     payload = me.json()
     assert payload["authenticated"] is True
     assert payload["user"]["email"] == "test-login@example.com"
-    assert payload["plan"]["plan_code"] == "trial"
+    assert payload["plan"]["plan_code"] == "free"
     assert payload["telegram"]["linked"] is False
 
     subscription = client.get("/api/subscription")
     assert subscription.status_code == 200
-    assert subscription.json()["plan"]["plan_code"] == "trial"
+    assert subscription.json()["plan"]["plan_code"] == "free"
 
     out = client.post("/api/auth/logout")
     assert out.status_code == 200
@@ -168,6 +172,7 @@ def test_login_me_logout_and_invalid_credentials(client, monkeypatch):
 
 def test_session_cookie_is_secure_behind_https_proxy(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     created = client.post(
         "/api/auth/register",
         json={"email": "test-secure@example.com", "password": PASSWORD, "accepted_terms": True},
@@ -180,6 +185,7 @@ def test_session_cookie_is_secure_behind_https_proxy(client, monkeypatch):
 
 def test_forgot_and_reset_password_are_single_use_and_drop_sessions(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     captured = {}
 
     def fake_reset(to, token):
@@ -242,6 +248,7 @@ def test_forgot_and_reset_password_are_single_use_and_drop_sessions(client, monk
 
 def test_expired_reset_token_is_rejected(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     captured = {}
     monkeypatch.setattr(
         "app.main.send_password_reset_email",
@@ -266,6 +273,7 @@ def test_expired_reset_token_is_rejected(client, monkeypatch):
 
 def test_logged_in_listing_is_bound_to_subscriber(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     client.post(
         "/api/auth/register",
         json={"email": "test-listing@example.com", "password": PASSWORD, "accepted_terms": True},

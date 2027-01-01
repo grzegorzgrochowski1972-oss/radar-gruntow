@@ -74,7 +74,8 @@ def test_billing_config_unconfigured_and_configured(client, monkeypatch):
     _register(client, "test-bill-config@example.com")
     mine = client.get("/api/billing/config")
     payload = mine.json()
-    assert payload["billing_status"] == "trial"
+    assert payload["billing_status"] == "expired"
+    assert payload["plan"]["effective_plan"] == "free"
     assert payload["eligible_for_first_month_promo"] is True
     assert payload["eligible_for_inwestor_promo"] is True
     assert payload["payments"] == []
@@ -276,7 +277,7 @@ def test_rejected_and_expired_do_not_grant_access(client, monkeypatch):
     assert user["has_used_first_month_promo"] is False
     assert payment["status"] == "EXPIRED"
     assert payment["credited_at"] is None
-    assert subscriber["plan_code"] == "trial"
+    assert subscriber["plan_code"] == "free"
     assert subscriber["paid_ends_at"] is None
     assert sent == []
 

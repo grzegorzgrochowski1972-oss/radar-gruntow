@@ -63,7 +63,8 @@ def test_resend_http_call_sends_polish_welcome(monkeypatch):
     assert payload["from"] == "Radar Gruntów <kontakt@radargruntow.pl>"
     assert payload["to"] == ["osoba@example.com"]
     assert "Konto zostało utworzone" in payload["html"]
-    assert "okres próbny" in payload["text"]
+    assert "planem Darmowy" in payload["text"] or "planie Darmowy" in payload["text"]
+    assert "Link aktywacyjny został wysłany" in payload["text"]
     lowered = (payload["html"] + payload["text"]).lower()
     assert "wysłaliśmy" not in lowered
     assert "utworzyłem" not in lowered

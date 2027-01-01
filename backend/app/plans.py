@@ -345,8 +345,8 @@ def plan_status(subscriber: dict, now: datetime | None = None) -> dict:
         view = _free_status()
         effective = PLAN_FREE
     elif trial.get("state") == "none":
-        view = _trial_plan_status(trial, current)
-        effective = PLAN_TRIAL
+        view = _free_status()
+        effective = PLAN_FREE
     else:
         view = _free_status()
         effective = PLAN_FREE

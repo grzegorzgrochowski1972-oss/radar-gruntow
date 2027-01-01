@@ -69,6 +69,20 @@ def _signup(client, email):
         json={"email": email, "discount_threshold_pct": 30, "area": "powiat grójecki"},
     )
     assert response.status_code == 200, response.text
+    from app.db import connect
+
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE subscribers
+            SET trial_started_at = NOW(),
+                trial_ends_at = NOW() + INTERVAL '7 days',
+                plan_code = 'trial'
+            WHERE LOWER(email) = LOWER(%s)
+            """,
+            (email,),
+        )
+        conn.commit()
     return response.json()
 
 

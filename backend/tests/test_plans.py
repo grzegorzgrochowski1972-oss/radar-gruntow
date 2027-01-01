@@ -173,22 +173,24 @@ def client():
 
 
 def test_signup_starts_trial_and_existing_endpoints_stay_compatible(client):
-    saved = _signup(client, "test-plan-trial@example.com")
-    assert saved["trial"]["active"] is True
-    assert saved["trial"]["days_remaining"] == 7
-    assert saved["plan"]["plan_code"] == "trial"
+    created = client.post(
+        "/api/subscribers",
+        json={"email": "test-plan-trial@example.com", "discount_threshold_pct": 30, "area": "powiat grójecki"},
+    )
+    assert created.status_code == 200, created.text
+    saved = created.json()
+    assert saved["trial"]["active"] is False
+    assert saved["plan"]["plan_code"] == "free"
     assert saved["plan"]["price_pln"] == 0
-    assert saved["plan"]["next_charge_pln"] == 49
-    assert saved["plan"]["promo_available"] is True
-    assert saved["entitlements"]["inbound_email"] is True
+    assert saved["entitlements"]["inbound_email"] is False
     assert saved["payments"]["mode"] in {"paynow", "pending"}
-    assert "Inwestor" in saved["message"] or "trial" in saved["message"].lower() or "próbny" in saved["message"]
+    assert "Darmowy" in saved["message"]
 
     status = client.get("/api/subscription", headers=_auth(saved["access_token"]))
     assert status.status_code == 200
     body = status.json()
-    assert body["trial"]["days_remaining"] == 7
-    assert body["plan"]["plan_code"] == "trial"
+    assert body["trial"]["active"] is False
+    assert body["plan"]["plan_code"] == "free"
     assert "email" not in body
 
     listed = client.get("/api/subscribers")
@@ -404,6 +406,18 @@ def _signup(client, email):
         json={"email": email, "discount_threshold_pct": 30, "area": "powiat grójecki"},
     )
     assert response.status_code == 200, response.text
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE subscribers
+            SET trial_started_at = NOW(),
+                trial_ends_at = NOW() + INTERVAL '7 days',
+                plan_code = 'trial'
+            WHERE LOWER(email) = LOWER(%s)
+            """,
+            (email,),
+        )
+        conn.commit()
     return response.json()
 
 

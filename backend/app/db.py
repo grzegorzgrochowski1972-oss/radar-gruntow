@@ -24,8 +24,47 @@ def init_db() -> None:
         for statement in sql.split(";"):
             if statement.strip():
                 conn.execute(statement)
+        _backfill_email_identity(conn)
         conn.commit()
     _ready = True
+
+
+def _backfill_email_identity(conn) -> None:
+    """Istniejące konta zostają potwierdzone. Nowe konta po tej migracji czekają na link."""
+    from app.email_identity import canonical_email
+
+    applied = conn.execute(
+        "SELECT 1 FROM schema_migrations WHERE name = %s",
+        ("email_verification_existing",),
+    ).fetchone()
+    if not applied:
+        conn.execute(
+            """
+            UPDATE users
+            SET email_verified_at = COALESCE(email_verified_at, created_at, NOW())
+            WHERE email_verified_at IS NULL
+            """
+        )
+        conn.execute(
+            "INSERT INTO schema_migrations (name) VALUES (%s)",
+            ("email_verification_existing",),
+        )
+    rows = conn.execute(
+        "SELECT id, email FROM users WHERE canonical_email IS NULL OR BTRIM(canonical_email) = ''"
+    ).fetchall()
+    for row in rows:
+        conn.execute(
+            "UPDATE users SET canonical_email = %s WHERE id = %s",
+            (canonical_email(row["email"]), row["id"]),
+        )
+    subscribers = conn.execute(
+        "SELECT id, email FROM subscribers WHERE canonical_email IS NULL OR BTRIM(canonical_email) = ''"
+    ).fetchall()
+    for row in subscribers:
+        conn.execute(
+            "UPDATE subscribers SET canonical_email = %s WHERE id = %s",
+            (canonical_email(row["email"]), row["id"]),
+        )
 
 
 def ensure_db() -> None:
@@ -268,29 +307,33 @@ def upsert_subscriber(
     trial_started_at,
     trial_ends_at,
 ) -> dict:
-    """Zapis adresu. Pierwszy zapis ustawia okres próbny. Kolejny go nie przedłuża."""
+    """Zapis adresu. Okres próbny startuje tylko wtedy, gdy przekazano jego daty."""
+    from app.email_identity import canonical_email
+
+    plan_code = "trial" if trial_started_at is not None and trial_ends_at is not None else "free"
     ensure_db()
     with connect() as conn:
         row = conn.execute(
             f"""
             INSERT INTO subscribers (
-                email, discount_threshold_pct, area_label, filters,
+                email, canonical_email, discount_threshold_pct, area_label, filters,
                 trial_started_at, trial_ends_at, access_token_hash,
                 plan_code, promo_used
             )
             VALUES (
-                %(email)s, %(threshold)s, %(area)s, %(filters)s,
+                %(email)s, %(canonical)s, %(threshold)s, %(area)s, %(filters)s,
                 %(trial_started)s, %(trial_ends)s, %(token_hash)s,
-                'trial', FALSE
+                %(plan_code)s, FALSE
             )
             ON CONFLICT (email) DO UPDATE SET
                 discount_threshold_pct = EXCLUDED.discount_threshold_pct,
                 area_label = EXCLUDED.area_label,
                 filters = EXCLUDED.filters,
                 access_token_hash = EXCLUDED.access_token_hash,
+                canonical_email = COALESCE(subscribers.canonical_email, EXCLUDED.canonical_email),
                 trial_started_at = COALESCE(subscribers.trial_started_at, EXCLUDED.trial_started_at),
                 trial_ends_at = COALESCE(subscribers.trial_ends_at, EXCLUDED.trial_ends_at),
-                plan_code = COALESCE(NULLIF(BTRIM(subscribers.plan_code), ''), 'trial'),
+                plan_code = COALESCE(NULLIF(BTRIM(subscribers.plan_code), ''), EXCLUDED.plan_code),
                 promo_used = COALESCE(subscribers.promo_used, FALSE),
                 updated_at = NOW()
             RETURNING
@@ -298,12 +341,14 @@ def upsert_subscriber(
             """,
             {
                 "email": email,
+                "canonical": canonical_email(email),
                 "threshold": threshold_pct,
                 "area": area_label,
                 "filters": None if filters is None else Json(filters),
                 "trial_started": trial_started_at,
                 "trial_ends": trial_ends_at,
                 "token_hash": access_token_hash,
+                "plan_code": plan_code,
             },
         ).fetchone()
         conn.commit()
@@ -898,24 +943,27 @@ def _subscriber_dict(row: dict, *, inserted: bool) -> dict:
 
 
 _USER_COLUMNS = """
-    id, email, password_hash, created_at, accepted_terms_at, is_active,
-    billing_status, paid_until, has_used_first_month_promo, inwestor_promo_used
+    id, email, canonical_email, password_hash, created_at, accepted_terms_at, is_active,
+    billing_status, paid_until, has_used_first_month_promo, inwestor_promo_used,
+    email_verified_at, email_verification_sent_at
 """
 
 
 def create_user(email: str, password_hash: str, accepted_terms_at) -> dict:
+    from app.email_identity import canonical_email
+
     ensure_db()
     with connect() as conn:
         row = conn.execute(
             f"""
             INSERT INTO users (
-                email, password_hash, accepted_terms_at, is_active,
+                email, canonical_email, password_hash, accepted_terms_at, is_active,
                 billing_status, has_used_first_month_promo
             )
-            VALUES (%s, %s, %s, TRUE, 'trial', FALSE)
+            VALUES (%s, %s, %s, %s, TRUE, 'free', FALSE)
             RETURNING {_USER_COLUMNS}
             """,
-            (email, password_hash, accepted_terms_at),
+            (email, canonical_email(email), password_hash, accepted_terms_at),
         ).fetchone()
         conn.commit()
     return _user_dict(row)
@@ -931,6 +979,24 @@ def get_user_by_email(email: str) -> dict | None:
             WHERE LOWER(email) = LOWER(%s)
             """,
             (email,),
+        ).fetchone()
+    if not row:
+        return None
+    return _user_dict(row, include_hash=True)
+
+
+def get_user_by_canonical_email(email: str) -> dict | None:
+    from app.email_identity import canonical_email
+
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            SELECT {_USER_COLUMNS}
+            FROM users
+            WHERE canonical_email = %s
+            """,
+            (canonical_email(email),),
         ).fetchone()
     if not row:
         return None
@@ -986,9 +1052,9 @@ def get_session_user(token_hash: str) -> dict | None:
         row = conn.execute(
             """
             SELECT
-                u.id, u.email, u.password_hash, u.created_at, u.accepted_terms_at, u.is_active,
+                u.id, u.email, u.canonical_email, u.password_hash, u.created_at, u.accepted_terms_at, u.is_active,
                 u.billing_status, u.paid_until, u.has_used_first_month_promo,
-                u.inwestor_promo_used, s.expires_at
+                u.inwestor_promo_used, u.email_verified_at, u.email_verification_sent_at, s.expires_at
             FROM user_sessions s
             JOIN users u ON u.id = s.user_id
             WHERE s.token_hash = %s
@@ -1088,7 +1154,17 @@ def _user_dict(row: dict, *, include_hash: bool = False) -> dict:
             row["accepted_terms_at"].isoformat() if row.get("accepted_terms_at") is not None else None
         ),
         "is_active": bool(row.get("is_active", True)),
-        "billing_status": (row.get("billing_status") or "trial").strip() or "trial",
+        "canonical_email": row.get("canonical_email"),
+        "email_verified_at": (
+            row["email_verified_at"].isoformat() if row.get("email_verified_at") is not None else None
+        ),
+        "email_verification_sent_at": (
+            row["email_verification_sent_at"].isoformat()
+            if row.get("email_verification_sent_at") is not None
+            else None
+        ),
+        "email_verified": row.get("email_verified_at") is not None,
+        "billing_status": (row.get("billing_status") or "free").strip() or "free",
         "paid_until": paid_until,
         "has_used_first_month_promo": bool(
             row.get("has_used_first_month_promo") or row.get("inwestor_promo_used")
@@ -2459,3 +2535,198 @@ def _invoice_dict(row: dict) -> dict:
         "created_at": row["created_at"].isoformat() if row.get("created_at") is not None else None,
         "updated_at": row["updated_at"].isoformat() if row.get("updated_at") is not None else None,
     }
+
+
+def create_email_verification_token(user_id: int, token_hash: str, expires_at) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE email_verification_tokens
+            SET used_at = NOW()
+            WHERE user_id = %s AND used_at IS NULL
+            """,
+            (user_id,),
+        )
+        conn.execute(
+            """
+            INSERT INTO email_verification_tokens (token_hash, user_id, expires_at)
+            VALUES (%s, %s, %s)
+            """,
+            (token_hash, user_id, expires_at),
+        )
+        conn.execute(
+            """
+            UPDATE users
+            SET email_verification_sent_at = NOW()
+            WHERE id = %s
+            """,
+            (user_id,),
+        )
+        conn.commit()
+
+
+def get_email_verification_token(token_hash: str) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT token_hash, user_id, expires_at, used_at, created_at
+            FROM email_verification_tokens
+            WHERE token_hash = %s
+            """,
+            (token_hash,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def mark_email_verification_used(token_hash: str, used_at) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE email_verification_tokens
+            SET used_at = %s
+            WHERE token_hash = %s AND used_at IS NULL
+            """,
+            (used_at, token_hash),
+        )
+        conn.commit()
+
+
+def count_recent_verification_tokens(user_id: int, since) -> int:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM email_verification_tokens
+            WHERE user_id = %s AND created_at >= %s
+            """,
+            (user_id, since),
+        ).fetchone()
+    return int(row["n"] if row else 0)
+
+
+def mark_email_verified(user_id: int, verified_at) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            UPDATE users
+            SET email_verified_at = COALESCE(email_verified_at, %s)
+            WHERE id = %s
+            RETURNING {_USER_COLUMNS}
+            """,
+            (verified_at, user_id),
+        ).fetchone()
+        conn.commit()
+    return _user_dict(row) if row else None
+
+
+def trial_claim_blocks(
+    *,
+    canonical: str,
+    device_digest: str | None,
+    ip_digest: str | None,
+    since,
+) -> str | None:
+    """Zwraca powód blokady trialu albo None, gdy trial można uruchomić."""
+    ensure_db()
+    with connect() as conn:
+        email_hit = conn.execute(
+            """
+            SELECT 1
+            FROM trial_claims
+            WHERE canonical_email = %s
+            LIMIT 1
+            """,
+            (canonical,),
+        ).fetchone()
+        if email_hit:
+            return "email"
+        if device_digest:
+            device_hit = conn.execute(
+                """
+                SELECT 1
+                FROM trial_claims
+                WHERE device_hash = %s AND claimed_at >= %s
+                LIMIT 1
+                """,
+                (device_digest, since),
+            ).fetchone()
+            if device_hit:
+                return "device"
+        if ip_digest:
+            ip_hit = conn.execute(
+                """
+                SELECT 1
+                FROM trial_claims
+                WHERE ip_hash = %s AND claimed_at >= %s
+                LIMIT 1
+                """,
+                (ip_digest, since),
+            ).fetchone()
+            if ip_hit:
+                return "ip"
+    return None
+
+
+def record_trial_claim(
+    *,
+    user_id: int,
+    canonical: str,
+    device_digest: str | None,
+    ip_digest: str | None,
+    claimed_at,
+) -> None:
+    ensure_db()
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO trial_claims (user_id, canonical_email, device_hash, ip_hash, claimed_at)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (user_id, canonical, device_digest, ip_digest, claimed_at),
+        )
+        conn.commit()
+
+
+def start_subscriber_trial(subscriber_id: int, started_at, ends_at) -> dict | None:
+    ensure_db()
+    with connect() as conn:
+        row = conn.execute(
+            f"""
+            UPDATE subscribers
+            SET trial_started_at = %s,
+                trial_ends_at = %s,
+                plan_code = 'trial',
+                updated_at = NOW()
+            WHERE id = %s
+              AND trial_started_at IS NULL
+            RETURNING {_SUBSCRIBER_COLUMNS}
+            """,
+            (started_at, ends_at, subscriber_id),
+        ).fetchone()
+        if row is None:
+            row = conn.execute(
+                f"""
+                SELECT {_SUBSCRIBER_COLUMNS}
+                FROM subscribers
+                WHERE id = %s
+                """,
+                (subscriber_id,),
+            ).fetchone()
+        else:
+            conn.execute(
+                """
+                UPDATE users
+                SET billing_status = 'trial'
+                WHERE id = (SELECT user_id FROM subscribers WHERE id = %s)
+                """,
+                (subscriber_id,),
+            )
+        conn.commit()
+    if not row:
+        return None
+    return _subscriber_dict(row, inserted=False)

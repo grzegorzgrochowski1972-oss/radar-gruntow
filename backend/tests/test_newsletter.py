@@ -77,6 +77,7 @@ def _register(client, email, *, newsletter=False):
 
 def test_register_newsletter_checkbox_is_optional_and_stores_consent(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     page = client.get("/")
     assert 'name="newsletter_opt_in"' in page.text
     assert "Chcę otrzymywać bezpłatny cotygodniowy newsletter o gruntach, przepisach i inwestycjach" in page.text
@@ -121,6 +122,7 @@ def test_register_newsletter_checkbox_is_optional_and_stores_consent(client, mon
 
 def test_existing_user_is_not_subscribed_and_sees_invite_until_dismissed(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     created = _register(client, "test-news-invite@example.com", newsletter=False)
     assert created.status_code == 200
     me = client.get("/api/auth/me")
@@ -145,6 +147,7 @@ def test_existing_user_is_not_subscribed_and_sees_invite_until_dismissed(client,
 
 def test_unsubscribe_token_one_click_and_rejects_tampering(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     created = _register(client, "test-news-unsub@example.com", newsletter=True)
     user_id = created.json()["user"]["id"]
     token = unsubscribe_token(user_id, "test-news-unsub@example.com")
@@ -198,6 +201,7 @@ def _sample_content(week_key="2026-W53"):
 
 def test_approval_state_machine_first_two_need_owner_third_is_automatic(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     monkeypatch.setenv("NEWSLETTER_APPROVAL_REQUIRED_ISSUES", "2")
     monkeypatch.setenv("NEWSLETTER_OWNER_EMAIL", "owner-news@example.com")
     sent_mail = []
@@ -408,6 +412,7 @@ def test_html_parsers_read_official_fixtures():
 
 def test_sending_is_idempotent_per_issue_and_recipient(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     monkeypatch.setenv("NEWSLETTER_APPROVAL_REQUIRED_ISSUES", "0")
     calls = []
 
@@ -440,6 +445,7 @@ def test_sending_is_idempotent_per_issue_and_recipient(client, monkeypatch):
 
 def test_archive_and_owner_preview_permissions(client, monkeypatch):
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     monkeypatch.setenv("NEWSLETTER_OWNER_EMAIL", "owner-news@example.com")
     archive = client.get("/newsletter")
     assert archive.status_code == 200
@@ -451,6 +457,7 @@ def test_archive_and_owner_preview_permissions(client, monkeypatch):
     assert forbidden.status_code == 403
     client.post("/api/auth/logout")
     monkeypatch.setattr("app.main.send_welcome_email", lambda to: {"ok": True})
+    monkeypatch.setattr("app.main.send_verification_email", lambda to, token: {"ok": True})
     owner = _register(client, "owner-news@example.com")
     assert owner.status_code == 200
     set_build_impl(lambda now=None, seen_keys=None: _sample_content("2026-W12"))

@@ -10,6 +10,7 @@ const searchClearBtn = document.getElementById("search-clear");
 const emptyEl = document.getElementById("empty");
 const emptyDismissBtn = document.getElementById("empty-dismiss");
 const SEARCH_HINT_KEY = "radar-gruntow-search-hint-dismissed";
+const DEVICE_ID_KEY = "rg_device_id";
 const PARCEL_FETCH_ERROR = "Nie udało się pobrać danych działki. Warto spróbować ponownie za chwilę.";
 const GENERIC_FETCH_ERROR = "Nie udało się pobrać danych. Warto spróbować ponownie za chwilę.";
 
@@ -145,7 +146,7 @@ document.getElementById("subscribe-form").addEventListener("submit", submitSubsc
 const subscriberTokenKey = "radar-gruntow-token";
 let currentAccount = null;
 bindAuthPanel();
-refreshAuth().then(() => refreshSubscription()).then(() => handlePaymentReturn());
+syncDeviceId().then(() => refreshAuth()).then(() => refreshSubscription()).then(() => handlePaymentReturn()).then(() => showActivationResult());
 bindNewsletterPanel();
 bindListingsPanel();
 bindMarketPanel();
@@ -1020,7 +1021,7 @@ function showAuthView(view) {
   if (tabRegister) tabRegister.classList.toggle("active", view === "register");
   if (view === "register") {
     if (title) title.textContent = "Załóż konto";
-    if (lead) lead.textContent = "Rejestracja uruchamia 7-dniowy trial za 0 zł, bez podawania karty.";
+    if (lead) lead.textContent = "Po rejestracji konto działa na planie Darmowy. Link aktywacyjny zostanie wysłany na podany adres.";
   } else if (view === "forgot") {
     if (title) title.textContent = "Zmiana hasła";
     if (lead) lead.textContent = "Jeśli konto istnieje, link do zmiany hasła zostanie wysłany.";
@@ -1057,6 +1058,7 @@ async function refreshAuth() {
       currentAccount.plan = payload.subscription.plan;
     }
     renderAuthState();
+    renderVerifyBanner();
     applyAccountToSubscribeForm();
     await loadBillingConfig();
     if (payload.subscription) {
@@ -1137,6 +1139,80 @@ async function dismissNewsletterInvite() {
   }
 }
 
+async function syncDeviceId() {
+  const headers = {};
+  const stored = localStorage.getItem(DEVICE_ID_KEY);
+  if (stored) headers["X-Device-Id"] = stored;
+  try {
+    const response = await fetch("/api/auth/device", { credentials: "same-origin", headers });
+    if (!response.ok) return;
+    const payload = await response.json();
+    if (payload.device_id) localStorage.setItem(DEVICE_ID_KEY, payload.device_id);
+  } catch {
+    /* Identyfikator zostanie ustawiony przy kolejnej próbie. */
+  }
+}
+
+function renderVerifyBanner() {
+  const banner = document.getElementById("verify-banner");
+  if (!banner) return;
+  const pending = Boolean(currentAccount && currentAccount.email && currentAccount.email_verified === false);
+  if (!pending) {
+    banner.hidden = true;
+    banner.innerHTML = "";
+    return;
+  }
+  banner.hidden = false;
+  banner.className = "payment-banner wait";
+  banner.innerHTML = `<p>Adres e-mail nie został jeszcze potwierdzony. Konto działa na planie Darmowy. Okres próbny rozpocznie się po użyciu linku aktywacyjnego.</p>
+    <button type="button" id="resend-verification">Wyślij link ponownie</button>`;
+  const button = document.getElementById("resend-verification");
+  if (button) button.addEventListener("click", resendVerification);
+}
+
+async function resendVerification() {
+  const banner = document.getElementById("verify-banner");
+  try {
+    const response = await fetch("/api/auth/resend-verification", {
+      method: "POST",
+      credentials: "same-origin",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!banner) return;
+    banner.hidden = false;
+    banner.className = response.ok ? "payment-banner yes" : "payment-banner no";
+    banner.innerHTML = `<p>${escapeHtml(payload.message || payload.detail || "Link aktywacyjny został wysłany.")}</p>`;
+  } catch {
+    if (!banner) return;
+    banner.hidden = false;
+    banner.className = "payment-banner no";
+    banner.innerHTML = "<p>Link aktywacyjny nie został wysłany. Warto spróbować ponownie za chwilę.</p>";
+  }
+}
+
+function showActivationResult() {
+  const params = new URLSearchParams(window.location.search);
+  const state = params.get("aktywacja");
+  if (!state) return;
+  const banner = document.getElementById("verify-banner") || document.getElementById("payment-banner");
+  if (!banner) return;
+  const messages = {
+    ok: "Adres e-mail został potwierdzony. Uruchomiono 7-dniowy okres próbny.",
+    wykorzystany: "Adres e-mail został potwierdzony. Okres próbny był już wykorzystany. Konto pozostaje na planie Darmowy.",
+    tymczasowa: "Adres e-mail został potwierdzony. Konto pozostaje na planie Darmowy. Dla adresów z tymczasową pocztą okres próbny nie jest uruchamiany.",
+    juz: "Adres e-mail jest już potwierdzony.",
+    blad: "Link aktywacyjny jest nieprawidłowy albo wygasł.",
+  };
+  const cookie = document.cookie.split(";").map((item) => item.trim()).find((item) => item.startsWith("rg_activation="));
+  const code = cookie ? decodeURIComponent(cookie.split("=").slice(1).join("=")) : state;
+  banner.hidden = false;
+  banner.className = code === "ok" || code === "juz" ? "payment-banner yes" : "payment-banner wait";
+  banner.innerHTML = `<p>${escapeHtml(messages[code] || messages[state] || messages.blad)}</p>`;
+  params.delete("aktywacja");
+  const next = params.toString();
+  window.history.replaceState({}, "", next ? `${window.location.pathname}?${next}` : window.location.pathname);
+}
+
 function renderAuthState() {
   const controls = document.getElementById("auth-controls");
   const userBox = document.getElementById("auth-user");
@@ -1185,7 +1261,8 @@ async function submitRegister(event) {
     password: String(data.get("password") || ""),
     accepted_terms: true,
     newsletter_opt_in: Boolean(form.querySelector('input[name="newsletter_opt_in"]') && form.querySelector('input[name="newsletter_opt_in"]').checked),
-  }, "Konto zostało utworzone.");
+    device_id: localStorage.getItem(DEVICE_ID_KEY) || "",
+  }, "Konto zostało utworzone. Link aktywacyjny został wysłany.");
 }
 
 async function submitForgot(event) {
@@ -1246,9 +1323,12 @@ async function postAuth(url, body, fallback) {
   const button = form ? form.querySelector("button[type=submit]") : null;
   if (button) button.disabled = true;
   try {
+    const headers = { "Content-Type": "application/json" };
+    const deviceId = localStorage.getItem(DEVICE_ID_KEY);
+    if (deviceId) headers["X-Device-Id"] = deviceId;
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       credentials: "same-origin",
       body: JSON.stringify(body),
     });
@@ -1257,7 +1337,7 @@ async function postAuth(url, body, fallback) {
     showAuthStatus(payload.message || fallback, false);
     await refreshAuth();
     await refreshSubscription();
-    closeAuthModal();
+    if (url.indexOf("register") < 0) closeAuthModal();
   } catch (error) {
     showAuthStatus(error.message || "Nie udało się zapisać.", true);
   } finally {
